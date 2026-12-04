@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Buffalo · Bench Study 01</title>
+<meta name="description" content="A running, code-built study of a single-cylinder, hopper-cooled diesel of the kind that pulls Thai walking tractors: cutaway, cooling and exploded views, live gauges and four drawings.">
+<link rel="canonical" href="https://papayiw-git.github.io/iron-buffalo/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://papayiw-git.github.io/iron-buffalo/">
+<meta property="og:title" content="Iron Buffalo · Bench Study 01">
+<meta property="og:description" content="A running, code-built study of the single-cylinder diesel that pulls Thai walking tractors.">
+<meta property="og:image" content="https://papayiw-git.github.io/assets/iron-buffalo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32">
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii.webp" sizes="192x192">
+<link rel="apple-touch-icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Noto+Serif+Thai:wght@400;600;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="sheet.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="frame">
+<main class="sheet">
+  <header class="mast">
+    <div><span class="caps">Bench study</span> <span class="sub th">แผ่นศึกษาบนแท่นทดสอบ</span></div>
+    <div class="caps mid">Hopper-cooled diesel · one cylinder · direct injection</div>
+    <div class="caps"><a href="../">All sheets</a> · <b>Sheet 01</b></div>
+  </header>
+
+  <section class="left">
+    <p class="kicker caps">Thai walking tractor · <span class="th">รถไถเดินตาม</span></p>
+    <h1><span class="it">Iron</span><span class="big">Buffalo</span></h1>
+    <p class="h1-th">ควายเหล็ก</p>
+    <p class="lede">One cylinder. A box of water.</p>
+    <p class="intro">Across Thai rice country the walking tractor is called the iron buffalo. The engine that pulls it is usually one horizontal diesel cylinder, started by hand and cooled by an open hopper of water on top. This sheet is a modelled study of that type, not of any one maker's engine: 638&nbsp;cc, 92&nbsp;×&nbsp;96&nbsp;mm, about 11&nbsp;hp at 2,400&nbsp;rpm.</p>
+
+    <div class="controls">
+      <div class="crank-wrap">
+        <button id="crank" class="crank" aria-pressed="false" aria-label="Crank the engine by hand, or stop it">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="c-ring"/><path d="M32 32 L32 13 L46 13" class="c-arm"/><circle cx="46" cy="13" r="4.5" class="c-knob"/><circle cx="32" cy="32" r="5" class="c-hub"/></svg>
+        </button>
+        <span id="crank-label" class="caps">Crank</span>
+      </div>
+      <div class="sliders">
+        <label class="slider">
+          <span class="row"><span class="caps">Throttle</span> <span class="sub th">คันเร่ง</span><output id="throttle-v" class="val">700 rpm</output></span>
+          <input id="throttle" type="range" min="0" max="100" value="0">
+        </label>
+        <label class="slider">
+          <span class="row"><span class="caps">PTO brake</span> <span class="sub th">เบรกภาระ</span><output id="load-v" class="val">0%</output></span>
+          <input id="load" type="range" min="0" max="100" value="0">
+        </label>
+      </div>
+    </div>
+    <p class="note" id="note" aria-live="polite"></p>
+
+    <div class="modes" role="group" aria-label="View">
+      <button data-mode="painted" aria-pressed="true"><span class="caps">Painted</span><span class="sub th">ทาสี</span></button>
+      <button data-mode="cutaway" aria-pressed="false"><span class="caps">Cutaway</span><span class="sub th">ผ่าซีก</span></button>
+      <button data-mode="cooling" aria-pressed="false"><span class="caps">Cooling</span><span class="sub th">ระบายความร้อน</span></button>
+      <button data-mode="exploded" aria-pressed="false"><span class="caps">Exploded</span><span class="sub th">แยกชิ้น</span></button>
+    </div>
+    <div class="toggles">
+      <button id="slow" class="caps" aria-pressed="false">Slow motion <em>1/25</em></button>
+      <button id="sound" class="caps" aria-pressed="true">Sound <em>on</em></button>
+      <button id="reset" class="caps">Reset view</button>
+    </div>
+    <p class="hint">Drag to turn, scroll to zoom. Space starts and stops, 1–4 change the view, S slows time.</p>
+  </section>
+
+  <section class="stage" id="stage" aria-label="Interactive 3D engine">
+    <div class="numeral" aria-hidden="true">๑</div>
+    <canvas id="gl"></canvas>
+    <svg id="leaders" class="leaders" aria-hidden="true"></svg>
+    <div id="labels" class="labels" aria-hidden="true"></div>
+  </section>
+
+  <aside class="right">
+    <div class="inst-row">
+      <figure class="inst">
+        <figcaption><span class="caps">Tachometer</span><span class="sub th">มาตรวัดรอบ</span></figcaption>
+        <svg id="tach" viewBox="0 0 200 200" role="img" aria-label="Engine speed"></svg>
+      </figure>
+      <figure class="inst">
+        <figcaption><span class="caps">The cycle</span><span class="sub th">สี่จังหวะ</span></figcaption>
+        <svg id="cycle" viewBox="-14 -10 228 222" role="img" aria-label="Position in the four-stroke cycle"></svg>
+        <ul class="legend">
+          <li><i style="background:var(--water)"></i>Intake</li><li><i class="hatch"></i>Comp</li><li><i style="background:var(--accent)"></i>Power</li><li><i style="background:var(--ink-2)"></i>Exh</li>
+        </ul>
+      </figure>
+    </div>
+    <figure class="inst grow">
+      <figcaption><span class="caps">Indicator diagram</span><span class="sub">pressure against volume</span></figcaption>
+      <canvas id="pv"></canvas>
+    </figure>
+    <figure class="inst grow">
+      <figcaption><span class="caps">Chart recorder</span><span class="sub th">เครื่องบันทึก</span></figcaption>
+      <canvas id="rec"></canvas>
+    </figure>
+  </aside>
+
+  <footer class="bottom">
+    <figure class="bp"><div class="paper"><canvas data-view="front"></canvas></div><figcaption><span class="caps">Front</span><span class="sub th">ด้านหน้า</span></figcaption></figure>
+    <figure class="bp"><div class="paper"><canvas data-view="side"></canvas></div><figcaption><span class="caps">Flywheel side</span><span class="sub th">ด้านล้อช่วยแรง</span></figcaption></figure>
+    <figure class="bp"><div class="paper"><canvas data-view="plan"></canvas></div><figcaption><span class="caps">Plan</span><span class="sub th">มุมบน</span></figcaption></figure>
+    <figure class="bp"><div class="paper"><canvas data-view="section"></canvas></div><figcaption><span class="caps">Section A–A</span><span class="sub th">ภาพตัดแนวแกนสูบ</span></figcaption></figure>
+    <div class="bench">
+      <div class="bench-head"><span class="caps">On the bench</span><span class="sub">live, modelled</span></div>
+      <dl>
+        <div><dt class="caps">Speed</dt><dd><span id="r-rpm">0</span><small>rpm</small></dd></div>
+        <div><dt class="caps">Power</dt><dd><span id="r-power">0.0</span><small>hp</small></dd></div>
+        <div><dt class="caps">Torque</dt><dd><span id="r-torque">0.0</span><small>N·m</small></dd></div>
+        <div><dt class="caps">Fuel</dt><dd><span id="r-fuel">0.00</span><small>l/h</small></dd></div>
+        <div><dt class="caps">Water</dt><dd><span id="r-water">24</span><small>°C</small></dd></div>
+        <div><dt class="caps">Exhaust</dt><dd><span id="r-exhaust">24</span><small>°C</small></dd></div>
+      </dl>
+      <p class="fine">Bore, stroke and rating are typical of the type; every other figure on this sheet comes from a simple model running in your browser. An independent study, not tied to any manufacturer.</p>
+    </div>
+  </footer>
+</main>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
