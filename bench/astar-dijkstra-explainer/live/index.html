@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A* Search vs Dijkstra's Algorithm — Synchronized Explorable Explanation</title>
+<style>
+  :root {
+    --bg-dark: #090d16;
+    --bg-card: #111827;
+    --bg-panel: #1e293b;
+    --border-subtle: rgba(148, 163, 184, 0.2);
+    --astar-cyan: #06b6d4;
+    --astar-glow: rgba(6, 182, 212, 0.35);
+    --dijkstra-amber: #f59e0b;
+    --dijkstra-glow: rgba(245, 158, 11, 0.35);
+    --path-gold: #fde047;
+    --start-green: #10b981;
+    --target-rose: #f43f5e;
+    --wall-slate: #334155;
+    --mud-brown: #78350f;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    background: radial-gradient(circle at 50% 0%, #172033 0%, #070a12 85%);
+    color: var(--text-main);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    min-height: 100vh;
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Header & Toolbar */
+  header {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+  }
+
+  .title-area h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .title-area p {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button, select {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-main);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  select option {
+    background: #0f172a;
+    color: #fff;
+  }
+
+  button:hover, select:hover {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: var(--astar-cyan);
+  }
+
+  button.active {
+    background: var(--astar-cyan);
+    color: #041016;
+    border-color: #a5f3fc;
+    box-shadow: 0 0 12px var(--astar-glow);
+  }
+
+  button.primary-run {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    border-color: #34d399;
+    padding: 7px 16px;
+  }
+
+  button.primary-run.running {
+    background: linear-gradient(135deg, #f43f5e, #e11d48);
+    border-color: #fda4af;
+  }
+
+  /* Brush & Legend Bar */
+  .sub-toolbar {
+    background: rgba(17, 24, 39, 0.85);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 9px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+  }
+
+  .brush-group, .legend-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .swatch {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  /* Synchronized Dual Grid Stage */
+  .dual-stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  @media (max-width: 1100px) {
+    .dual-stage {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .grid-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .grid-card.astar-card {
+    border-top: 3px solid var(--astar-cyan);
+  }
+
+  .grid-card.dijkstra-card {
+    border-top: 3px solid var(--dijkstra-amber);
+  }
+
+  .grid-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .algo-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .formula-pill {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .stat-pill {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+    padding: 6px 10px;
+  }
+
+  .stat-pill span {
+    display: block;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .stat-pill strong {
+    font-size: 15px;
+    font-family: 'Courier New', monospace;
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 28 / 17;
+    background: #070b14;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .canvas-wrapper canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* Bottom Telemetry & Thai Educational Narrator Box */
+  .bottom-dashboard {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 14px;
+  }
+
+  @media (max-width: 1050px) {
+    .bottom-dashboard {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .narrator-card, .chart-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+
+  .section-tag {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--astar-cyan);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .narrator-body {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.8);
+    border-left: 4px solid var(--astar-cyan);
+    padding: 10px 14px;
+    border-radius: 8px;
+    min-height: 82px;
+  }
+
+  .narrator-math {
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 11.5px;
+  }
+
+  .math-box {
+    background: rgba(255, 255, 255, 0.04);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Comparative Bar Charts */
+  .bar-group {
+    margin-bottom: 10px;
+  }
+
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+  }
+
+  .dual-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 99px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.15s ease;
+  }
+
+  .bar-fill.astar {
+    background: linear-gradient(90deg, #0891b2, #22d3ee);
+  }
+
+  .bar-fill.dijkstra {
+    background: linear-gradient(90deg, #d97706, #fbbf24);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>
+      🧭 A* Search vs Dijkstra's Algorithm
+      <span style="font-size:11px; background:rgba(6,182,212,0.18); color:#22d3ee; padding:3px 9px; border-radius:99px; border:1px solid #06b6d4;">Synchronized Step-by-Step Comparison</span>
+    </h1>
+    <p>เปรียบเทียบการทำงานของอัลกอริทึมค้นหาเส้นทางสั้นที่สุดแบบเรียลไทม์บนตารางเดียวกัน • วาดกำแพง วางพื้นที่โคลน (Cost 5) หรือลากจุด Start/Target ได้ทันที</p>
+  </div>
+
+  <div class="toolbar-controls">
+    <button id="btnRunPause" class="primary-run" onclick="togglePlay()">▶ Start Search</button>
+    <button onclick="stepOnce()">⏯ Step +1 Frame</button>
+    <button onclick="resetSearchOnly()">🔄 Reset Path</button>
+
+    <select id="mazeSelect" onchange="generateScenario(this.value)">
+      <option value="spiral">🌀 Preset: Concave U-Trap & Mud</option>
+      <option value="maze">🧱 Generate: Recursive Division Maze</option>
+      <option value="swamp">🌿 Generate: Mud Swamp Highway</option>
+      <option value="random">🎲 Generate: Random Obstacles</option>
+      <option value="empty">⬜ Clear Empty Grid</option>
+    </select>
+
+    <select id="heuristicSelect" onchange="onChangeHeuristic(this.value)" title="A* Heuristic Function">
+      <option value="manhattan">A* Heuristic: Manhattan</option>
+      <option value="euclidean">A* Heuristic: Euclidean</option>
+    </select>
+
+    <div style="display:flex; align-items:center; gap:6px; font-size:11.5px;">
+      <span>Speed:</span>
+      <input type="range" id="speedSlider" min="1" max="60" value="22" style="width:85px; accent-color:var(--astar-cyan);">
+    </div>
+  </div>
+</header>
+
+<!-- Brush Tools & Color Legend -->
+<div class="sub-toolbar">
+  <div class="brush-group">
+    <span style="color:var(--text-muted); font-weight:600;">Terrain Brush (เครื่องมือวาดแผนที่):</span>
+    <button id="brush-wall" class="active" onclick="setBrush('wall')">🧱 Draw Wall (กำแพงทึบ)</button>
+    <button id="brush-mud" onclick="setBrush('mud')">🟫 Mud Terrain (โคลน Cost = 5)</button>
+    <button id="brush-erase" onclick="setBrush('erase')">🧽 Erase (พื้นที่ปกติ Cost = 1)</button>
+    <button id="btnShowScores" class="active" onclick="toggleCellNumbers()">🔢 Show f(n) Scores</button>
+  </div>
+
+  <div class="legend-group">
+    <div class="legend-item"><span class="swatch" style="background:var(--start-green)"></span>Start (ลากย้ายได้)</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--target-rose)"></span>Target (ลากย้ายได้)</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--wall-slate)"></span>Wall (ผ่านไม่ได้)</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--mud-brown)"></span>Mud (Cost 5)</div>
+    <div class="legend-item"><span class="swatch" style="background:rgba(6,182,212,0.5)"></span>Visited (สำรวจแล้ว)</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--path-gold)"></span>Shortest Path</div>
+  </div>
+</div>
+
+<!-- Synchronized Dual Grids -->
+<section class="dual-stage">
+  <!-- Left Grid: A* Search -->
+  <div class="grid-card astar-card">
+    <div class="grid-header">
+      <div class="algo-title" style="color:var(--astar-cyan)">
+        <span>⚡ A* Search (Informed Heuristic Search)</span>
+      </div>
+      <span class="formula-pill" style="color:#67e8f9;">f(n) = g(n) + h(n)</span>
+    </div>
+    <div class="stats-strip">
+      <div class="stat-pill">
+        <span>Nodes Visited</span>
+        <strong id="astarVisited" style="color:var(--astar-cyan)">0</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Frontier Queue</span>
+        <strong id="astarFrontier">0</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Shortest Path Cost</span>
+        <strong id="astarCost" style="color:var(--path-gold)">—</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Status</span>
+        <strong id="astarStatus">Ready</strong>
+      </div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas id="canvasAstar" width="700" height="425"></canvas>
+    </div>
+  </div>
+
+  <!-- Right Grid: Dijkstra's Algorithm -->
+  <div class="grid-card dijkstra-card">
+    <div class="grid-header">
+      <div class="algo-title" style="color:var(--dijkstra-amber)">
+        <span>🌊 Dijkstra's Algorithm (Uniform Cost Search)</span>
+      </div>
+      <span class="formula-pill" style="color:#fcd34d;">f(n) = g(n) + 0</span>
+    </div>
+    <div class="stats-strip">
+      <div class="stat-pill">
+        <span>Nodes Visited</span>
+        <strong id="dijkstraVisited" style="color:var(--dijkstra-amber)">0</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Frontier Queue</span>
+        <strong id="dijkstraFrontier">0</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Shortest Path Cost</span>
+        <strong id="dijkstraCost" style="color:var(--path-gold)">—</strong>
+      </div>
+      <div class="stat-pill">
+        <span>Status</span>
+        <strong id="dijkstraStatus">Ready</strong>
+      </div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas id="canvasDijkstra" width="700" height="425"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- Bottom Educational Narrator & Live Telemetry Charts -->
+<section class="bottom-dashboard">
+  <!-- Thai Educational Narrator Box -->
+  <div class="narrator-card">
+    <div class="section-tag">
+      <span>🎓 Thai Educational Narrator • คำอธิบายเชิงเปรียบเทียบทีละก้าว</span>
+      <span id="stepCounterBadge" style="color:var(--text-main); font-family:monospace;">Step: 0</span>
+    </div>
+    <div class="narrator-body" id="thaiNarratorText">
+      กดปุ่ม <strong>"▶ Start Search"</strong> หรือ <strong>"⏯ Step +1 Frame"</strong> เพื่อเริ่มเปรียบเทียบการทำงานทีละก้าว — สังเกตว่า <strong>A*</strong> ใช้ฟังก์ชันฮิวริสติก <code>h(n)</code> ประเมินระยะห่างสู่เป้าหมาย จึงพุ่งตรงไปยังจุดหมายอย่างแม่นยำ ในขณะที่ <strong>Dijkstra</strong> คำนวณเฉพาะต้นทุนสะสม <code>g(n)</code> จึงแผ่ขยายการค้นหาออกเป็นวงคลื่นรอบทิศทาง
+    </div>
+    <div class="narrator-math">
+      <div class="math-box" id="astarMathBox">
+        <strong style="color:var(--astar-cyan)">A* Current Node:</strong> Waiting to start...
+      </div>
+      <div class="math-box" id="dijkstraMathBox">
+        <strong style="color:var(--dijkstra-amber)">Dijkstra Current Node:</strong> Waiting to start...
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Telemetry Comparison Chart -->
+  <div class="chart-card">
+    <div class="section-tag">
+      <span>📊 Live Efficiency Telemetry • ประสิทธิภาพการสำรวจโหนด</span>
+      <strong id="efficiencyBadge" style="color:#10b981;">A* Efficiency Gain: —</strong>
+    </div>
+
+    <div class="bar-group">
+      <div class="bar-label">
+        <span>Nodes Visited (จำนวนช่องที่ต้องตรวจสอบทั้งหมด — ยิ่งน้อยยิ่งเร็ว)</span>
+        <strong id="lblVisitedCompare">A*: 0 vs Dijkstra: 0</strong>
+      </div>
+      <div class="dual-bars">
+        <div class="bar-track"><div class="bar-fill astar" id="barAstarVisited" style="width:2%"></div></div>
+        <div class="bar-track"><div class="bar-fill dijkstra" id="barDijkstraVisited" style="width:2%"></div></div>
+      </div>
+    </div>
+
+    <div class="bar-group" style="margin-bottom:0;">
+      <div class="bar-label">
+        <span>Frontier Open Queue Size (ขนาดคิวรอสำรวจปัจจุบัน)</span>
+        <strong id="lblFrontierCompare">A*: 0 vs Dijkstra: 0</strong>
+      </div>
+      <div class="dual-bars">
+        <div class="bar-track"><div class="bar-fill astar" id="barAstarFrontier" style="width:2%"></div></div>
+        <div class="bar-track"><div class="bar-fill dijkstra" id="barDijkstraFrontier" style="width:2%"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ============================================================================
+// 1. GRID ARCHITECTURE & SYNCHRONIZED STATE
+// ============================================================================
+const COLS = 28;
+const ROWS = 17;
+const CELL_SIZE = 25; // 28 * 25 = 700px, 17 * 25 = 425px
+
+// Terrain Types: 0 = Empty (cost 1), 1 = Wall (impassable), 5 = Mud (cost 5)
+const terrain = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+
+let startNode = { r: 8, c: 4 };
+let targetNode = { r: 8, c: 23 };
+let currentBrush = 'wall';
+let heuristicType = 'manhattan';
+let showCellScores = true;
+let isRunning = false;
+let stepCount = 0;
+let lastStepTimestamp = 0;
+
+// Algorithm Solver Instance Structure
+function createSolverState(isAStar) {
+  const gScore = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const fScore = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+  const hScore = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+  const inOpen = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+  const parent = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+  const sr = startNode.r;
+  const sc = startNode.c;
+  gScore[sr][sc] = 0;
+  hScore[sr][sc] = isAStar ? computeHeuristic(sr, sc) : 0;
+  fScore[sr][sc] = hScore[sr][sc];
+
+  const openList = [{ r: sr, c: sc, f: fScore[sr][sc], g: 0, h: hScore[sr][sc] }];
+  inOpen[sr][sc] = true;
+
+  return {
+    isAStar,
+    gScore,
+    fScore,
+    hScore,
+    visited,
+    inOpen,
+    parent,
+    openList,
+    finished: false,
+    found: false,
+    visitedCount: 0,
+    path: [],
+    pathCost: 0,
+    currentPopped: null
+  };
+}
+
+let astarSolver = null;
+let dijkstraSolver = null;
+
+function computeHeuristic(r, c) {
+  const dr = Math.abs(r - targetNode.r);
+  const dc = Math.abs(c - targetNode.c);
+  if (heuristicType === 'euclidean') {
+    return Math.round(Math.sqrt(dr * dr + dc * dc) * 10) / 10;
+  }
+  return dr + dc; // Manhattan distance
+}
+
+function resetSearchOnly() {
+  stopAnimation();
+  stepCount = 0;
+  astarSolver = createSolverState(true);
+  dijkstraSolver = createSolverState(false);
+  updateTelemetryUI();
+  document.getElementById('thaiNarratorText').innerHTML =
+    `รีเซ็ตสถานะการค้นหาแล้ว! กด <strong>"▶ Start Search"</strong> เพื่อรันต่อเนื่อง หรือกด <strong>"⏯ Step +1 Frame"</strong> เพื่อวิเคราะห์การแตกโหนดของ <strong>A*</strong> เทียบกับ <strong>Dijkstra</strong> ทีละก้าว`;
+  document.getElementById('astarMathBox').innerHTML = `<strong style="color:var(--astar-cyan)">A* Start (${startNode.c},${startNode.r}):</strong> g=0, h=${computeHeuristic(startNode.r, startNode.c)}, f=${computeHeuristic(startNode.r, startNode.c)}`;
+  document.getElementById('dijkstraMathBox').innerHTML = `<strong style="color:var(--dijkstra-amber)">Dijkstra Start (${startNode.c},${startNode.r}):</strong> g=0, h=0, f=0`;
+  drawBothCanvases();
+}
+
+// ============================================================================
+// 2. SINGLE-STEP A* AND DIJKSTRA EXECUTION ENGINE
+// ============================================================================
+const DIRS = [
+  [-1, 0], [0, 1], [1, 0], [0, -1]
+];
+
+function advanceSolverOneStep(solver) {
+  if (solver.finished) return;
+  if (solver.openList.length === 0) {
+    solver.finished = true;
+    solver.found = false;
+    return;
+  }
+
+  // Sort priority queue by lowest fScore (tie-break by lowest hScore for A*)
+  solver.openList.sort((a, b) => (a.f !== b.f ? a.f - b.f : a.h - b.h));
+  const current = solver.openList.shift();
+  const { r, c } = current;
+  solver.inOpen[r][c] = false;
+
+  if (solver.visited[r][c]) {
+    // Skip stale priority queue entry and immediately pop next valid node
+    return advanceSolverOneStep(solver);
+  }
+
+  solver.visited[r][c] = true;
+  solver.visitedCount++;
+  solver.currentPopped = current;
+
+  // Check if Target Reached
+  if (r === targetNode.r && c === targetNode.c) {
+    solver.finished = true;
+    solver.found = true;
+    reconstructPath(solver);
+    return;
+  }
+
+  // Expand 4-connected neighbors
+  for (const [dr, dc] of DIRS) {
+    const nr = r + dr;
+    const nc = c + dc;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+    if (terrain[nr][nc] === 1 || solver.visited[nr][nc]) continue;
+
+    const stepCost = terrain[nr][nc] === 5 ? 5 : 1;
+    const tentativeG = solver.gScore[r][c] + stepCost;
+
+    if (tentativeG < solver.gScore[nr][nc]) {
+      solver.parent[nr][nc] = { r, c };
+      solver.gScore[nr][nc] = tentativeG;
+      const h = solver.isAStar ? computeHeuristic(nr, nc) : 0;
+      solver.hScore[nr][nc] = h;
+      solver.fScore[nr][nc] = tentativeG + h;
+
+      solver.openList.push({
+        r: nr,
+        c: nc,
+        f: solver.fScore[nr][nc],
+        g: tentativeG,
+        h
+      });
+      solver.inOpen[nr][nc] = true;
+    }
+  }
+}
+
+function reconstructPath(solver) {
+  const path = [];
+  let curr = { r: targetNode.r, c: targetNode.c };
+  while (curr) {
+    path.push(curr);
+    curr = solver.parent[curr.r][curr.c];
+  }
+  path.reverse();
+  solver.path = path;
+  solver.pathCost = solver.gScore[targetNode.r][targetNode.c];
+}
+
+function stepOnce() {
+  if (astarSolver.finished && dijkstraSolver.finished) {
+    resetSearchOnly();
+  }
+  stepCount++;
+  advanceSolverOneStep(astarSolver);
+  advanceSolverOneStep(dijkstraSolver);
+  updateTelemetryUI();
+  updateThaiNarrator();
+  drawBothCanvases();
+
+  if (astarSolver.finished && dijkstraSolver.finished) {
+    stopAnimation();
+  }
+}
+
+// ============================================================================
+// 3. THAI EDUCATIONAL NARRATOR & TELEMETRY DASHBOARD
+// ============================================================================
+function updateThaiNarrator() {
+  const aCur = astarSolver.currentPopped;
+  const dCur = dijkstraSolver.currentPopped;
+
+  if (aCur) {
+    document.getElementById('astarMathBox').innerHTML =
+      `<strong style="color:var(--astar-cyan)">A* Popped (${aCur.c},${aCur.r}):</strong> f(${aCur.f}) = g(${aCur.g}) + h(${aCur.h})`;
+  }
+  if (dCur) {
+    document.getElementById('dijkstraMathBox').innerHTML =
+      `<strong style="color:var(--dijkstra-amber)">Dijkstra Popped (${dCur.c},${dCur.r}):</strong> f(${dCur.g}) = g(${dCur.g}) + 0`;
+  }
+
+  const narratorEl = document.getElementById('thaiNarratorText');
+
+  if (astarSolver.found && dijkstraSolver.found) {
+    const saved = Math.max(0, dijkstraSolver.visitedCount - astarSolver.visitedCount);
+    const pct = dijkstraSolver.visitedCount > 0
+      ? ((saved / dijkstraSolver.visitedCount) * 100).toFixed(1)
+      : '0.0';
+    narratorEl.innerHTML =
+      `✅ <strong>สรุปผลการค้นหาเสร็จสมบูรณ์!</strong> ทั้งคู่ค้นพบเส้นทางที่สั้นที่สุดด้วยต้นทุนรวมเท่ากันคือ <strong>Cost = ${astarSolver.pathCost}</strong> แต่ <strong>A* สำรวจเพียง ${astarSolver.visitedCount} ช่อง</strong> ในขณะที่ <strong>Dijkstra ต้องสำรวจถึง ${dijkstraSolver.visitedCount} ช่อง</strong> (A* ประหยัดการคำนวณไปได้ถึง <strong>${pct}%</strong> หรือลดการสำรวจลง ${saved} ช่อง เพราะมีฮิวริสติก <code>h(n)</code> ช่วยชี้นำทิศทาง!)`;
+  } else if (astarSolver.found && !dijkstraSolver.finished) {
+    narratorEl.innerHTML =
+      `🏆 <strong>A* ไปถึงจุดหมาย Target เรียบร้อยแล้ว!</strong> (ใช้ไปเพียง <strong>${astarSolver.visitedCount} ช่อง</strong> ด้วยต้นทุนเส้นทาง <strong>${astarSolver.pathCost}</strong>) ขณะที่ <strong>Dijkstra</strong> ยังคงขยายวงคลื่นอยู่ที่ช่อง <code>(${dCur ? dCur.c : 0},${dCur ? dCur.r : 0})</code> (${dijkstraSolver.visitedCount} ช่อง) เพราะไม่มีข้อมูลทิศทางของเป้าหมาย`;
+  } else if (aCur && dCur) {
+    const mudNote = (terrain[aCur.r][aCur.c] === 5 || terrain[dCur.r][dCur.c] === 5)
+      ? ' • สังเกตว่าเมื่อผ่านพื้นที่โคลน (Mud) ค่า <code>g(n)</code> จะเพิ่มขึ้นทีละ +5 ทำให้อัลกอริทึมชั่งน้ำหนักว่าจะอ้อมหรือลุยโคลนคุ้มกว่ากัน'
+      : '';
+    narratorEl.innerHTML =
+      `ก้าวที่ <strong>${stepCount}</strong>: <strong>A*</strong> เลือกขยายช่อง <code>(${aCur.c},${aCur.r})</code> เพราะมีค่าประเมินรวมต่ำสุด <code>f = ${aCur.g} + ${aCur.h} = ${aCur.f}</code> ส่วน <strong>Dijkstra</strong> เลือกช่อง <code>(${dCur.c},${dCur.r})</code> ที่อยู่ใกล้จุดเริ่มต้นที่สุดด้วยต้นทุนสะสม <code>g = ${dCur.g}</code>${mudNote}`;
+  }
+}
+
+function updateTelemetryUI() {
+  document.getElementById('stepCounterBadge').textContent = `Step: ${stepCount}`;
+
+  document.getElementById('astarVisited').textContent = astarSolver.visitedCount;
+  document.getElementById('astarFrontier').textContent = astarSolver.openList.length;
+  document.getElementById('astarCost').textContent = astarSolver.found ? astarSolver.pathCost : '—';
+  document.getElementById('astarStatus').textContent = astarSolver.finished
+    ? (astarSolver.found ? '🎯 Found!' : '❌ Blocked')
+    : (stepCount > 0 ? 'Searching...' : 'Ready');
+
+  document.getElementById('dijkstraVisited').textContent = dijkstraSolver.visitedCount;
+  document.getElementById('dijkstraFrontier').textContent = dijkstraSolver.openList.length;
+  document.getElementById('dijkstraCost').textContent = dijkstraSolver.found ? dijkstraSolver.pathCost : '—';
+  document.getElementById('dijkstraStatus').textContent = dijkstraSolver.finished
+    ? (dijkstraSolver.found ? '🎯 Found!' : '❌ Blocked')
+    : (stepCount > 0 ? 'Searching...' : 'Ready');
+
+  // Bar charts
+  const maxCells = ROWS * COLS;
+  const aVisPct = Math.max(2, (astarSolver.visitedCount / maxCells) * 100);
+  const dVisPct = Math.max(2, (dijkstraSolver.visitedCount / maxCells) * 100);
+  document.getElementById('barAstarVisited').style.width = `${aVisPct}%`;
+  document.getElementById('barDijkstraVisited').style.width = `${dVisPct}%`;
+  document.getElementById('lblVisitedCompare').textContent =
+    `A*: ${astarSolver.visitedCount} vs Dijkstra: ${dijkstraSolver.visitedCount}`;
+
+  const aFrontPct = Math.max(2, Math.min(100, (astarSolver.openList.length / 80) * 100));
+  const dFrontPct = Math.max(2, Math.min(100, (dijkstraSolver.openList.length / 80) * 100));
+  document.getElementById('barAstarFrontier').style.width = `${aFrontPct}%`;
+  document.getElementById('barDijkstraFrontier').style.width = `${dFrontPct}%`;
+  document.getElementById('lblFrontierCompare').textContent =
+    `A*: ${astarSolver.openList.length} vs Dijkstra: ${dijkstraSolver.openList.length}`;
+
+  if (dijkstraSolver.visitedCount > 0) {
+    const ratio = ((1 - astarSolver.visitedCount / dijkstraSolver.visitedCount) * 100).toFixed(1);
+    document.getElementById('efficiencyBadge').textContent = `A* Fewer Nodes: ${ratio}%`;
+  } else {
+    document.getElementById('efficiencyBadge').textContent = `A* Efficiency Gain: —`;
+  }
+}
+
+// ============================================================================
+// 4. CANVAS RENDERING FOR BOTH SYNCHRONIZED GRIDS
+// ============================================================================
+const canvasAstar = document.getElementById('canvasAstar');
+const ctxAstar = canvasAstar.getContext('2d');
+const canvasDijkstra = document.getElementById('canvasDijkstra');
+const ctxDijkstra = canvasDijkstra.getContext('2d');
+
+function drawGridCanvas(ctx, solver, accentHex, visitedFill, frontierFill) {
+  ctx.clearRect(0, 0, canvasAstar.width, canvasAstar.height);
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * CELL_SIZE;
+      const y = r * CELL_SIZE;
+
+      // Base terrain color
+      if (terrain[r][c] === 1) {
+        ctx.fillStyle = '#334155'; // Wall
+      } else if (terrain[r][c] === 5) {
+        ctx.fillStyle = '#5c2d16'; // Mud (Cost 5)
+      } else {
+        ctx.fillStyle = '#090e1a';
+      }
+      ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+
+      // Visited / Frontier overlays
+      if (solver.visited[r][c] && terrain[r][c] !== 1) {
+        ctx.fillStyle = visitedFill;
+        ctx.fillRect(x + 1, y + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+      } else if (solver.inOpen[r][c] && terrain[r][c] !== 1) {
+        ctx.fillStyle = frontierFill;
+        ctx.fillRect(x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+      }
+
+      // Mud texture dots
+      if (terrain[r][c] === 5) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.font = 'bold 8px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('×5', x + CELL_SIZE - 2, y + 9);
+      }
+
+      // Cell border
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, CELL_SIZE, CELL_SIZE);
+
+      // Optional f(n) score display inside visited/open cells
+      if (showCellScores && (solver.visited[r][c] || solver.inOpen[r][c])) {
+        const fVal = solver.fScore[r][c];
+        if (fVal < Infinity) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.font = '9px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(Math.round(fVal), x + CELL_SIZE / 2, y + CELL_SIZE / 2 + 3);
+        }
+      }
+    }
+  }
+
+  // Highlight currently popped node
+  if (solver.currentPopped && !solver.finished) {
+    const { r, c } = solver.currentPopped;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(c * CELL_SIZE + 1, r * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+  }
+
+  // Draw Reconstructed Shortest Path Polyline
+  if (solver.path.length > 1) {
+    ctx.save();
+    ctx.beginPath();
+    solver.path.forEach((pt, idx) => {
+      const px = pt.c * CELL_SIZE + CELL_SIZE / 2;
+      const py = pt.r * CELL_SIZE + CELL_SIZE / 2;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = '#fde047';
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Start & Target Nodes
+  drawEndpointNode(ctx, startNode.r, startNode.c, '#10b981', 'S');
+  drawEndpointNode(ctx, targetNode.r, targetNode.c, '#f43f5e', 'T');
+}
+
+function drawEndpointNode(ctx, r, c, color, letter) {
+  const x = c * CELL_SIZE;
+  const y = r * CELL_SIZE;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y + 2, CELL_SIZE - 4, CELL_SIZE - 4, 5);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(letter, x + CELL_SIZE / 2, y + CELL_SIZE / 2 + 4);
+}
+
+function drawBothCanvases() {
+  drawGridCanvas(
+    ctxAstar,
+    astarSolver,
+    '#06b6d4',
+    'rgba(6, 182, 212, 0.36)',
+    'rgba(103, 232, 249, 0.62)'
+  );
+  drawGridCanvas(
+    ctxDijkstra,
+    dijkstraSolver,
+    '#f59e0b',
+    'rgba(245, 158, 11, 0.34)',
+    'rgba(253, 224, 71, 0.6)'
+  );
+}
+
+// ============================================================================
+// 5. INTERACTIVE MOUSE DRAWING & DRAGGING (MIRRORED ON BOTH CANVASES)
+// ============================================================================
+let dragMode = null; // 'start' | 'target' | 'paint'
+
+function getCellFromMouse(canvas, e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const c = Math.floor(((e.clientX - rect.left) * scaleX) / CELL_SIZE);
+  const r = Math.floor(((e.clientY - rect.top) * scaleY) / CELL_SIZE);
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+  return { r, c };
+}
+
+function applyCellEdit(r, c) {
+  if (dragMode === 'start') {
+    if (r === targetNode.r && c === targetNode.c) return;
+    terrain[r][c] = 0;
+    startNode = { r, c };
+    resetSearchOnly();
+  } else if (dragMode === 'target') {
+    if (r === startNode.r && c === startNode.c) return;
+    terrain[r][c] = 0;
+    targetNode = { r, c };
+    resetSearchOnly();
+  } else if (dragMode === 'paint') {
+    if ((r === startNode.r && c === startNode.c) || (r === targetNode.r && c === targetNode.c)) return;
+    terrain[r][c] = currentBrush === 'wall' ? 1 : (currentBrush === 'mud' ? 5 : 0);
+    resetSearchOnly();
+  }
+}
+
+[canvasAstar, canvasDijkstra].forEach(canvas => {
+  canvas.addEventListener('mousedown', (e) => {
+    const cell = getCellFromMouse(canvas, e);
+    if (!cell) return;
+    if (cell.r === startNode.r && cell.c === startNode.c) {
+      dragMode = 'start';
+    } else if (cell.r === targetNode.r && cell.c === targetNode.c) {
+      dragMode = 'target';
+    } else {
+      dragMode = 'paint';
+      applyCellEdit(cell.r, cell.c);
+    }
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (!dragMode) return;
+    const cell = getCellFromMouse(canvas, e);
+    if (cell) applyCellEdit(cell.r, cell.c);
+  });
+});
+
+window.addEventListener('mouseup', () => { dragMode = null; });
+
+function setBrush(type) {
+  currentBrush = type;
+  ['wall', 'mud', 'erase'].forEach(b => {
+    document.getElementById(`brush-${b}`).classList.toggle('active', b === type);
+  });
+}
+
+function toggleCellNumbers() {
+  showCellScores = !showCellScores;
+  document.getElementById('btnShowScores').classList.toggle('active', showCellScores);
+  drawBothCanvases();
+}
+
+function onChangeHeuristic(val) {
+  heuristicType = val;
+  resetSearchOnly();
+}
+
+// ============================================================================
+// 6. PROCEDURAL MAZE & SCENARIO GENERATORS
+// ============================================================================
+function clearTerrain() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      terrain[r][c] = 0;
+    }
+  }
+}
+
+function generateScenario(type) {
+  clearTerrain();
+  startNode = { r: 8, c: 4 };
+  targetNode = { r: 8, c: 23 };
+
+  if (type === 'spiral') {
+    // Concave U-Trap Barrier + Mud Bypass
+    for (let r = 3; r <= 13; r++) terrain[r][15] = 1;
+    for (let c = 9; c <= 15; c++) {
+      terrain[3][c] = 1;
+      terrain[13][c] = 1;
+    }
+    // Add mud swamp shortcut on top & bottom
+    for (let r = 1; r <= 2; r++) {
+      for (let c = 11; c <= 17; c++) terrain[r][c] = 5;
+    }
+    // Secondary wall baffle near target
+    for (let r = 5; r <= 11; r++) {
+      if (r !== 8) terrain[r][20] = 1;
+    }
+    terrain[8][20] = 5; // Mud gate right in front of target
+  } else if (type === 'swamp') {
+    // Direct path has thick mud (Cost 5), while top/bottom roads are clear (Cost 1)
+    for (let r = 4; r <= 12; r++) {
+      for (let c = 8; c <= 19; c++) {
+        terrain[r][c] = 5;
+      }
+    }
+    for (let r = 0; r < 3; r++) terrain[r][14] = 1;
+    for (let r = 14; r < ROWS; r++) terrain[r][14] = 1;
+  } else if (type === 'random') {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if ((r === startNode.r && c === startNode.c) || (r === targetNode.r && c === targetNode.c)) continue;
+        const rand = Math.random();
+        if (rand < 0.24) terrain[r][c] = 1;
+        else if (rand < 0.36) terrain[r][c] = 5;
+      }
+    }
+  } else if (type === 'maze') {
+    // Recursive Division Maze Generator
+    for (let r = 0; r < ROWS; r++) {
+      terrain[r][0] = 1;
+      terrain[r][COLS - 1] = 1;
+    }
+    for (let c = 0; c < COLS; c++) {
+      terrain[0][c] = 1;
+      terrain[ROWS - 1][c] = 1;
+    }
+    divideChamber(1, ROWS - 2, 1, COLS - 2);
+    terrain[startNode.r][startNode.c] = 0;
+    terrain[targetNode.r][targetNode.c] = 0;
+    terrain[startNode.r][startNode.c + 1] = 0;
+    terrain[targetNode.r][targetNode.c - 1] = 0;
+  }
+
+  resetSearchOnly();
+}
+
+function divideChamber(r1, r2, c1, c2) {
+  const height = r2 - r1 + 1;
+  const width = c2 - c1 + 1;
+  if (height < 4 || width < 4) return;
+
+  const horizontal = height > width;
+  if (horizontal) {
+    const wallR = r1 + 1 + Math.floor(Math.random() * (height - 2));
+    const passageC = c1 + Math.floor(Math.random() * width);
+    for (let c = c1; c <= c2; c++) {
+      if (c !== passageC) terrain[wallR][c] = 1;
+    }
+    divideChamber(r1, wallR - 1, c1, c2);
+    divideChamber(wallR + 1, r2, c1, c2);
+  } else {
+    const wallC = c1 + 1 + Math.floor(Math.random() * (width - 2));
+    const passageR = r1 + Math.floor(Math.random() * height);
+    for (let r = r1; r <= r2; r++) {
+      if (r !== passageR) terrain[r][wallC] = 1;
+    }
+    divideChamber(r1, r2, c1, wallC - 1);
+    divideChamber(r1, r2, wallC + 1, c2);
+  }
+}
+
+// ============================================================================
+// 7. ANIMATION LOOP CONTROLLER
+// ============================================================================
+function togglePlay() {
+  if (isRunning) {
+    stopAnimation();
+  } else {
+    if (astarSolver.finished && dijkstraSolver.finished) {
+      resetSearchOnly();
+    }
+    isRunning = true;
+    const btn = document.getElementById('btnRunPause');
+    btn.textContent = '⏸ Pause Search';
+    btn.classList.add('running');
+    requestAnimationFrame(animationLoop);
+  }
+}
+
+function stopAnimation() {
+  isRunning = false;
+  const btn = document.getElementById('btnRunPause');
+  btn.textContent = '▶ Start Search';
+  btn.classList.remove('running');
+}
+
+function animationLoop(timestamp) {
+  if (!isRunning) return;
+  const speed = parseInt(document.getElementById('speedSlider').value, 10);
+  const intervalMs = 1000 / speed;
+
+  if (timestamp - lastStepTimestamp >= intervalMs) {
+    lastStepTimestamp = timestamp;
+    stepOnce();
+  }
+  if (isRunning) {
+    requestAnimationFrame(animationLoop);
+  }
+}
+
+// Initialize Default Concave U-Trap Scenario
+generateScenario('spiral');
+</script>
+</body>
+</html>

@@ -1,0 +1,2879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AERO-X // 3D Multi-Stage Rocket Launch & Mission Control Simulation</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #060911;
+      --panel-bg: rgba(9, 14, 24, 0.84);
+      --panel-border: rgba(56, 189, 248, 0.25);
+      --accent-cyan: #00f0ff;
+      --accent-blue: #3b82f6;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-green: #10b981;
+      --text-main: #e2e8f0;
+      --text-dim: #94a3b8;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* HUD Overlay Grid */
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: radial-gradient(circle at center, transparent 60%, rgba(2, 6, 14, 0.55) 100%);
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Top Header Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      height: 58px;
+    }
+
+    .mission-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0284c7, #00f0ff);
+      color: #020617;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+    }
+
+    .mission-title h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .mission-title p {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    /* MET Clock Center */
+    .met-clock-wrap {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      background: rgba(2, 6, 15, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 6px 18px;
+      border-radius: 6px;
+    }
+
+    .met-label {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+    }
+
+    .met-value {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.5);
+      letter-spacing: 1.5px;
+      min-width: 138px;
+      text-align: center;
+    }
+
+    .met-value.countdown {
+      color: var(--accent-amber);
+      text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+    }
+
+    .phase-live-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: #34d399;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseGlow 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    /* Camera Switcher Bar */
+    .cam-switcher {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cam-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-dim);
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cam-btn:hover {
+      border-color: var(--accent-cyan);
+      color: #fff;
+      background: rgba(30, 41, 59, 0.9);
+    }
+
+    .cam-btn.active {
+      background: rgba(0, 240, 255, 0.16);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    }
+
+    /* Middle Workspace Columns */
+    .middle-area {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      margin: 10px 0;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* Left Column: Mission Sequence Timeline */
+    .left-sidebar {
+      width: 325px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 100%;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+    }
+
+    .timeline-list {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .timeline-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+
+    .timeline-item:hover {
+      border-color: rgba(0, 240, 255, 0.45);
+      background: rgba(30, 41, 59, 0.8);
+    }
+
+    .timeline-item.active {
+      background: rgba(0, 240, 255, 0.13);
+      border-color: var(--accent-cyan);
+      box-shadow: inset 3px 0 0 var(--accent-cyan);
+    }
+
+    .timeline-item.completed {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(6, 78, 59, 0.18);
+    }
+
+    .t-time {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      background: rgba(2, 6, 23, 0.8);
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      white-space: nowrap;
+    }
+
+    .timeline-item.completed .t-time {
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .t-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .t-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 2px;
+    }
+
+    .t-desc {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      line-height: 1.3;
+    }
+
+    .t-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .badge-pending {
+      background: rgba(148, 163, 184, 0.15);
+      color: #94a3b8;
+    }
+
+    .badge-active {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+
+    .badge-done {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    /* Vehicle Stage Status Card */
+    .stage-status-card {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .propellant-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .prop-label-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-main);
+    }
+
+    .prop-bar-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(2, 6, 23, 0.85);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .prop-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.1s linear;
+    }
+
+    .fill-s1 {
+      background: linear-gradient(90deg, #0284c7, #00f0ff);
+      box-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+    }
+
+    .fill-s2 {
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+    }
+
+    .subsystems-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .sys-chip {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 4px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .sys-chip span.val {
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .sys-chip span.val.nominal { color: #34d399; }
+    .sys-chip span.val.warn { color: #fbbf24; }
+
+    /* Right Sidebar: Telemetry Gauges & Live Rolling Charts */
+    .right-sidebar {
+      width: 350px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 100%;
+    }
+
+    .telemetry-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .kpi-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .kpi-num {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .kpi-unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent-cyan);
+      margin-left: 3px;
+    }
+
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* Gauges Row (Throttle, Pitch Navball, Engine Cluster) */
+    .gauges-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      padding: 0 10px 10px 10px;
+    }
+
+    .mini-gauge-card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .mini-gauge-title {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    /* Rolling Charts Panel */
+    .charts-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .charts-container {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      justify-content: space-around;
+    }
+
+    .chart-box {
+      background: rgba(2, 6, 18, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      border-radius: 6px;
+      padding: 6px 8px;
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      flex: 1;
+      min-height: 46px;
+      display: block;
+    }
+
+    /* Bottom Mission Scrubber & Transport Controls */
+    .bottom-bar {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 64px;
+    }
+
+    .transport-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(0, 240, 255, 0.2);
+      border-color: var(--accent-cyan);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, #0284c7, #00d2ff);
+      color: #020617;
+      border-color: #00f0ff;
+    }
+
+    .ctrl-btn.primary:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+    }
+
+    .scrubber-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .scrubber-markers {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+      padding: 0 2px;
+    }
+
+    .scrubber-markers span {
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .scrubber-markers span:hover {
+      color: var(--accent-cyan);
+    }
+
+    input[type="range"].timeline-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px var(--accent-cyan);
+      cursor: grab;
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-dim);
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .speed-btn.active {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      background: rgba(0, 240, 255, 0.14);
+    }
+
+    /* Center Reticle & Callout Overlay for Telescope / Onboard Cams */
+    #cam-overlay-hud {
+      position: absolute;
+      inset: 72px 370px 80px 345px;
+      pointer-events: none;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+
+    .cam-badge-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(2, 6, 18, 0.72);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-cyan);
+      align-self: flex-start;
+    }
+
+    .event-toast {
+      align-self: center;
+      background: rgba(2, 8, 22, 0.86);
+      border: 1px solid var(--accent-cyan);
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.3);
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .orbit-focus-pill {
+      pointer-events: auto;
+      align-self: center;
+      display: flex;
+      gap: 6px;
+      background: rgba(9, 14, 24, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .focus-sub-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-dim);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .focus-sub-btn.active {
+      background: rgba(0, 240, 255, 0.16);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(2, 6, 18, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Center Camera Feed Overlay -->
+  <div id="cam-overlay-hud">
+    <div style="display:flex; justify-content:space-between; width:100%; align-items:flex-start;">
+      <div class="cam-badge-top" id="active-cam-label">
+        <span class="pulse-dot"></span>
+        <span id="cam-feed-title">OPTICAL FEED // FREE 3D ORBIT CAM</span>
+      </div>
+      <div class="orbit-focus-pill" id="orbit-focus-selector">
+        <span style="color:#94a3b8; padding:3px 4px;">FOCUS:</span>
+        <button class="focus-sub-btn active" data-focus="upper">STAGE 2 / SAT</button>
+        <button class="focus-sub-btn" data-focus="booster">BOOSTER S1</button>
+        <button class="focus-sub-btn" data-focus="pad">LAUNCH PAD</button>
+      </div>
+    </div>
+
+    <div class="event-toast" id="mission-callout-banner">
+      SYSTEMS NOMINAL // READY FOR TERMINAL COUNTDOWN
+    </div>
+  </div>
+
+  <!-- Main Mission Control HUD Layer -->
+  <div class="hud-layer">
+
+    <!-- TOP BAR -->
+    <div class="hud-panel top-bar">
+      <div class="mission-brand">
+        <div class="brand-badge">AERO-X</div>
+        <div class="mission-title">
+          <h1>ORBITAL MISSION // AERO-SAT V4 LAUNCH</h1>
+          <p>PAD LC-39A • 2-STAGE REUSABLE BOOSTER • LEO INSERTION</p>
+        </div>
+      </div>
+
+      <div class="met-clock-wrap">
+        <div>
+          <div class="met-label">MISSION ELAPSED TIME</div>
+          <div class="met-value countdown" id="met-display">T- 00:05.0</div>
+        </div>
+        <div class="phase-live-pill">
+          <span class="pulse-dot" id="status-dot"></span>
+          <span id="current-phase-badge">TERMINAL COUNT</span>
+        </div>
+      </div>
+
+      <div class="cam-switcher" id="camera-buttons">
+        <button class="cam-btn" data-cam="pad">01 PAD CAM</button>
+        <button class="cam-btn" data-cam="booster">02 BOOSTER CAM</button>
+        <button class="cam-btn" data-cam="stage2">03 STAGE 2 / SAT</button>
+        <button class="cam-btn" data-cam="telescope">04 TELESCOPE</button>
+        <button class="cam-btn active" data-cam="orbit">05 FREE ORBIT</button>
+      </div>
+    </div>
+
+    <!-- MIDDLE WORKSPACE -->
+    <div class="middle-area">
+
+      <!-- LEFT SIDEBAR: Mission Timeline & Vehicle Propellant/Systems -->
+      <div class="left-sidebar">
+        <div class="hud-panel" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+          <div class="panel-header">
+            <span>MISSION TIMELINE SEQUENCE</span>
+            <span style="color:#94a3b8; font-size:10px;">CLICK TO JUMP</span>
+          </div>
+          <div class="timeline-list" id="timeline-list">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <div class="hud-panel stage-status-card">
+          <div class="panel-header" style="padding:0 0 6px 0; margin-bottom:2px;">
+            <span>PROPELLANT & STAGE SYSTEMS</span>
+            <span id="vehicle-mass-readout" style="color:#94a3b8;">549.0 t</span>
+          </div>
+
+          <div class="propellant-row">
+            <div class="prop-label-line">
+              <span>STAGE 1 LOX / RP-1 (9x MERLIN)</span>
+              <span id="s1-prop-txt">100.0%</span>
+            </div>
+            <div class="prop-bar-track">
+              <div class="prop-bar-fill fill-s1" id="s1-prop-bar" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="propellant-row">
+            <div class="prop-label-line">
+              <span>STAGE 2 VACUUM LOX / RP-1 (MVAC)</span>
+              <span id="s2-prop-txt">100.0%</span>
+            </div>
+            <div class="prop-bar-track">
+              <div class="prop-bar-fill fill-s2" id="s2-prop-bar" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="subsystems-grid">
+            <div class="sys-chip">
+              <span>SWING ARMS</span>
+              <span class="val" id="sys-arms">LATCHED</span>
+            </div>
+            <div class="sys-chip">
+              <span>GRID FINS</span>
+              <span class="val" id="sys-fins">STOWED</span>
+            </div>
+            <div class="sys-chip">
+              <span>LANDING LEGS</span>
+              <span class="val" id="sys-legs">RETRACTED</span>
+            </div>
+            <div class="sys-chip">
+              <span>FAIRING / SAT</span>
+              <span class="val" id="sys-fairing">CLOSED</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR: Telemetry Readouts, Attitude & Live Rolling Charts -->
+      <div class="right-sidebar">
+        <div class="hud-panel">
+          <div class="panel-header">
+            <span>REAL-TIME FLIGHT TELEMETRY</span>
+            <span id="q-pressure-badge" style="color:#38bdf8;">MAX-Q: 0.0 kPa</span>
+          </div>
+
+          <div class="telemetry-kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label"><span>ALTITUDE</span><span>ASL</span></div>
+              <div><span class="kpi-num" id="tel-alt">0.00</span><span class="kpi-unit">km</span></div>
+              <div class="kpi-sub" id="tel-downrange">DOWNRANGE: 0.0 km</div>
+            </div>
+
+            <div class="kpi-box">
+              <div class="kpi-label"><span>VELOCITY</span><span>INERTIAL</span></div>
+              <div><span class="kpi-num" id="tel-vel">0.00</span><span class="kpi-unit">km/s</span></div>
+              <div class="kpi-sub" id="tel-mach">MACH 0.00</div>
+            </div>
+
+            <div class="kpi-box">
+              <div class="kpi-label"><span>ACCELERATION</span><span>LOAD</span></div>
+              <div><span class="kpi-num" id="tel-acc">1.00</span><span class="kpi-unit">G</span></div>
+              <div class="kpi-sub" id="tel-throttle-txt">THROTTLE: 0%</div>
+            </div>
+
+            <div class="kpi-box">
+              <div class="kpi-label"><span>PITCH ANGLE</span><span>ATTITUDE</span></div>
+              <div><span class="kpi-num" id="tel-pitch">90.0</span><span class="kpi-unit">°</span></div>
+              <div class="kpi-sub" id="tel-apogee">APOGEE: 0.0 km</div>
+            </div>
+          </div>
+
+          <!-- 3 Mini Visual Gauges: Engine Octaweb, Throttle Arc, Pitch Navball -->
+          <div class="gauges-row">
+            <div class="mini-gauge-card">
+              <div class="mini-gauge-title">ENGINE CLUSTER</div>
+              <canvas id="gauge-engines" width="76" height="76"></canvas>
+            </div>
+            <div class="mini-gauge-card">
+              <div class="mini-gauge-title">THROTTLE %</div>
+              <canvas id="gauge-throttle" width="76" height="76"></canvas>
+            </div>
+            <div class="mini-gauge-card">
+              <div class="mini-gauge-title">PITCH ATTITUDE</div>
+              <canvas id="gauge-pitch" width="76" height="76"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rolling Telemetry Strip Charts -->
+        <div class="hud-panel charts-panel">
+          <div class="panel-header">
+            <span>LIVE TELEMETRY STRIP CHARTS</span>
+            <span style="color:#94a3b8; font-size:9.5px;">60s WINDOW</span>
+          </div>
+          <div class="charts-container">
+            <div class="chart-box">
+              <div class="chart-header">
+                <span>ALTITUDE PROFILE (KM)</span>
+                <span id="chart-lbl-alt" style="color:#00f0ff;">0.0 km</span>
+              </div>
+              <canvas class="chart-canvas" id="chart-alt"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-header">
+                <span>ORBITAL VELOCITY (KM/S)</span>
+                <span id="chart-lbl-vel" style="color:#34d399;">0.00 km/s</span>
+              </div>
+              <canvas class="chart-canvas" id="chart-vel"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-header">
+                <span>AXIAL G-LOAD & MAX-Q</span>
+                <span id="chart-lbl-acc" style="color:#f59e0b;">1.00 G</span>
+              </div>
+              <canvas class="chart-canvas" id="chart-acc"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- BOTTOM TRANSPORT & TIMELINE SCRUBBER BAR -->
+    <div class="hud-panel bottom-bar">
+      <div class="transport-btns">
+        <button class="ctrl-btn primary" id="btn-play-pause">
+          <span id="play-icon">❚❚</span> <span id="play-text">PAUSE</span>
+        </button>
+        <button class="ctrl-btn" id="btn-reset" title="Reset to T-00:05">
+          ↺ RESET
+        </button>
+        <button class="ctrl-btn" id="btn-audio" title="Toggle Synthesized Rocket Telemetry Audio">
+          🔊 SFX: OFF
+        </button>
+      </div>
+
+      <div class="scrubber-area">
+        <div class="scrubber-markers">
+          <span data-jump="-5">T-00:05 ARM RETRACT</span>
+          <span data-jump="0">T+00:00 LIFTOFF</span>
+          <span data-jump="25">T+00:25 MAX-Q</span>
+          <span data-jump="55">T+00:55 MECO/SEP</span>
+          <span data-jump="65">T+01:05 S2 IGN/FLIP</span>
+          <span data-jump="90">T+01:30 FAIRING</span>
+          <span data-jump="115">T+01:55 SECO & SAT</span>
+        </div>
+        <input type="range" class="timeline-slider" id="mission-scrubber" min="-5" max="140" step="0.1" value="-5" />
+      </div>
+
+      <div class="speed-group">
+        <span style="font-family:var(--font-mono); font-size:10px; color:var(--text-dim); margin-right:4px;">SIM SPEED:</span>
+        <button class="speed-btn" data-speed="0.5">0.5x</button>
+        <button class="speed-btn active" data-speed="1">1x</button>
+        <button class="speed-btn" data-speed="2">2x</button>
+        <button class="speed-btn" data-speed="4">4x</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ============================================================================
+    // 1. MISSION TIMELINE PHASES DEFINITION
+    // ============================================================================
+    const MISSION_PHASES = [
+      {
+        id: 'countdown',
+        time: -5,
+        timeStr: 'T-00:05',
+        title: 'Countdown & Swing Arm Retraction',
+        desc: 'Water deluge activation, umbilical swing arms retract, engine chilldown.',
+        callout: 'T-00:05 // UMBILICAL SWING ARMS RETRACTING • WATER DELUGE ACTIVE'
+      },
+      {
+        id: 'liftoff',
+        time: 0,
+        timeStr: 'T+00:00',
+        title: 'Main Engine Ignition & Liftoff',
+        desc: '9 Merlin 1D engines at 100% thrust. Hold-down clamps release & tower clear.',
+        callout: 'T+00:00 // IGNITION & LIFTOFF! AERO-X HAS CLEARED THE LAUNCH TOWER'
+      },
+      {
+        id: 'maxq',
+        time: 25,
+        timeStr: 'T+00:25',
+        title: 'Pitch-Over Gravity Turn & Max-Q',
+        desc: 'Supersonic transition & maximum aerodynamic dynamic pressure buffet.',
+        callout: 'T+00:25 // VEHICLE SUPERSONIC • EXPERIENCING MAX-Q AERODYNAMIC BUFFET'
+      },
+      {
+        id: 'meco',
+        time: 55,
+        timeStr: 'T+00:55',
+        title: 'MECO & Stage 1-2 Separation',
+        desc: 'Main Engine Cutoff, pneumatic stage unlatching & interstage separation.',
+        callout: 'T+00:55 // MAIN ENGINE CUTOFF (MECO) & STAGE 1-2 SEPARATION CONFIRMED'
+      },
+      {
+        id: 's2_ignition',
+        time: 65,
+        timeStr: 'T+01:05',
+        title: 'S2 Ignition & Booster Flip / Legs',
+        desc: 'MVac ignition; Booster flips, deploys Grid Fins, fires Landing Burn & Legs.',
+        callout: 'T+01:05 // MVac IGNITION • BOOSTER FLIP, LANDING BURN & LEGS DEPLOYED'
+      },
+      {
+        id: 'fairing',
+        time: 90,
+        timeStr: 'T+01:30',
+        title: 'Payload Fairing Separation',
+        desc: 'Both composite fairing halves jettison & rotate away in exoatmospheric flight.',
+        callout: 'T+01:30 // PAYLOAD FAIRING JETTISON CONFIRMED • SATELLITE EXPOSED'
+      },
+      {
+        id: 'seco_sat',
+        time: 115,
+        timeStr: 'T+01:55',
+        title: 'SECO & Satellite Solar Deployment',
+        desc: 'Second Engine Cutoff, satellite separation & golden/blue solar array unfold.',
+        callout: 'T+01:55 // SECO NOMINAL • AERO-SAT V4 DEPLOYED & UNFOLDING SOLAR ARRAYS'
+      }
+    ];
+
+    // ============================================================================
+    // 2. SIMULATION STATE & TELEMETRY STORAGE
+    // ============================================================================
+    const state = {
+      met: -5.0,               // Mission Elapsed Time in seconds (-5 to 140)
+      playing: true,
+      simSpeed: 1.0,
+      cameraMode: 'orbit',     // 'pad', 'booster', 'stage2', 'telescope', 'orbit'
+      orbitFocus: 'upper',     // 'upper', 'booster', 'pad'
+      audioEnabled: false,
+
+      // Computed kinematic & telemetry values
+      altitudeKm: 0,
+      downrangeKm: 0,
+      velocityKms: 0,
+      accelG: 1.0,
+      pitchDeg: 90.0,
+      throttlePct: 0,
+      dynamicPressureKpa: 0,
+      s1PropPct: 100,
+      s2PropPct: 100,
+      activeEnginesS1: 0,      // 0, 1, 3, or 9
+      activeEngineS2: false,
+      swingArmAngle: 0,        // 0 = latched, 1 = retracted
+      gridFinDeploy: 0,        // 0 = stowed, 1 = deployed
+      landingLegDeploy: 0,     // 0 = stowed, 1 = deployed
+      fairingSepProgress: 0,   // 0 to 1
+      satDeployProgress: 0,    // 0 to 1
+      solarUnfoldProgress: 0,  // 0 to 1
+
+      // Rolling chart history
+      historyAlt: [],
+      historyVel: [],
+      historyAcc: [],
+      lastHistorySampleMet: -999
+    };
+
+    // Build Timeline UI list
+    const timelineListEl = document.getElementById('timeline-list');
+    function renderTimelineList() {
+      timelineListEl.innerHTML = '';
+      MISSION_PHASES.forEach((p, idx) => {
+        const nextTime = idx < MISSION_PHASES.length - 1 ? MISSION_PHASES[idx + 1].time : 999;
+        const isCurrent = state.met >= p.time && state.met < nextTime;
+        const isDone = state.met >= nextTime;
+
+        const item = document.createElement('div');
+        item.className = `timeline-item ${isCurrent ? 'active' : ''} ${isDone ? 'completed' : ''}`;
+        item.innerHTML = `
+          <div class="t-time">${p.timeStr}</div>
+          <div class="t-info">
+            <div class="t-title">${p.title}</div>
+            <div class="t-desc">${p.desc}</div>
+          </div>
+          <div class="t-badge ${isCurrent ? 'badge-active' : isDone ? 'badge-done' : 'badge-pending'}">
+            ${isCurrent ? 'ACTIVE' : isDone ? 'DONE' : 'WAIT'}
+          </div>
+        `;
+        item.addEventListener('click', () => {
+          jumpToTime(p.time);
+        });
+        timelineListEl.appendChild(item);
+      });
+    }
+    renderTimelineList();
+
+    // ============================================================================
+    // 3. PROCEDURAL TEXTURES GENERATOR
+    // ============================================================================
+    function createBoosterTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 2048;
+      const ctx = c.getContext('2d');
+
+      // Base cryogenic white-aluminum skin
+      const grad = ctx.createLinearGradient(0, 0, 1024, 0);
+      grad.addColorStop(0, '#d8dee9');
+      grad.addColorStop(0.25, '#f8fafc');
+      grad.addColorStop(0.5, '#e2e8f0');
+      grad.addColorStop(0.75, '#f8fafc');
+      grad.addColorStop(1, '#d8dee9');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 2048);
+
+      // Subtle circumferential weld seams & stringers
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.28)';
+      ctx.lineWidth = 2;
+      for (let y = 80; y < 2000; y += 140) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1024, y);
+        ctx.stroke();
+      }
+      for (let x = 0; x < 1024; x += 64) {
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 2048);
+        ctx.stroke();
+      }
+
+      // Cryogenic frost bands
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(0, 420, 1024, 520);
+      ctx.fillRect(0, 1120, 1024, 480);
+
+      // Black thermal protection base band & raceway stripe
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 1820, 1024, 228);
+      ctx.fillRect(496, 0, 32, 2048);
+
+      // Vertical "AERO-X" branding on two sides
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 76px "Inter", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      const letters = ['A', 'E', 'R', 'O', '-', 'X', ' ', '9'];
+      letters.forEach((ch, i) => {
+        ctx.fillText(ch, 256, 380 + i * 110);
+        ctx.fillText(ch, 768, 380 + i * 110);
+      });
+
+      // Cyan orbital insignia band
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(0, 210, 1024, 28);
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(0, 244, 1024, 10);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createGoldFoilTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(0, 0, 512, 512);
+      // Crinkled Kapton foil facets
+      for (let i = 0; i < 900; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const w = 12 + Math.random() * 28;
+        const h = 12 + Math.random() * 28;
+        const lum = Math.random();
+        ctx.fillStyle = lum > 0.6 ? '#fbbf24' : lum > 0.25 ? '#f59e0b' : '#b45309';
+        ctx.fillRect(x, y, w, h);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createSolarCellTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0a1938';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Photovoltaic cells grid with gold busbars
+      const cols = 8;
+      const rows = 16;
+      const cw = 512 / cols;
+      const ch = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          ctx.fillStyle = '#172554';
+          ctx.fillRect(col * cw + 3, r * ch + 2, cw - 6, ch - 4);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(col * cw + 3, r * ch + 2, cw - 6, ch - 4);
+          // Gold busbar line
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(col * cw + cw * 0.5 - 1, r * ch + 2, 2, ch - 4);
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createEarthTexture() {
+      const c = document.createElement('canvas');
+      c.width = 2048;
+      c.height = 1024;
+      const ctx = c.getContext('2d');
+
+      // Deep ocean gradient
+      const oceanGrad = ctx.createLinearGradient(0, 0, 0, 1024);
+      oceanGrad.addColorStop(0, '#091e3a');
+      oceanGrad.addColorStop(0.5, '#0b3866');
+      oceanGrad.addColorStop(1, '#081b33');
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, 2048, 1024);
+
+      // Procedural landmasses & coastal shelves
+      const rng = (seed) => {
+        let s = seed;
+        return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      };
+      const rand = rng(4201);
+
+      for (let i = 0; i < 65; i++) {
+        const cx = rand() * 2048;
+        const cy = 160 + rand() * 700;
+        const rx = 50 + rand() * 190;
+        const ry = 35 + rand() * 120;
+
+        // Shallow turquoise water shelf
+        const shelfGrad = ctx.createRadialGradient(cx, cy, rx * 0.2, cx, cy, rx * 1.25);
+        shelfGrad.addColorStop(0, 'rgba(14, 165, 233, 0.35)');
+        shelfGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        ctx.fillStyle = shelfGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rx * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Continent terrain
+        ctx.fillStyle = rand() > 0.35 ? '#1e4631' : '#5c533b';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Atmospheric cloud swirls
+      for (let i = 0; i < 240; i++) {
+        const x = rand() * 2048;
+        const y = rand() * 1024;
+        const w = 40 + rand() * 180;
+        const h = 10 + rand() * 35;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + rand() * 0.22})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, w, h, rand() * 0.6 - 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createSoftParticleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      g.addColorStop(0.35, 'rgba(255, 240, 200, 0.8)');
+      g.addColorStop(0.7, 'rgba(220, 220, 220, 0.3)');
+      g.addColorStop(1, 'rgba(200, 200, 200, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ============================================================================
+    // 4. THREE.JS SCENE, RENDERER & MULTI-CAMERA SETUP
+    // ============================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b192c);
+    scene.fog = new THREE.FogExp2(0x182b49, 0.00035);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 450000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    sunLight.position.set(160, 280, 140);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 800;
+    const d = 120;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // Dynamic Exhaust Point Light (illuminates pad and rocket base)
+    const exhaustLight = new THREE.PointLight(0xff8c1a, 0, 260, 1.6);
+    exhaustLight.position.set(0, 8, 0);
+    scene.add(exhaustLight);
+
+    // ============================================================================
+    // 5. ENVIRONMENT: LAUNCH PAD COMPLEX, CURVED EARTH & STARFIELD
+    // ============================================================================
+    const environmentGroup = new THREE.Group();
+    scene.add(environmentGroup);
+
+    // 5.1 Curved Earth & Atmospheric Limb Glow
+    const EARTH_RADIUS = 18000;
+    const earthGroup = new THREE.Group();
+    earthGroup.position.set(0, -EARTH_RADIUS, 0);
+    scene.add(earthGroup);
+
+    const earthGeo = new THREE.SphereGeometry(EARTH_RADIUS, 96, 64);
+    const earthMat = new THREE.MeshStandardMaterial({
+      map: createEarthTexture(),
+      roughness: 0.75,
+      metalness: 0.1
+    });
+    const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+    earthMesh.receiveShadow = true;
+    earthGroup.add(earthMesh);
+
+    // Atmospheric Fresnel Glow Shell
+    const atmoGeo = new THREE.SphereGeometry(EARTH_RADIUS * 1.018, 96, 64);
+    const atmoMat = new THREE.ShaderMaterial({
+      uniforms: {
+        glowColor: { value: new THREE.Color(0x38bdf8) }
+      },
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          vViewPosition = -mvPosition.xyz;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 glowColor;
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        void main() {
+          vec3 viewDir = normalize(vViewPosition);
+          float intensity = pow(clamp(0.72 - dot(vNormal, viewDir), 0.0, 1.0), 2.5);
+          gl_FragColor = vec4(glowColor, intensity * 0.85);
+        }
+      `,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false
+    });
+    const atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
+    earthGroup.add(atmoMesh);
+
+    // 5.2 Deep Space 3D Starfield
+    const starCount = 3600;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(starCount * 3);
+    const starCols = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 45000 + Math.random() * 45000;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPos[i * 3 + 2] = r * Math.cos(phi);
+
+      const tint = Math.random();
+      if (tint > 0.8) {
+        starCols[i * 3] = 0.7; starCols[i * 3 + 1] = 0.85; starCols[i * 3 + 2] = 1.0;
+      } else if (tint > 0.6) {
+        starCols[i * 3] = 1.0; starCols[i * 3 + 1] = 0.92; starCols[i * 3 + 2] = 0.75;
+      } else {
+        starCols[i * 3] = 1.0; starCols[i * 3 + 1] = 1.0; starCols[i * 3 + 2] = 1.0;
+      }
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starCols, 3));
+    const starMat = new THREE.PointsMaterial({
+      size: 110,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.15,
+      depthWrite: false
+    });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    // 5.3 Launch Pad LC-39A Complex
+    const padGroup = new THREE.Group();
+    environmentGroup.add(padGroup);
+
+    // Coastal ground island & concrete apron
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const apronGeo = new THREE.CylinderGeometry(240, 260, 2, 48);
+    const apronMesh = new THREE.Mesh(apronGeo, groundMat);
+    apronMesh.position.y = -1;
+    apronMesh.receiveShadow = true;
+    padGroup.add(apronMesh);
+
+    // Concrete Launch Mound with Flame Trench Cutout
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 });
+    const towerSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+    const hazardYellowMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.3, roughness: 0.5 });
+
+    // Left & Right concrete flame trench walls
+    const trenchWallGeo = new THREE.BoxGeometry(14, 9, 44);
+    const leftWall = new THREE.Mesh(trenchWallGeo, concreteMat);
+    leftWall.position.set(-12, 4.5, 0);
+    leftWall.castShadow = true;
+    leftWall.receiveShadow = true;
+    padGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(trenchWallGeo, concreteMat);
+    rightWall.position.set(12, 4.5, 0);
+    rightWall.castShadow = true;
+    rightWall.receiveShadow = true;
+    padGroup.add(rightWall);
+
+    // Flame deflector ramp inside the trench
+    const deflectorGeo = new THREE.BoxGeometry(10, 2, 22);
+    const deflector = new THREE.Mesh(deflectorGeo, darkSteelMat);
+    deflector.position.set(0, 3.2, 6);
+    deflector.rotation.x = -0.38;
+    padGroup.add(deflector);
+
+    // Launch Table Ring (where rocket sits at y = 9)
+    const launchTable = new THREE.Mesh(new THREE.BoxGeometry(16, 2.2, 16), darkSteelMat);
+    launchTable.position.set(0, 8.2, 0);
+    launchTable.castShadow = true;
+    launchTable.receiveShadow = true;
+    padGroup.add(launchTable);
+
+    // 4 Hold-down Clamps on Launch Table
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const clamp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 2.2), hazardYellowMat);
+      clamp.position.set(Math.cos(ang) * 3.1, 9.6, Math.sin(ang) * 3.1);
+      clamp.rotation.y = -ang;
+      padGroup.add(clamp);
+    }
+
+    // Water Deluge Suppression Towers (4 vertical nozzles around pad deck)
+    for (let i = 0; i < 4; i++) {
+      const x = (i % 2 === 0 ? -1 : 1) * 8.5;
+      const z = (i < 2 ? -1 : 1) * 8.5;
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 6, 12), towerSteelMat);
+      pipe.position.set(x, 11.5, z);
+      padGroup.add(pipe);
+    }
+
+    // Strongback / Launch Integration Tower (at X = -10.5)
+    const towerGroup = new THREE.Group();
+    towerGroup.position.set(-10.5, 0, 0);
+    padGroup.add(towerGroup);
+
+    const towerHeight = 68;
+    // 4 Corner columns
+    const colPositions = [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]];
+    colPositions.forEach(([cx, cz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, towerHeight, 10), towerSteelMat);
+      col.position.set(cx, towerHeight / 2, cz);
+      col.castShadow = true;
+      towerGroup.add(col);
+    });
+
+    // Horizontal & diagonal truss levels
+    for (let y = 6; y <= towerHeight; y += 6) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.4, 5.4), towerSteelMat);
+      frame.position.y = y;
+      towerGroup.add(frame);
+
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 0.25), darkSteelMat);
+      brace.position.set(0, y - 3, 2.5);
+      brace.rotation.z = 0.72;
+      towerGroup.add(brace);
+    }
+
+    // Retracting Umbilical Swing Arms (3 arms: Stage 1, Stage 2, and Upper Crew/Payload Access)
+    const swingArms = [];
+    const armHeights = [26, 44, 56];
+    armHeights.forEach((h, idx) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(2.5, h, 0);
+      towerGroup.add(pivot);
+
+      const armLen = 7.4;
+      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.9, 1.4), idx === 2 ? hazardYellowMat : towerSteelMat);
+      armMesh.position.set(armLen / 2, 0, 0);
+      armMesh.castShadow = true;
+      pivot.add(armMesh);
+
+      // Umbilical hoses hanging below arm
+      const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, armLen * 0.85, 8), darkSteelMat);
+      hose.rotation.z = Math.PI / 2;
+      hose.position.set(armLen * 0.45, -0.7, 0.4);
+      pivot.add(hose);
+
+      swingArms.push(pivot);
+    });
+
+    // 4 Tall Perimeter Lightning Masts
+    const mastCoords = [[-45, -45], [45, -45], [-45, 45], [45, 45]];
+    mastCoords.forEach(([mx, mz]) => {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.1, 88, 12), towerSteelMat);
+      mast.position.set(mx, 44, mz);
+      mast.castShadow = true;
+      padGroup.add(mast);
+
+      // Red aviation warning beacon at tip
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.65, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff2222 })
+      );
+      beacon.position.set(mx, 88.5, mz);
+      padGroup.add(beacon);
+    });
+
+    // Propellant Storage Spheres (LOX & RP-1 Tanks)
+    const tankWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3, metalness: 0.2 });
+    const loxSphere = new THREE.Mesh(new THREE.SphereGeometry(8.5, 24, 24), tankWhiteMat);
+    loxSphere.position.set(52, 11, -35);
+    loxSphere.castShadow = true;
+    padGroup.add(loxSphere);
+
+    const rp1Sphere = new THREE.Mesh(new THREE.SphereGeometry(6.8, 24, 24), tankWhiteMat);
+    rp1Sphere.position.set(52, 9, -15);
+    rp1Sphere.castShadow = true;
+    padGroup.add(rp1Sphere);
+
+    // ============================================================================
+    // 6. MULTI-STAGE ORBITAL ROCKET HIERARCHY
+    // ============================================================================
+    // Dimensions (in meters, base sits at Y = 9.3 on launch table):
+    // - Booster Stage 1: height 34m (local y: 0 to 34), radius 2.2m
+    // - Interstage: height 4.5m (local y: 34 to 38.5), radius 2.2m
+    // - Stage 2: height 11m (local y: 38.5 to 49.5), radius 2.2m
+    // - Payload Fairing (2 halves): height 11m (local y: 49.5 to 60.5)
+    // - Internal Satellite: inside fairing (local y: 50.5 to 56.5)
+
+    const boosterTex = createBoosterTexture();
+    const goldFoilTex = createGoldFoilTexture();
+    const solarCellTex = createSolarCellTexture();
+
+    const rocketSkinMat = new THREE.MeshStandardMaterial({
+      map: boosterTex,
+      roughness: 0.38,
+      metalness: 0.25
+    });
+    const carbonMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.45,
+      metalness: 0.4
+    });
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.35,
+      metalness: 0.85
+    });
+    const engineBellMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.3,
+      metalness: 0.9
+    });
+    const mvacBellMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.25,
+      metalness: 0.88,
+      emissive: new THREE.Color(0xff4500),
+      emissiveIntensity: 0
+    });
+    const fairingWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.32,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+    const goldFoilMat = new THREE.MeshStandardMaterial({
+      map: goldFoilTex,
+      roughness: 0.3,
+      metalness: 0.85
+    });
+    const solarPanelMat = new THREE.MeshStandardMaterial({
+      map: solarCellTex,
+      roughness: 0.2,
+      metalness: 0.6,
+      side: THREE.DoubleSide
+    });
+
+    // ----------------------------------------------------------------------------
+    // 6.1 STAGE 1 BOOSTER GROUP (Independent world transform for separation & landing)
+    // ----------------------------------------------------------------------------
+    const stage1Group = new THREE.Group();
+    stage1Group.position.set(0, 9.3, 0);
+    scene.add(stage1Group);
+
+    // Main Stage 1 Fuselage Cylinder
+    const s1Height = 34;
+    const s1Radius = 2.2;
+    const s1Tank = new THREE.Mesh(new THREE.CylinderGeometry(s1Radius, s1Radius, s1Height, 36), rocketSkinMat);
+    s1Tank.position.y = s1Height / 2;
+    s1Tank.castShadow = true;
+    s1Tank.receiveShadow = true;
+    stage1Group.add(s1Tank);
+
+    // Black Composite Interstage Ring (attached to top of Stage 1 from y=34 to 38.5)
+    const interstageHeight = 4.5;
+    const interstageGeo = new THREE.CylinderGeometry(s1Radius, s1Radius, interstageHeight, 36, 1, true);
+    const interstageMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.5,
+      metalness: 0.4,
+      side: THREE.DoubleSide
+    });
+    const interstageMesh = new THREE.Mesh(interstageGeo, interstageMat);
+    interstageMesh.position.y = s1Height + interstageHeight / 2;
+    stage1Group.add(interstageMesh);
+
+    // 9 Merlin 1D Engine Bells in Octaweb pattern (1 Center + 8 Perimeter)
+    const s1EngineNozzles = [];
+    for (let i = 0; i < 9; i++) {
+      let ex = 0, ez = 0;
+      if (i > 0) {
+        const ang = ((i - 1) * Math.PI) / 4;
+        ex = Math.cos(ang) * 1.38;
+        ez = Math.sin(ang) * 1.38;
+      }
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.48, 1.5, 16, 1, true), engineBellMat);
+      bell.position.set(ex, -0.65, ez);
+      stage1Group.add(bell);
+      s1EngineNozzles.push(bell);
+    }
+
+    // 4 Titanium Waffle Grid Fins (at y = 33.2)
+    const gridFins = [];
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const finMount = new THREE.Group();
+      finMount.position.set(Math.cos(ang) * (s1Radius + 0.08), 33.2, Math.sin(ang) * (s1Radius + 0.08));
+      finMount.rotation.y = -ang;
+      stage1Group.add(finMount);
+
+      // Hinge pivot that rotates from folded-against-body (0) to horizontal (Math.PI/2)
+      const finPivot = new THREE.Group();
+      finMount.add(finPivot);
+
+      // Grid fin frame + lattice bars
+      const finFrame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.5), titaniumMat);
+      finFrame.position.set(1.15, 0, 0);
+      finPivot.add(finFrame);
+
+      // Cross-hatch waffle ribs
+      for (let r = -0.5; r <= 0.5; r += 0.5) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 0.08), darkSteelMat);
+        rib.position.set(1.15, 0, r);
+        finPivot.add(rib);
+      }
+
+      gridFins.push(finPivot);
+    }
+
+    // 4 Deployable Carbon-Fiber Landing Legs (hinged at y = 0.8)
+    const landingLegs = [];
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2;
+      const legMount = new THREE.Group();
+      legMount.position.set(Math.cos(ang) * (s1Radius - 0.05), 0.6, Math.sin(ang) * (s1Radius - 0.05));
+      legMount.rotation.y = -ang;
+      stage1Group.add(legMount);
+
+      const legPivot = new THREE.Group();
+      legMount.add(legPivot);
+
+      const legLen = 8.4;
+      // Tapered carbon A-frame fairing leg
+      const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, legLen, 8), carbonMat);
+      legMesh.position.set(0.3, legLen / 2, 0);
+      legPivot.add(legMesh);
+
+      // Telescopic deployment strut
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.8, 8), titaniumMat);
+      strut.position.set(0.15, 3.2, 0);
+      strut.rotation.z = -0.25;
+      legPivot.add(strut);
+
+      landingLegs.push(legPivot);
+    }
+
+    // Stage 1 Exhaust Plume Mesh Group (Glowing core cone + Mach Shock Diamonds)
+    const s1PlumeGroup = new THREE.Group();
+    s1PlumeGroup.position.y = -1.3;
+    stage1Group.add(s1PlumeGroup);
+
+    const plumeCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfff7ed,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const plumeOuterMat = new THREE.MeshBasicMaterial({
+      color: 0xff6b00,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const s1CoreCone = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 0.2, 16, 20, 1, true), plumeCoreMat);
+    s1CoreCone.position.y = -8;
+    s1PlumeGroup.add(s1CoreCone);
+
+    const s1OuterCone = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 4.8, 28, 24, 1, true), plumeOuterMat);
+    s1OuterCone.position.y = -14;
+    s1PlumeGroup.add(s1OuterCone);
+
+    // Mach Shock Diamonds along Stage 1 Plume
+    const shockDiamonds = [];
+    for (let i = 0; i < 6; i++) {
+      const dm = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.15 - i * 0.12, 1),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.75,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      dm.scale.set(1, 1.8, 1);
+      dm.position.y = -3.2 - i * 3.6;
+      s1PlumeGroup.add(dm);
+      shockDiamonds.push(dm);
+    }
+    s1PlumeGroup.visible = false;
+
+    // ----------------------------------------------------------------------------
+    // 6.2 STAGE 2 UPPER STAGE GROUP (Independent world transform)
+    // ----------------------------------------------------------------------------
+    const stage2Group = new THREE.Group();
+    stage2Group.position.set(0, 9.3 + 38.5, 0);
+    scene.add(stage2Group);
+
+    const s2Height = 11.0;
+    const s2Tank = new THREE.Mesh(new THREE.CylinderGeometry(s1Radius, s1Radius, s2Height, 36), rocketSkinMat);
+    s2Tank.position.y = s2Height / 2;
+    s2Tank.castShadow = true;
+    stage2Group.add(s2Tank);
+
+    // Stage 2 Vacuum Engine Bell (MVac - large radiatively-cooled nozzle extending into interstage)
+    const mvacBell = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.65, 3.6, 28, 1, true), mvacBellMat);
+    mvacBell.position.y = -1.8;
+    stage2Group.add(mvacBell);
+
+    // Stage 2 Vacuum Plasma Plume
+    const s2PlumeGroup = new THREE.Group();
+    s2PlumeGroup.position.y = -3.5;
+    stage2Group.add(s2PlumeGroup);
+
+    const s2CoreCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 4.2, 14, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffaa44,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    s2CoreCone.position.y = -7;
+    s2PlumeGroup.add(s2CoreCone);
+
+    const s2VacuumHalo = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 9.5, 24, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x60a5fa,
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    s2VacuumHalo.position.y = -12;
+    s2PlumeGroup.add(s2VacuumHalo);
+    s2PlumeGroup.visible = false;
+
+    // Conical Payload Adapter Ring on top of Stage 2 (at y = 11.0)
+    const pafRing = new THREE.Mesh(new THREE.CylinderGeometry(1.2, s1Radius, 1.2, 32), carbonMat);
+    pafRing.position.y = s2Height + 0.6;
+    stage2Group.add(pafRing);
+
+    // Supersonic Max-Q Prandtl-Glauert Vapor Condensation Cone (visible around Max-Q)
+    const vaporConeMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const vaporCone = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 6.8, 9, 32, 1, true), vaporConeMat);
+    vaporCone.position.y = s2Height - 1;
+    stage2Group.add(vaporCone);
+
+    // ----------------------------------------------------------------------------
+    // 6.3 TWO-PIECE PAYLOAD FAIRING (Left & Right Clamshell Halves)
+    // ----------------------------------------------------------------------------
+    function createFairingHalf(isRight) {
+      const halfGroup = new THREE.Group();
+      const phiStart = isRight ? 0 : Math.PI;
+      const phiLen = Math.PI;
+
+      // Lower cylindrical section
+      const cylGeo = new THREE.CylinderGeometry(s1Radius, s1Radius, 5.5, 24, 1, true, phiStart, phiLen);
+      const cylMesh = new THREE.Mesh(cylGeo, fairingWhiteMat);
+      cylMesh.position.y = 2.75;
+      halfGroup.add(cylMesh);
+
+      // Upper ogive nose cone
+      const noseGeo = new THREE.ConeGeometry(s1Radius, 5.5, 24, 8, true, phiStart, phiLen);
+      const noseMesh = new THREE.Mesh(noseGeo, fairingWhiteMat);
+      noseMesh.position.y = 5.5 + 2.75;
+      halfGroup.add(noseMesh);
+
+      // Internal dark acoustic foam liner
+      const innerGeo = new THREE.CylinderGeometry(s1Radius * 0.96, s1Radius * 0.96, 5.3, 20, 1, true, phiStart, phiLen);
+      const innerMesh = new THREE.Mesh(innerGeo, carbonMat);
+      innerMesh.position.y = 2.75;
+      halfGroup.add(innerMesh);
+
+      return halfGroup;
+    }
+
+    const fairingLeft = createFairingHalf(false);
+    const fairingRight = createFairingHalf(true);
+    scene.add(fairingLeft);
+    scene.add(fairingRight);
+
+    // ----------------------------------------------------------------------------
+    // 6.4 INTERNAL COMMUNICATION SATELLITE (AERO-SAT V4 with Unfolding Solar Arrays)
+    // ----------------------------------------------------------------------------
+    const satelliteGroup = new THREE.Group();
+    scene.add(satelliteGroup);
+
+    // Gold Kapton MLI Octagonal Bus
+    const satBus = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 3.2, 8), goldFoilMat);
+    satBus.position.y = 1.6;
+    satelliteGroup.add(satBus);
+
+    // High-Gain Parabolic Dish Antenna on top
+    const dishGeo = new THREE.SphereGeometry(1.1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.42);
+    const dishMesh = new THREE.Mesh(dishGeo, fairingWhiteMat);
+    dishMesh.rotation.x = Math.PI;
+    dishMesh.position.y = 3.65;
+    satelliteGroup.add(dishMesh);
+
+    const feedHorn = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.9, 12), titaniumMat);
+    feedHorn.position.y = 3.6;
+    satelliteGroup.add(feedHorn);
+
+    // Unfolding Multi-Segment Solar Panel Wings (Left & Right)
+    const solarWings = [];
+    [-1, 1].forEach((dir) => {
+      const rootHinge = new THREE.Group();
+      rootHinge.position.set(dir * 1.1, 1.6, 0);
+      satelliteGroup.add(rootHinge);
+
+      // Wing Panel 1 (inner)
+      const panelLen = 2.8;
+      const panelWidth = 1.35;
+      const p1Group = new THREE.Group();
+      rootHinge.add(p1Group);
+
+      const p1Mesh = new THREE.Mesh(new THREE.BoxGeometry(panelLen, 0.06, panelWidth), solarPanelMat);
+      p1Mesh.position.x = dir * (panelLen / 2);
+      p1Group.add(p1Mesh);
+
+      const p1Frame = new THREE.Mesh(new THREE.BoxGeometry(panelLen + 0.06, 0.08, panelWidth + 0.06), goldFoilMat);
+      p1Frame.position.x = dir * (panelLen / 2);
+      p1Frame.scale.set(1, 0.5, 1);
+      p1Group.add(p1Frame);
+
+      // Wing Panel 2 (outer accordion segment)
+      const outerHinge = new THREE.Group();
+      outerHinge.position.x = dir * panelLen;
+      p1Group.add(outerHinge);
+
+      const p2Mesh = new THREE.Mesh(new THREE.BoxGeometry(panelLen, 0.06, panelWidth), solarPanelMat);
+      p2Mesh.position.x = dir * (panelLen / 2);
+      outerHinge.add(p2Mesh);
+
+      solarWings.push({ dir, rootHinge, outerHinge });
+    });
+
+    // ============================================================================
+    // 7. VOLUMETRIC PARTICLE EXHAUST & PAD STEAM DELUGE SYSTEM
+    // ============================================================================
+    const MAX_PARTICLES = 650;
+    const particleGeo = new THREE.BufferGeometry();
+    const pPositions = new Float32Array(MAX_PARTICLES * 3);
+    const pColors = new Float32Array(MAX_PARTICLES * 3);
+    const pSizes = new Float32Array(MAX_PARTICLES);
+
+    const particleData = [];
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      pPositions[i * 3] = 0;
+      pPositions[i * 3 + 1] = -9999;
+      pPositions[i * 3 + 2] = 0;
+      pColors[i * 3] = 1;
+      pColors[i * 3 + 1] = 1;
+      pColors[i * 3 + 2] = 1;
+      pSizes[i] = 0;
+      particleData.push({
+        active: false,
+        age: 0,
+        maxAge: 1,
+        vx: 0, vy: 0, vz: 0,
+        sizeStart: 3,
+        sizeEnd: 18,
+        type: 'smoke' // 'fire', 'smoke', 'steam', 'rcs'
+      });
+    }
+
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    particleGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+
+    const particleMat = new THREE.PointsMaterial({
+      size: 11,
+      map: createSoftParticleTexture(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.NormalBlending
+    });
+    const particleSystem = new THREE.Points(particleGeo, particleMat);
+    particleSystem.frustumCulled = false;
+    scene.add(particleSystem);
+
+    let nextParticleIdx = 0;
+    function spawnParticle(x, y, z, vx, vy, vz, maxAge, type) {
+      const p = particleData[nextParticleIdx];
+      const idx = nextParticleIdx;
+      nextParticleIdx = (nextParticleIdx + 1) % MAX_PARTICLES;
+
+      p.active = true;
+      p.age = 0;
+      p.maxAge = maxAge;
+      p.vx = vx;
+      p.vy = vy;
+      p.vz = vz;
+      p.type = type;
+
+      pPositions[idx * 3] = x;
+      pPositions[idx * 3 + 1] = y;
+      pPositions[idx * 3 + 2] = z;
+    }
+
+    function updateParticles(dt) {
+      // Spawn new particles based on active flight phase
+      if (state.met >= -5 && state.met < 14) {
+        // Water deluge steam & ground trench radial blast
+        const intensity = state.met >= 0 ? 12 : 4;
+        for (let i = 0; i < intensity; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const speed = state.met >= 0 ? (18 + Math.random() * 35) : (4 + Math.random() * 8);
+          spawnParticle(
+            (Math.random() - 0.5) * 6,
+            2 + Math.random() * 5,
+            (Math.random() - 0.5) * 10,
+            Math.cos(ang) * speed * 0.45,
+            2 + Math.random() * 8,
+            Math.sin(ang) * speed,
+            1.4 + Math.random() * 1.2,
+            state.met >= 0 ? 'fire_smoke' : 'steam'
+          );
+        }
+      }
+
+      // Stage 1 main ascent exhaust smoke trail
+      if (state.activeEnginesS1 > 0 && state.met < 55) {
+        const downDir = new THREE.Vector3(0, -1, 0).applyQuaternion(stage1Group.quaternion);
+        const basePos = stage1Group.position.clone().add(downDir.clone().multiplyScalar(2));
+        for (let i = 0; i < 8; i++) {
+          spawnParticle(
+            basePos.x + (Math.random() - 0.5) * 2.2,
+            basePos.y + (Math.random() - 0.5) * 2.2,
+            basePos.z + (Math.random() - 0.5) * 2.2,
+            downDir.x * 55 + (Math.random() - 0.5) * 10,
+            downDir.y * 55 + (Math.random() - 0.5) * 10,
+            downDir.z * 55 + (Math.random() - 0.5) * 10,
+            1.1 + Math.random() * 0.9,
+            i < 3 ? 'fire' : 'smoke'
+          );
+        }
+      }
+
+      // RCS puffs during Stage Separation & Booster Flip (T+55 to T+68)
+      if (state.met >= 55 && state.met <= 70) {
+        const topPos = stage1Group.position.clone().add(new THREE.Vector3(0, 32, 0).applyQuaternion(stage1Group.quaternion));
+        spawnParticle(
+          topPos.x, topPos.y, topPos.z,
+          (Math.random() - 0.5) * 18,
+          (Math.random() - 0.5) * 18,
+          (Math.random() - 0.5) * 18,
+          0.6,
+          'steam'
+        );
+      }
+
+      // Integrate particle positions & colors
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        const p = particleData[i];
+        if (!p.active) continue;
+        p.age += dt;
+        if (p.age >= p.maxAge) {
+          p.active = false;
+          pPositions[i * 3 + 1] = -99999;
+          continue;
+        }
+        const t = p.age / p.maxAge;
+        pPositions[i * 3] += p.vx * dt;
+        pPositions[i * 3 + 1] += p.vy * dt;
+        pPositions[i * 3 + 2] += p.vz * dt;
+
+        // Color interpolation
+        if (p.type === 'fire') {
+          pColors[i * 3] = 1.0;
+          pColors[i * 3 + 1] = Math.max(0.2, 0.85 - t * 0.7);
+          pColors[i * 3 + 2] = Math.max(0.05, 0.4 - t * 0.4);
+        } else if (p.type === 'fire_smoke') {
+          pColors[i * 3] = 1.0 - t * 0.25;
+          pColors[i * 3 + 1] = 0.72 - t * 0.1;
+          pColors[i * 3 + 2] = 0.55 + t * 0.15;
+        } else {
+          // White/grey steam or smoke
+          const lum = 0.92 - t * 0.25;
+          pColors[i * 3] = lum;
+          pColors[i * 3 + 1] = lum;
+          pColors[i * 3 + 2] = lum + 0.04;
+        }
+      }
+
+      particleGeo.attributes.position.needsUpdate = true;
+      particleGeo.attributes.color.needsUpdate = true;
+    }
+
+    // ============================================================================
+    // 8. KINEMATICS, PHYSICS & MISSION TIMELINE EVALUATOR
+    // ============================================================================
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+    function lerp(a, b, t) { return a + (b - a) * clamp(t, 0, 1); }
+
+    function evaluateMissionState(t) {
+      // 1. Umbilical Swing Arms (Retract between T-5 and T-0.5)
+      state.swingArmAngle = smoothstep(-5, -0.5, t);
+      swingArms.forEach((pivot, i) => {
+        pivot.rotation.y = state.swingArmAngle * (1.15 + i * 0.08);
+      });
+
+      // 2. Telemetry & Trajectory Calculation
+      if (t < 0) {
+        state.altitudeKm = 0;
+        state.downrangeKm = 0;
+        state.velocityKms = 0;
+        state.accelG = 1.0;
+        state.pitchDeg = 90.0;
+        state.throttlePct = t > -2.5 ? smoothstep(-2.5, 0, t) * 100 : 0;
+        state.dynamicPressureKpa = 0;
+        state.s1PropPct = 100;
+        state.s2PropPct = 100;
+        state.activeEnginesS1 = t > -2.2 ? 9 : 0;
+        state.activeEngineS2 = false;
+      } else if (t <= 55) {
+        // Stage 1 Ascent (0s to 55s)
+        const u = t / 55;
+        state.altitudeKm = 68.0 * Math.pow(u, 1.85);
+        state.downrangeKm = 46.0 * Math.pow(u, 2.1);
+        state.velocityKms = 2.38 * Math.pow(u, 1.25);
+
+        // Max-Q Bell Curve peaking around T+26s (34.8 kPa)
+        const qFactor = Math.exp(-Math.pow((t - 26) / 9.5, 2));
+        state.dynamicPressureKpa = 34.8 * qFactor;
+
+        // Throttle bucket during Max-Q
+        if (t > 19 && t < 33) {
+          state.throttlePct = 100 - 22 * Math.sin(((t - 19) / 14) * Math.PI);
+        } else {
+          state.throttlePct = 100;
+        }
+
+        state.accelG = 1.25 + 2.65 * Math.pow(u, 1.15) * (state.throttlePct / 100);
+        state.pitchDeg = lerp(90.0, 28.0, smoothstep(8, 55, t));
+        state.s1PropPct = lerp(100, 8.5, u);
+        state.s2PropPct = 100;
+        state.activeEnginesS1 = 9;
+        state.activeEngineS2 = false;
+      } else if (t <= 65) {
+        // MECO & Stage 1-2 Separation Coast (55s to 65s)
+        const dt = t - 55;
+        state.altitudeKm = 68.0 + dt * 1.45;
+        state.downrangeKm = 46.0 + dt * 1.9;
+        state.velocityKms = 2.38 - dt * 0.01;
+        state.accelG = 0.0;
+        state.throttlePct = 0;
+        state.dynamicPressureKpa = Math.max(0, 1.2 - dt * 0.12);
+        state.pitchDeg = lerp(28.0, 23.0, dt / 10);
+        state.s1PropPct = 8.5;
+        state.s2PropPct = 100;
+        state.activeEnginesS1 = 0;
+        state.activeEngineS2 = false;
+      } else if (t <= 115) {
+        // Stage 2 Orbital Insertion Burn (65s to 115s)
+        const u = (t - 65) / 50;
+        state.altitudeKm = lerp(82.5, 210.0, Math.pow(u, 0.85));
+        state.downrangeKm = lerp(65.0, 320.0, u);
+        state.velocityKms = lerp(2.28, 7.82, Math.pow(u, 1.05));
+        state.accelG = lerp(0.95, 3.85, u);
+        state.throttlePct = 100;
+        state.dynamicPressureKpa = 0.0;
+        state.pitchDeg = lerp(23.0, 0.0, u);
+        state.s1PropPct = lerp(8.5, 1.2, clamp((t - 65) / 35, 0, 1));
+        state.s2PropPct = lerp(100, 4.0, u);
+        state.activeEnginesS1 = (t >= 68 && t <= 98) ? 3 : 0; // Booster boostback/landing burn
+        state.activeEngineS2 = true;
+      } else {
+        // SECO & Satellite Deployment in LEO Orbit (115s to 140s)
+        const dt = t - 115;
+        state.altitudeKm = 210.0 + dt * 0.12;
+        state.downrangeKm = 320.0 + dt * 7.82;
+        state.velocityKms = 7.82;
+        state.accelG = 0.0;
+        state.throttlePct = 0;
+        state.dynamicPressureKpa = 0;
+        state.pitchDeg = 0.0;
+        state.s1PropPct = 1.2;
+        state.s2PropPct = 4.0;
+        state.activeEnginesS1 = 0;
+        state.activeEngineS2 = false;
+      }
+
+      // 3. Position 3D Rocket Assemblies in Scene Coordinates
+      // Visual scaling so pad liftoff is 1:1 meters and high-altitude orbital flight remains crisp and dramatic
+      const visualY = 9.3 + state.altitudeKm * 28.0;
+      const visualZ = -state.downrangeKm * 18.0;
+      const pitchRad = THREE.MathUtils.degToRad(90.0 - state.pitchDeg);
+
+      if (t <= 55) {
+        // Attached Stack Ascent
+        stage1Group.position.set(0, visualY, visualZ);
+        stage1Group.rotation.set(-pitchRad, 0, 0);
+
+        const upVec = new THREE.Vector3(0, 38.5, 0).applyEuler(stage1Group.rotation);
+        stage2Group.position.copy(stage1Group.position).add(upVec);
+        stage2Group.rotation.copy(stage1Group.rotation);
+
+        state.gridFinDeploy = 0;
+        state.landingLegDeploy = 0;
+      } else {
+        // Separated Stage 2 continues to orbit
+        stage2Group.position.set(0, visualY + 38.5, visualZ);
+        stage2Group.rotation.set(-pitchRad, 0, 0);
+
+        // Separated Stage 1 Booster performs pitch-over flip, deploys Grid Fins, fires burn & deploys Landing Legs
+        const sepTime = t - 55;
+        const backOffset = new THREE.Vector3(0, -38.5 - sepTime * 4.5, sepTime * 5.2);
+        stage1Group.position.copy(stage2Group.position).add(backOffset);
+
+        // Booster flip maneuver (rotates 165 deg so engines point forward/down for boostback & landing burn)
+        const flipProgress = smoothstep(56, 68, t);
+        const boosterPitch = lerp(-pitchRad, Math.PI * 0.12, flipProgress);
+        stage1Group.rotation.set(boosterPitch, 0, 0);
+
+        state.gridFinDeploy = smoothstep(61, 66, t);
+        state.landingLegDeploy = smoothstep(70, 76, t);
+      }
+
+      // Apply Grid Fin & Landing Leg Articulation
+      gridFins.forEach((finPivot) => {
+        finPivot.rotation.z = lerp(-Math.PI * 0.46, 0, state.gridFinDeploy);
+      });
+      landingLegs.forEach((legPivot) => {
+        legPivot.rotation.z = lerp(0, -Math.PI * 0.62, state.landingLegDeploy);
+      });
+
+      // 4. Payload Fairing Separation (T+90s)
+      state.fairingSepProgress = smoothstep(90, 108, t);
+      const s2Quat = stage2Group.quaternion;
+      const fairingBaseOffset = new THREE.Vector3(0, s2Height, 0).applyQuaternion(s2Quat);
+      const fairingBasePos = stage2Group.position.clone().add(fairingBaseOffset);
+
+      const sepDist = state.fairingSepProgress * 42;
+      const backDrift = state.fairingSepProgress * 28;
+      const rotOut = state.fairingSepProgress * 1.45;
+
+      const leftShift = new THREE.Vector3(-sepDist, -backDrift, 0).applyQuaternion(s2Quat);
+      fairingLeft.position.copy(fairingBasePos).add(leftShift);
+      fairingLeft.quaternion.copy(s2Quat);
+      fairingLeft.rotateZ(rotOut);
+
+      const rightShift = new THREE.Vector3(sepDist, -backDrift, 0).applyQuaternion(s2Quat);
+      fairingRight.position.copy(fairingBasePos).add(rightShift);
+      fairingRight.quaternion.copy(s2Quat);
+      fairingRight.rotateZ(-rotOut);
+
+      // 5. Satellite Separation & Solar Panel Unfolding (T+115s)
+      state.satDeployProgress = smoothstep(115, 132, t);
+      state.solarUnfoldProgress = smoothstep(118, 134, t);
+
+      const satForwardDist = s2Height + 1.2 + state.satDeployProgress * 16.5;
+      const satOffset = new THREE.Vector3(0, satForwardDist, 0).applyQuaternion(s2Quat);
+      satelliteGroup.position.copy(stage2Group.position).add(satOffset);
+      satelliteGroup.quaternion.copy(s2Quat);
+      if (state.satDeployProgress > 0) {
+        satelliteGroup.rotateY(state.satDeployProgress * 0.8);
+      }
+
+      // Unfold Solar Panels from stowed vertical accordion to flat wings
+      solarWings.forEach(({ dir, rootHinge, outerHinge }) => {
+        rootHinge.rotation.z = lerp(dir * (Math.PI * 0.48), 0, state.solarUnfoldProgress);
+        outerHinge.rotation.z = lerp(-dir * (Math.PI * 0.95), 0, state.solarUnfoldProgress);
+      });
+
+      // 6. Plume Visibility & Flicker Animation
+      const flicker = 0.88 + Math.random() * 0.24;
+      if (state.activeEnginesS1 > 0) {
+        s1PlumeGroup.visible = true;
+        const scaleW = state.activeEnginesS1 === 9 ? 1.0 : 0.55;
+        // Plume expands wider as atmospheric pressure drops
+        const altExpansion = 1.0 + clamp(state.altitudeKm / 35, 0, 1.8);
+        s1PlumeGroup.scale.set(scaleW * altExpansion * flicker, flicker * (state.throttlePct / 100), scaleW * altExpansion * flicker);
+        exhaustLight.intensity = state.met < 15 ? 4.5 * flicker : 1.5;
+        exhaustLight.position.copy(stage1Group.position).add(new THREE.Vector3(0, -6, 0));
+      } else {
+        s1PlumeGroup.visible = false;
+        exhaustLight.intensity = 0;
+      }
+
+      if (state.activeEngineS2) {
+        s2PlumeGroup.visible = true;
+        s2PlumeGroup.scale.set(flicker, flicker, flicker);
+        mvacBellMat.emissiveIntensity = 0.85;
+      } else {
+        s2PlumeGroup.visible = false;
+        mvacBellMat.emissiveIntensity = Math.max(0, mvacBellMat.emissiveIntensity - 0.04);
+      }
+
+      // Max-Q Condensation Cone opacity
+      const maxQAlpha = Math.exp(-Math.pow((t - 26) / 3.8, 2));
+      vaporConeMat.opacity = maxQAlpha * 0.55;
+      vaporCone.scale.set(1 + maxQAlpha * 0.2, 1, 1 + maxQAlpha * 0.2);
+
+      // 7. Sky & Atmospheric Transition (Coastal Blue -> Stratosphere -> Deep Space Black)
+      const spaceBlend = clamp(state.altitudeKm / 65.0, 0, 1);
+      const daySky = new THREE.Color(0x1e40af);
+      const spaceSky = new THREE.Color(0x02040a);
+      scene.background.copy(daySky).lerp(spaceSky, spaceBlend);
+      scene.fog.density = lerp(0.00035, 0.0, spaceBlend);
+      starMat.opacity = lerp(0.12, 0.95, spaceBlend);
+    }
+
+    // ============================================================================
+    // 9. INTERACTIVE ORBIT & MULTI-CAMERA SYSTEM
+    // ============================================================================
+    const orbitCtrl = {
+      theta: 0.65,
+      phi: 1.18,
+      radius: 85,
+      panOffset: new THREE.Vector3(0, 22, 0),
+      isDragging: false,
+      isPanning: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) orbitCtrl.isDragging = true;
+      if (e.button === 2) orbitCtrl.isPanning = true;
+      orbitCtrl.lastX = e.clientX;
+      orbitCtrl.lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => {
+      orbitCtrl.isDragging = false;
+      orbitCtrl.isPanning = false;
+    });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('mousemove', (e) => {
+      const dx = e.clientX - orbitCtrl.lastX;
+      const dy = e.clientY - orbitCtrl.lastY;
+      orbitCtrl.lastX = e.clientX;
+      orbitCtrl.lastY = e.clientY;
+
+      if (orbitCtrl.isDragging) {
+        orbitCtrl.theta -= dx * 0.007;
+        orbitCtrl.phi = clamp(orbitCtrl.phi - dy * 0.007, 0.08, Math.PI - 0.08);
+      } else if (orbitCtrl.isPanning) {
+        const panScale = orbitCtrl.radius * 0.0015;
+        orbitCtrl.panOffset.y += dy * panScale;
+      }
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbitCtrl.radius = clamp(orbitCtrl.radius * (1 + e.deltaY * 0.001), 14, 650);
+    }, { passive: false });
+
+    function updateCamera() {
+      // Subtle aerodynamic & liftoff acoustic camera shake
+      let shakeAmp = 0;
+      if (state.met >= -1 && state.met < 10) {
+        shakeAmp = 0.35;
+      } else if (state.dynamicPressureKpa > 10) {
+        shakeAmp = (state.dynamicPressureKpa / 35) * 0.25;
+      }
+      const shakeVec = new THREE.Vector3(
+        (Math.random() - 0.5) * shakeAmp,
+        (Math.random() - 0.5) * shakeAmp,
+        (Math.random() - 0.5) * shakeAmp
+      );
+
+      if (state.cameraMode === 'pad') {
+        // Dramatic Low-Angle Launch Pad Camera
+        camera.fov = 52;
+        camera.position.set(28, 12, 42).add(shakeVec);
+        const lookTarget = state.met < 35
+          ? stage1Group.position.clone().add(new THREE.Vector3(0, 26, 0))
+          : stage2Group.position.clone();
+        camera.lookAt(lookTarget);
+      } else if (state.cameraMode === 'booster') {
+        // Iconic Onboard Stage 1 Interstage Downward Camera looking down the booster body!
+        camera.fov = 68;
+        const localCamPos = new THREE.Vector3(2.85, 34.5, 0);
+        const localLookPos = new THREE.Vector3(0.4, -12.0, 0);
+        const worldCamPos = stage1Group.localToWorld(localCamPos.clone()).add(shakeVec.multiplyScalar(0.4));
+        const worldLookPos = stage1Group.localToWorld(localLookPos.clone());
+        camera.position.copy(worldCamPos);
+        camera.lookAt(worldLookPos);
+      } else if (state.cameraMode === 'stage2') {
+        // Stage 2 / Satellite Camera looking up toward Fairing Sep & Satellite Deployment (or aft during burn)
+        camera.fov = 58;
+        if (state.met < 86) {
+          // Looking aft at glowing MVac engine bell and receding Earth/Booster
+          const camLocal = new THREE.Vector3(3.6, 8.5, 3.6);
+          const lookLocal = new THREE.Vector3(0, -6.0, 0);
+          camera.position.copy(stage2Group.localToWorld(camLocal));
+          camera.lookAt(stage2Group.localToWorld(lookLocal));
+        } else {
+          // Looking across Payload Adapter toward Fairing Jettison & Satellite Solar Unfold
+          const camLocal = new THREE.Vector3(5.5, 16.5, 11.5);
+          const lookLocal = new THREE.Vector3(0, 14.5 + state.satDeployProgress * 12, 0);
+          camera.position.copy(stage2Group.localToWorld(camLocal));
+          camera.lookAt(stage2Group.localToWorld(lookLocal));
+        }
+      } else if (state.cameraMode === 'telescope') {
+        // Long-Range Ground Optical Tracking Telescope
+        camera.fov = 22;
+        camera.position.set(160, 18, 130);
+        const targetPos = state.met < 55
+          ? stage1Group.position.clone().add(new THREE.Vector3(0, 28, 0))
+          : stage2Group.position.clone().add(new THREE.Vector3(0, 8, 0));
+        camera.lookAt(targetPos.add(shakeVec));
+      } else {
+        // Free 3D Orbit Camera around chosen sub-target
+        camera.fov = 50;
+        let focusBase = new THREE.Vector3();
+        if (state.orbitFocus === 'pad') {
+          focusBase.set(0, 26, 0);
+        } else if (state.orbitFocus === 'booster') {
+          focusBase.copy(stage1Group.position).add(new THREE.Vector3(0, 18, 0));
+        } else {
+          if (state.met < 55) {
+            focusBase.copy(stage1Group.position).add(new THREE.Vector3(0, 28, 0));
+          } else if (state.met >= 115) {
+            focusBase.copy(satelliteGroup.position).add(new THREE.Vector3(0, 2, 0));
+          } else {
+            focusBase.copy(stage2Group.position).add(new THREE.Vector3(0, 8, 0));
+          }
+        }
+
+        const ox = orbitCtrl.radius * Math.sin(orbitCtrl.phi) * Math.sin(orbitCtrl.theta);
+        const oy = orbitCtrl.radius * Math.cos(orbitCtrl.phi);
+        const oz = orbitCtrl.radius * Math.sin(orbitCtrl.phi) * Math.cos(orbitCtrl.theta);
+
+        camera.position.set(
+          focusBase.x + ox,
+          Math.max(2.0, focusBase.y + oy),
+          focusBase.z + oz
+        ).add(shakeVec);
+        camera.lookAt(focusBase);
+      }
+      camera.updateProjectionMatrix();
+    }
+
+    // ============================================================================
+    // 10. HUD TELEMETRY GAUGES & LIVE ROLLING STRIP CHARTS
+    // ============================================================================
+    const engCanvas = document.getElementById('gauge-engines');
+    const engCtx = engCanvas.getContext('2d');
+    const thrCanvas = document.getElementById('gauge-throttle');
+    const thrCtx = thrCanvas.getContext('2d');
+    const pitCanvas = document.getElementById('gauge-pitch');
+    const pitCtx = pitCanvas.getContext('2d');
+
+    function drawMiniGauges() {
+      // 1. Engine Octaweb Cluster Gauge
+      engCtx.clearRect(0, 0, 76, 76);
+      engCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      engCtx.lineWidth = 1.5;
+      engCtx.beginPath();
+      engCtx.arc(38, 38, 30, 0, Math.PI * 2);
+      engCtx.stroke();
+
+      for (let i = 0; i < 9; i++) {
+        let cx = 38, cy = 38;
+        if (i > 0) {
+          const a = ((i - 1) * Math.PI) / 4;
+          cx += Math.cos(a) * 18;
+          cy += Math.sin(a) * 18;
+        }
+        let lit = false;
+        if (state.activeEngineS2 && i === 0) lit = true;
+        else if (state.activeEnginesS1 === 9) lit = true;
+        else if (state.activeEnginesS1 === 3 && (i === 0 || i === 1 || i === 5)) lit = true;
+
+        engCtx.fillStyle = lit
+          ? (state.activeEngineS2 ? '#fbbf24' : '#00f0ff')
+          : 'rgba(30, 41, 59, 0.9)';
+        engCtx.strokeStyle = lit ? '#ffffff' : 'rgba(148, 163, 184, 0.4)';
+        engCtx.lineWidth = 1;
+        engCtx.beginPath();
+        engCtx.arc(cx, cy, i === 0 ? 6.5 : 5, 0, Math.PI * 2);
+        engCtx.fill();
+        engCtx.stroke();
+      }
+
+      // 2. Throttle Circular Arc Gauge
+      thrCtx.clearRect(0, 0, 76, 76);
+      const startAng = Math.PI * 0.75;
+      const endAng = Math.PI * 2.25;
+      thrCtx.strokeStyle = 'rgba(30, 41, 59, 0.95)';
+      thrCtx.lineWidth = 7;
+      thrCtx.beginPath();
+      thrCtx.arc(38, 40, 26, startAng, endAng);
+      thrCtx.stroke();
+
+      const valAng = startAng + (endAng - startAng) * (state.throttlePct / 100);
+      thrCtx.strokeStyle = state.throttlePct > 0 ? '#00f0ff' : '#475569';
+      thrCtx.beginPath();
+      thrCtx.arc(38, 40, 26, startAng, valAng);
+      thrCtx.stroke();
+
+      thrCtx.fillStyle = '#ffffff';
+      thrCtx.font = '700 13px "JetBrains Mono", monospace';
+      thrCtx.textAlign = 'center';
+      thrCtx.fillText(`${Math.round(state.throttlePct)}%`, 38, 44);
+
+      // 3. Pitch Attitude Navball Indicator
+      pitCtx.clearRect(0, 0, 76, 76);
+      pitCtx.save();
+      pitCtx.beginPath();
+      pitCtx.arc(38, 38, 28, 0, Math.PI * 2);
+      pitCtx.clip();
+
+      const rotRad = THREE.MathUtils.degToRad(90 - state.pitchDeg);
+      pitCtx.translate(38, 38);
+      pitCtx.rotate(rotRad);
+
+      // Sky & Ground halves
+      pitCtx.fillStyle = '#0284c7';
+      pitCtx.fillRect(-40, -40, 80, 40);
+      pitCtx.fillStyle = '#78350f';
+      pitCtx.fillRect(-40, 0, 80, 40);
+      pitCtx.strokeStyle = '#ffffff';
+      pitCtx.lineWidth = 1.5;
+      pitCtx.beginPath();
+      pitCtx.moveTo(-40, 0);
+      pitCtx.lineTo(40, 0);
+      pitCtx.stroke();
+      pitCtx.restore();
+
+      // Fixed reticle wings
+      pitCtx.strokeStyle = '#fbbf24';
+      pitCtx.lineWidth = 2;
+      pitCtx.beginPath();
+      pitCtx.moveTo(24, 38);
+      pitCtx.lineTo(34, 38);
+      pitCtx.moveTo(42, 38);
+      pitCtx.lineTo(52, 38);
+      pitCtx.stroke();
+    }
+
+    function drawStripChart(canvasId, dataArr, minVal, maxVal, strokeColor, fillColor) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const rect = c.getBoundingClientRect();
+      if (c.width !== Math.floor(rect.width) || c.height !== Math.floor(rect.height)) {
+        c.width = Math.floor(rect.width) || 280;
+        c.height = Math.floor(rect.height) || 48;
+      }
+      const ctx = c.getContext('2d');
+      const w = c.width;
+      const h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.5);
+      ctx.lineTo(w, h * 0.5);
+      ctx.stroke();
+
+      if (dataArr.length < 2) return;
+
+      ctx.beginPath();
+      dataArr.forEach((pt, i) => {
+        const x = (i / (dataArr.length - 1)) * w;
+        const norm = clamp((pt - minVal) / (maxVal - minVal), 0, 1);
+        const y = h - 4 - norm * (h - 8);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+    }
+
+    // Format MET string
+    function formatMET(sec) {
+      const sign = sec < 0 ? 'T- ' : 'T+ ';
+      const abs = Math.abs(sec);
+      const mins = Math.floor(abs / 60);
+      const remSec = (abs % 60).toFixed(1);
+      const minStr = String(mins).padStart(2, '0');
+      const secStr = remSec < 10 ? '0' + remSec : remSec;
+      return `${sign}${minStr}:${secStr}`;
+    }
+
+    let lastPhaseId = '';
+    function updateHUDReadouts() {
+      const metEl = document.getElementById('met-display');
+      metEl.textContent = formatMET(state.met);
+      metEl.classList.toggle('countdown', state.met < 0);
+
+      // Determine active phase
+      let activePhase = MISSION_PHASES[0];
+      for (let i = 0; i < MISSION_PHASES.length; i++) {
+        if (state.met >= MISSION_PHASES[i].time) {
+          activePhase = MISSION_PHASES[i];
+        }
+      }
+
+      if (activePhase.id !== lastPhaseId) {
+        lastPhaseId = activePhase.id;
+        document.getElementById('current-phase-badge').textContent = activePhase.title.toUpperCase();
+        document.getElementById('mission-callout-banner').textContent = activePhase.callout;
+        renderTimelineList();
+      }
+
+      // Telemetry Numbers
+      document.getElementById('tel-alt').textContent = state.altitudeKm.toFixed(1);
+      document.getElementById('tel-downrange').textContent = `DOWNRANGE: ${state.downrangeKm.toFixed(1)} km`;
+      document.getElementById('tel-vel').textContent = state.velocityKms.toFixed(2);
+      document.getElementById('tel-mach').textContent = `MACH ${(state.velocityKms * 2.94).toFixed(2)}`;
+      document.getElementById('tel-acc').textContent = state.accelG.toFixed(2);
+      document.getElementById('tel-throttle-txt').textContent = `THROTTLE: ${Math.round(state.throttlePct)}%`;
+      document.getElementById('tel-pitch').textContent = state.pitchDeg.toFixed(1);
+      document.getElementById('tel-apogee').textContent = `APOGEE: ${Math.max(state.altitudeKm, state.met > 0 ? 212.0 : 0).toFixed(1)} km`;
+      document.getElementById('q-pressure-badge').textContent = `DYN PRESS Q: ${state.dynamicPressureKpa.toFixed(1)} kPa`;
+
+      // Propellant & Subsystems
+      document.getElementById('s1-prop-txt').textContent = `${state.s1PropPct.toFixed(1)}%`;
+      document.getElementById('s1-prop-bar').style.width = `${state.s1PropPct}%`;
+      document.getElementById('s2-prop-txt').textContent = `${state.s2PropPct.toFixed(1)}%`;
+      document.getElementById('s2-prop-bar').style.width = `${state.s2PropPct}%`;
+
+      const totalMass = (42.0 + state.s1PropPct * 3.95 + state.s2PropPct * 1.12).toFixed(1);
+      document.getElementById('vehicle-mass-readout').textContent = `${totalMass} t`;
+
+      const armsEl = document.getElementById('sys-arms');
+      armsEl.textContent = state.swingArmAngle > 0.8 ? 'RETRACTED' : 'LATCHED';
+      armsEl.className = `val ${state.swingArmAngle > 0.8 ? 'nominal' : 'warn'}`;
+
+      const finsEl = document.getElementById('sys-fins');
+      finsEl.textContent = state.gridFinDeploy > 0.5 ? 'DEPLOYED' : 'STOWED';
+      finsEl.className = `val ${state.gridFinDeploy > 0.5 ? 'nominal' : ''}`;
+
+      const legsEl = document.getElementById('sys-legs');
+      legsEl.textContent = state.landingLegDeploy > 0.5 ? 'LOCKED DOWN' : 'RETRACTED';
+      legsEl.className = `val ${state.landingLegDeploy > 0.5 ? 'nominal' : ''}`;
+
+      const fairEl = document.getElementById('sys-fairing');
+      fairEl.textContent = state.satDeployProgress > 0.2 ? 'SAT DEPLOYED' : state.fairingSepProgress > 0.2 ? 'JETTISONED' : 'CLOSED';
+      fairEl.className = `val ${state.fairingSepProgress > 0.2 ? 'nominal' : ''}`;
+
+      // Scrubber position
+      const scrubber = document.getElementById('mission-scrubber');
+      if (document.activeElement !== scrubber) {
+        scrubber.value = state.met;
+      }
+
+      // Sample rolling history
+      if (Math.abs(state.met - state.lastHistorySampleMet) >= 0.4) {
+        state.lastHistorySampleMet = state.met;
+        state.historyAlt.push(state.altitudeKm);
+        state.historyVel.push(state.velocityKms);
+        state.historyAcc.push(state.accelG);
+        if (state.historyAlt.length > 140) {
+          state.historyAlt.shift();
+          state.historyVel.shift();
+          state.historyAcc.shift();
+        }
+      }
+
+      document.getElementById('chart-lbl-alt').textContent = `${state.altitudeKm.toFixed(1)} km`;
+      document.getElementById('chart-lbl-vel').textContent = `${state.velocityKms.toFixed(2)} km/s`;
+      document.getElementById('chart-lbl-acc').textContent = `${state.accelG.toFixed(2)} G`;
+
+      drawMiniGauges();
+      drawStripChart('chart-alt', state.historyAlt, 0, 220, '#00f0ff', 'rgba(0, 240, 255, 0.16)');
+      drawStripChart('chart-vel', state.historyVel, 0, 8.2, '#10b981', 'rgba(16, 185, 129, 0.16)');
+      drawStripChart('chart-acc', state.historyAcc, 0, 4.5, '#f59e0b', 'rgba(245, 158, 11, 0.16)');
+    }
+
+    // ============================================================================
+    // 11. OPTIONAL WEB AUDIO API ROCKET TELEMETRY & RUMBLE SYNTHESIZER
+    // ============================================================================
+    let audioCtx = null;
+    let rumbleGain = null;
+    function initRocketAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      // Create brown noise buffer for deep rocket engine rumble
+      const bufSize = audioCtx.sampleRate * 2;
+      const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = data[i];
+        data[i] *= 3.5;
+      }
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 140;
+
+      rumbleGain = audioCtx.createGain();
+      rumbleGain.gain.value = 0;
+
+      noise.connect(filter);
+      filter.connect(rumbleGain);
+      rumbleGain.connect(audioCtx.destination);
+      noise.start();
+    }
+
+    function updateRocketAudio() {
+      if (!state.audioEnabled || !rumbleGain) return;
+      let targetGain = 0;
+      if (state.activeEnginesS1 > 0) {
+        targetGain = state.met < 30 ? 0.28 : 0.14;
+      } else if (state.activeEngineS2) {
+        targetGain = 0.08;
+      }
+      rumbleGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.1);
+    }
+
+    // ============================================================================
+    // 12. UI EVENT LISTENERS & CONTROLS
+    // ============================================================================
+    function jumpToTime(targetSeconds) {
+      state.met = clamp(targetSeconds, -5, 140);
+      // Pre-populate chart history up to jumped time for seamless strip charts
+      state.historyAlt = [];
+      state.historyVel = [];
+      state.historyAcc = [];
+      for (let s = Math.max(-5, state.met - 50); s <= state.met; s += 0.5) {
+        evaluateMissionState(s);
+        state.historyAlt.push(state.altitudeKm);
+        state.historyVel.push(state.velocityKms);
+        state.historyAcc.push(state.accelG);
+      }
+      evaluateMissionState(state.met);
+      updateHUDReadouts();
+    }
+
+    // Camera Mode Switcher
+    const camTitles = {
+      pad: 'OPTICAL FEED // LC-39A PAD PERIMETER CAM',
+      booster: 'TELEMETRY FEED // STAGE 1 INTERSTAGE DOWNWARD CAM',
+      stage2: 'ORBITAL FEED // STAGE 2 & PAYLOAD ADAPTER CAM',
+      telescope: 'LONG-RANGE TRACKER // COASTAL OPTICAL TELESCOPE',
+      orbit: 'INTERACTIVE VIEW // FREE 3D ORBIT CAMERA'
+    };
+
+    document.querySelectorAll('#camera-buttons .cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#camera-buttons .cam-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.cameraMode = btn.dataset.cam;
+        document.getElementById('cam-feed-title').textContent = camTitles[state.cameraMode];
+        document.getElementById('orbit-focus-selector').style.display =
+          state.cameraMode === 'orbit' ? 'flex' : 'none';
+      });
+    });
+
+    // Free Orbit Sub-target selector
+    document.querySelectorAll('.focus-sub-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.focus-sub-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.orbitFocus = btn.dataset.focus;
+      });
+    });
+
+    // Play / Pause
+    document.getElementById('btn-play-pause').addEventListener('click', () => {
+      state.playing = !state.playing;
+      document.getElementById('play-icon').textContent = state.playing ? '❚❚' : '▶';
+      document.getElementById('play-text').textContent = state.playing ? 'PAUSE' : 'PLAY';
+    });
+
+    // Reset
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      jumpToTime(-5);
+      state.playing = true;
+      document.getElementById('play-icon').textContent = '❚❚';
+      document.getElementById('play-text').textContent = 'PAUSE';
+    });
+
+    // Audio SFX Toggle
+    document.getElementById('btn-audio').addEventListener('click', (e) => {
+      initRocketAudio();
+      state.audioEnabled = !state.audioEnabled;
+      if (!state.audioEnabled && rumbleGain) {
+        rumbleGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      }
+      e.currentTarget.textContent = state.audioEnabled ? '🔊 SFX: ON' : '🔊 SFX: OFF';
+    });
+
+    // Scrubber Slider
+    document.getElementById('mission-scrubber').addEventListener('input', (e) => {
+      jumpToTime(parseFloat(e.target.value));
+    });
+
+    // Quick Scrubber Markers
+    document.querySelectorAll('.scrubber-markers span').forEach((el) => {
+      el.addEventListener('click', () => {
+        jumpToTime(parseFloat(el.dataset.jump));
+      });
+    });
+
+    // Speed Multipliers
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.simSpeed = parseFloat(btn.dataset.speed);
+      });
+    });
+
+    // Window Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ============================================================================
+    // 13. MAIN RENDER & SIMULATION LOOP
+    // ============================================================================
+    let lastFrameTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+
+      if (state.playing) {
+        state.met += dt * state.simSpeed;
+        if (state.met > 140) {
+          state.met = 140;
+          state.playing = false;
+          document.getElementById('play-icon').textContent = '▶';
+          document.getElementById('play-text').textContent = 'REPLAY';
+        }
+      }
+
+      // Slowly rotate Earth in orbit
+      earthMesh.rotation.y += dt * 0.004;
+
+      evaluateMissionState(state.met);
+      updateParticles(dt * (state.playing ? state.simSpeed : 0.3));
+      updateCamera();
+      updateHUDReadouts();
+      updateRocketAudio();
+
+      renderer.render(scene, camera);
+    }
+
+    // Initialize at T-00:05
+    jumpToTime(-5.0);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

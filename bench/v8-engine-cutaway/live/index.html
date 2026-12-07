@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>V8 Cross-plane Cutaway</title>
+<!--
+  V8 CUTAWAY: museum teaching model of a 90-degree cross-plane V8, four-stroke.
+  Single file, Three.js 0.170.0 from jsDelivr through the import map. Every texture,
+  the studio reflection environment and all geometry are generated in code.
+
+  Decisions made where the brief left room (ข้อที่โจทย์เปิดไว้ ตัดสินใจดังนี้):
+
+  1. Camshafts: ONE CAMSHAFT PER BANK (SOHC), two valves per cylinder set in line along
+     the bank, opened directly through bucket tappets. Each camshaft is driven from the
+     crank by a toothed belt at exactly half crank speed (sprocket ratio 2:1, visible
+     when the front cover is off in cutaway mode). Chosen over a single pushrod cam in
+     the V because every part of the valve train can then be shown moving in the cut.
+     Intake ports face the valley (intake plenum), exhaust ports face outward.
+
+  2. Bank naming follows the automotive convention: "left" and "right" are as seen from
+     the driver's seat, looking from the flywheel toward the front of the engine.
+     World axes: +Z = front of engine, +Y = up, +X = left bank side. Seen from the front
+     view the left bank therefore appears on the viewer's right. Cylinders 1-3-5-7 are on
+     the left bank, 2-4-6-8 on the right, 1 and 2 at the front, 1 slightly ahead of 2
+     because the two rods of a pair sit side by side on one crankpin.
+
+  3. Crank rotates clockwise seen from the front (the usual direction). With the right
+     bank 90 degrees ahead of the left bank in the direction of rotation and crankpins at
+     0, 90, 270, 180 degrees (front to rear), the firing order 1-8-4-3-6-5-7-2 falls out
+     exactly, one firing every 90 degrees. Crank angle 0 = cylinder 1 at firing TDC.
+     A self-check at start-up verifies this against the actual crank geometry and logs
+     the result to the console.
+
+  4. Valve timing is drawn without overlap so the display matches the textbook
+     description in the brief: intake open exactly during the intake stroke, exhaust open
+     exactly during the exhaust stroke, both closed during compression and power. Lift
+     follows a smooth cam curve inside each window (plus a 2% clearance ramp so that
+     "open" in the probe always means lift > 0). Real engines have overlap and late
+     intake closing; that is noted, not modelled.
+
+  5. Spark at TDC (no advance), as the brief says. The spark is "on" for the first 18
+     crank degrees of the power stroke, so at most one cylinder sparks at a time. The
+     combustion glow follows burn duration in crank degrees (about 70 degrees), so in
+     slow motion it lasts longer in real seconds, as a slowed-down engine would.
+
+  6. Slow motion runs the crank at exactly 5 degrees per second, independent of the
+     RPM slider. Pause holds the crank; Step moves it by 1 degree (snapping to whole
+     degrees) and is only enabled while paused.
+
+  7. benchProbe().rpm reports the crank's actual current speed in rev/min: the slider
+     value when running normally, 5/6 rpm (5 deg/s) in slow motion and 0 when paused.
+     The slider setting itself is shown separately in the panel.
+
+  8. The simulation integrates crank angle from real elapsed time (performance.now) and
+     is brought up to date both every animation frame and on every benchProbe() call,
+     so the probe is exact even if frames are slow. Every firing event between two
+     updates is logged at its exact TDC angle, so the firing log never skips events at
+     6000 rpm. firingLog crankDeg is the unwrapped crank angle (never wraps); stepping
+     backwards does not create new log entries.
+
+  9. Cutaway: a wedge is removed from the housing with two clipping planes - from the
+     left-bank cylinder axis plane round to straight down - so the left bank's liners,
+     head and cam cover are sectioned along the bore axis and half of the crankcase and
+     sump are opened. Cut faces are shown painted red, as on museum sectioned engines.
+     The right-bank cam cover and the front timing cover come off to show the cam, the
+     valve springs and the belt drive. "Assembled" mode puts every cover back.
+
+  10. Units: 1 scene unit = 100 mm. Stroke 90 mm (crank radius 45 mm), rod 150 mm,
+      bore 100 mm, bore pitch 112 mm.
+
+  11. Labels: cylinder numbers are always on the model. When the camera lines cylinders up
+      behind each other (front, side and top presets), farther labels shrink to their
+      numbered dot and step aside so no number is hidden; bank captions give way to them.
+      Label sizes are measured on resize only, so the frame loop never forces a page layout.
+
+  12. Performance: if a weaker laptop GPU cannot hold about 55 fps, the render pixel ratio
+      steps down (never below 1). Crank motion is time-based, so readings stay exact anyway.
+-->
+<style>
+  :root{
+    --text:#e8e9eb; --mute:#9aa0a8; --line:rgba(255,255,255,.09);
+    --panel:rgba(15,16,19,.86); --chip:rgba(255,255,255,.04);
+    --intake:#4ea1f5; --compression:#e2c04e; --power:#f2643a; --exhaust:#a58bf5;
+    --accent:#f0a34a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;color:var(--text);
+    background:radial-gradient(120% 95% at 38% 38%,#2c2e33 0%,#17181b 55%,#0a0b0c 100%);
+    font-family:system-ui,-apple-system,"Segoe UI","Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  #stage{position:fixed;inset:0}
+  #stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+  #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .lab{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap;
+    font-size:11px;line-height:1.2;color:var(--text)}
+  .clabel{display:flex;align-items:center;gap:5px;padding:2px 8px 2px 2px;border-radius:999px;
+    background:rgba(12,13,15,.74);border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 2px 10px rgba(0,0,0,.35);transition:box-shadow .12s}
+  .clabel .n{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    font-weight:800;font-size:11px;color:#111;background:var(--c,#888)}
+  .clabel .s{font-weight:500;opacity:.92}
+  .clabel.spark{box-shadow:0 0 0 2px #ffd27a,0 0 16px 2px rgba(255,150,60,.85)}
+  .clabel.compact{padding:2px}
+  .clabel.compact .s{display:none}
+  .lab.faded{opacity:0}
+  .blabel{padding:2px 8px;border-radius:6px;background:rgba(12,13,15,.6);
+    border:1px solid rgba(255,255,255,.1);color:var(--mute);font-size:10.5px;letter-spacing:.04em}
+  .hint{position:fixed;left:14px;top:12px;font-size:11.5px;color:var(--mute);
+    background:rgba(12,13,15,.55);border:1px solid var(--line);padding:5px 10px;border-radius:8px;
+    pointer-events:none}
+  .strobe{position:fixed;left:14px;top:44px;font-size:11px;color:#ffd9a8;
+    background:rgba(60,35,10,.6);border:1px solid rgba(255,170,80,.35);padding:4px 9px;border-radius:8px;
+    pointer-events:none;display:none}
+  .strobe.on{display:block}
+
+  #panel{position:fixed;top:12px;right:12px;bottom:12px;width:336px;overflow-y:auto;overflow-x:hidden;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.45);
+    scrollbar-width:thin}
+  h1{font-size:15px;margin:0 0 2px;letter-spacing:.01em}
+  .sub{font-size:11.5px;color:var(--mute);margin:0 0 10px}
+  .sec{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+  .sec h2{font-size:10.5px;font-weight:600;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin:0 0 7px}
+  .readout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ro{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+  .ro .k{font-size:10.5px;color:var(--mute)}
+  .ro .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+  .ro .v small{font-size:11px;font-weight:500;color:var(--mute);margin-left:3px}
+  .ro .x{font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .cbar{margin-top:9px}
+  .cbar .ticks{position:relative;height:14px;font-size:9.5px;color:var(--mute)}
+  .cbar .ticks span{position:absolute;transform:translateX(-50%);top:0;font-weight:700}
+  .cbar .track{position:relative;height:8px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden}
+  .cbar .track i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(240,163,74,.25),rgba(240,163,74,.65))}
+  .cbar .track u{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.18)}
+  .cbar .scale{display:flex;justify-content:space-between;font-size:9.5px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+
+  .bankgrid{display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr));gap:4px;align-items:stretch}
+  .rowlab{font-size:10.5px;color:var(--mute);display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+  .rowlab b{color:var(--text);font-size:11px}
+  .chip{position:relative;border-radius:9px;padding:5px 5px 5px 6px;background:var(--chip);
+    border:1px solid rgba(255,255,255,.08);display:grid;grid-template-columns:1fr 8px;grid-template-rows:auto auto auto;
+    column-gap:4px;min-width:0;overflow:hidden;transition:box-shadow .1s}
+  .chip .cn{font-size:15px;font-weight:800;line-height:1}
+  .chip .cs{font-size:10.5px;font-weight:600;grid-column:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip .ce{font-size:8.5px;color:var(--mute);grid-column:1;letter-spacing:.03em;white-space:nowrap;overflow:hidden}
+  .chip .pb{grid-column:2;grid-row:1/4;position:relative;border-radius:3px;background:rgba(255,255,255,.08)}
+  .chip .pb i{position:absolute;left:0;right:0;top:0;height:5px;border-radius:2px;background:#d8dbe0}
+  .chip .vv{display:flex;gap:3px;margin-top:3px;grid-column:1}
+  .chip .vv b{font-size:8.5px;font-weight:700;padding:0 3px;border-radius:3px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.35)}
+  .chip .vv b.on.iv{background:var(--intake);color:#08121e}
+  .chip .vv b.on.ev{background:var(--exhaust);color:#140d24}
+  .chip[data-stroke=intake]{border-color:rgba(78,161,245,.55);background:rgba(78,161,245,.12)}
+  .chip[data-stroke=intake] .cs{color:var(--intake)}
+  .chip[data-stroke=compression]{border-color:rgba(226,192,78,.55);background:rgba(226,192,78,.11)}
+  .chip[data-stroke=compression] .cs{color:var(--compression)}
+  .chip[data-stroke=power]{border-color:rgba(242,100,58,.6);background:rgba(242,100,58,.13)}
+  .chip[data-stroke=power] .cs{color:var(--power)}
+  .chip[data-stroke=exhaust]{border-color:rgba(165,139,245,.55);background:rgba(165,139,245,.11)}
+  .chip[data-stroke=exhaust] .cs{color:var(--exhaust)}
+  .chip.spark{box-shadow:0 0 0 1px #ffd27a,0 0 14px rgba(255,150,60,.7)}
+  .axisrow{display:flex;justify-content:space-between;font-size:9.5px;color:var(--mute);margin:4px 0 0 35px}
+
+  .fo{display:flex;gap:4px}
+  .fo span{flex:1;text-align:center;font-weight:800;font-size:13px;padding:4px 0;border-radius:6px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--mute);transition:background .08s}
+  .fo span.last{background:rgba(242,100,58,.85);color:#fff;border-color:transparent}
+  .fo span.next{border-color:rgba(242,100,58,.6);color:var(--text)}
+  .fonote{font-size:10.5px;color:var(--mute);margin-top:5px}
+
+  .ctl label.rl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:4px}
+  .ctl output{font-weight:700;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;margin:2px 0 8px;accent-color:var(--accent)}
+  .btnrow{display:flex;gap:6px;flex-wrap:wrap}
+  .btnrow + .btnrow{margin-top:6px}
+  button{font:inherit;font-size:12px;color:var(--text);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+    border-radius:8px;padding:7px 10px;cursor:pointer;flex:1;min-width:0;white-space:nowrap}
+  button:hover{background:rgba(255,255,255,.1)}
+  button:disabled{opacity:.38;cursor:not-allowed}
+  button.tog[aria-pressed=true]{background:rgba(240,163,74,.2);border-color:rgba(240,163,74,.7);color:#ffe3c2}
+  button small{color:var(--mute);font-size:10px}
+  button.tog[aria-pressed=true] small{color:#f3cfa4}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .notes{font-size:10.5px;color:var(--mute);line-height:1.45;margin:6px 0 0}
+
+  @media (max-width:760px){
+    #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:50vh;padding:10px 10px 8px;border-radius:12px;
+      display:flex;flex-direction:column}
+    #panel > *{flex:none}
+    /* phone: angle, the eight stroke badges and the controls fit without scrolling */
+    .cylsec{order:1} .ctl{order:2} .viewsec{order:3} .fosec{order:4} .legsec{order:5}
+    h1{font-size:13.5px;margin-bottom:6px}
+    .sub,.cylsec h2,.axisrow,.chip .ce,.cbar .ticks{display:none}
+    .cbar{margin-top:6px}
+    .chip .cn{font-size:13px}
+    .ro .v{font-size:18px}
+    .sec{margin-top:8px;padding-top:8px}
+    .hint{font-size:10.5px;left:8px;top:8px}
+    .strobe{left:8px;top:38px}
+    .clabel .s{display:none}
+    .clabel{padding:2px}
+    .blabel{font-size:9.5px}
+    button{padding:7px 6px;font-size:11.5px}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+<div class="hint">ลากเพื่อหมุน · ล้อเมาส์/สองนิ้วเพื่อซูม · Space หยุด · ← → ทีละองศา</div>
+<div class="strobe" id="strobe">รอบสูง: ภาพเป็นแบบ strobe ตัวเลขในแผงคือค่าจริง</div>
+
+<aside id="panel" aria-label="แผงควบคุม">
+  <h1>V8 Cross-plane · สี่จังหวะ</h1>
+  <p class="sub">90° V8 · ข้อเหวี่ยง 0°/90°/270°/180° · จุดระเบิด 1-8-4-3-6-5-7-2</p>
+
+  <div class="readout">
+    <div class="ro">
+      <div class="k">มุมข้อเหวี่ยง (0–719°)</div>
+      <div class="v"><span id="angOut">0</span><small>°</small></div>
+      <div class="x" id="revOut">รอบที่ 1 จาก 2</div>
+    </div>
+    <div class="ro">
+      <div class="k">ความเร็วจริง</div>
+      <div class="v"><span id="rpmEff">120</span><small>rpm</small></div>
+      <div class="x" id="dpsOut">720°/s</div>
+    </div>
+  </div>
+  <div class="cbar" aria-hidden="true">
+    <div class="ticks" id="cbTicks"></div>
+    <div class="track" id="cbTrack"><i id="cbFill"></i></div>
+    <div class="scale"><span>0°</span><span>180°</span><span>360°</span><span>540°</span><span>720°</span></div>
+  </div>
+
+  <div class="sec cylsec">
+    <h2>จังหวะของแต่ละสูบ</h2>
+    <div class="bankgrid" id="bankgrid"></div>
+    <div class="axisrow"><span>หน้าเครื่อง</span><span>ท้ายเครื่อง</span></div>
+  </div>
+
+  <div class="sec fosec">
+    <h2>ลำดับการจุดระเบิด</h2>
+    <div class="fo" id="foStrip"></div>
+    <div class="fonote">สีส้มเต็ม = สูบที่จุดระเบิดล่าสุด · กรอบส้ม = สูบถัดไป (ห่างกันทุก 90°)</div>
+  </div>
+
+  <div class="sec ctl">
+    <h2>ควบคุม</h2>
+    <label class="rl" for="rpm"><span>RPM (0–6000)</span><output id="rpmOut">120</output></label>
+    <input type="range" id="rpm" min="0" max="6000" step="1" value="120">
+    <div class="btnrow">
+      <button class="tog" id="btnSlow" aria-pressed="false">Slow motion <small>5°/s</small></button>
+      <button class="tog" id="btnPause" aria-pressed="false">หยุดชั่วคราว</button>
+    </div>
+    <div class="btnrow">
+      <button id="stepBack" disabled>−1°</button>
+      <button id="stepFwd" disabled>+1°</button>
+      <button class="tog" id="btnCut" aria-pressed="true">Cutaway</button>
+    </div>
+  </div>
+
+  <div class="sec viewsec">
+    <h2>มุมกล้อง</h2>
+    <div class="btnrow" id="viewRow">
+      <button data-view="front">หน้า</button>
+      <button data-view="side">ข้าง</button>
+      <button data-view="top">บน</button>
+      <button data-view="iso">เฉียง</button>
+    </div>
+  </div>
+
+  <div class="sec legsec">
+    <div class="legend">
+      <span><i style="background:var(--intake)"></i>ดูด</span>
+      <span><i style="background:var(--compression)"></i>อัด</span>
+      <span><i style="background:var(--power)"></i>ระเบิด</span>
+      <span><i style="background:var(--exhaust)"></i>คาย</span>
+    </div>
+    <p class="notes">IN / EX = วาล์วไอดี / ไอเสียเปิด · แถบแนวตั้งในแต่ละสูบคือตำแหน่งลูกสูบ (บน = ศูนย์ตายบน)
+    · ซ้าย/ขวานับจากที่นั่งคนขับ · เพลาลูกเบี้ยวฝั่งละหนึ่งเพลา หมุนครึ่งหนึ่งของข้อเหวี่ยง</p>
+  </div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* =====================================================================
+   1. ENGINE DEFINITION AND KINEMATICS (pure maths, no rendering)
+   ===================================================================== */
+const DEG = Math.PI / 180;
+const mod = (a, n) => ((a % n) + n) % n;
+
+const R = 0.45;                 // crank radius (half stroke)
+const L = 1.50;                 // con-rod length, centre to centre
+const COMP_H = 0.32;            // wrist pin to piston crown
+const S_TDC = R + L;            // wrist pin distance from crank axis at TDC
+const DECK = S_TDC + COMP_H + 0.03;          // head gasket face, along the bore axis
+const PIN_Z = [1.68, 0.56, -0.56, -1.68];    // crankpin centres, front to rear
+const PIN_PHASE = [0, 90, 270, 180];         // crankpin angles, front to rear (deg, in rotation direction)
+const ROD_OFF = 0.125;                       // left rod ahead of right rod on each pin
+const FIRING_ORDER = [1, 8, 4, 3, 6, 5, 7, 2];
+const BANKS = { left: { beta: 45, out: 1 }, right: { beta: -45, out: -1 } }; // bank axis angle, clockwise from +Y seen from the front
+
+const VALVE_SEAT = 2.33, HEAD_TOP = 2.62, SPRING_H = 0.24, BUCKET_BASE = 2.84;
+const RB = 0.15, LMAX = 0.09, CAM_S = 2.97 + RB;  // cam base circle, max lift, cam axis distance
+const VALVE_DZ = 0.2;            // intake valve ahead (+z), exhaust behind (-z) the bore centre
+const SPARK_DEG = 18;            // spark visible for the first 18 crank degrees after firing TDC
+
+const CYL = [];
+for (let n = 1; n <= 8; n++) {
+  const bank = n % 2 ? 'left' : 'right';
+  const pin = Math.floor((n - 1) / 2);
+  CYL.push({
+    n, bank, pin,
+    beta: BANKS[bank].beta, out: BANKS[bank].out,
+    z: PIN_Z[pin] + (bank === 'left' ? ROD_OFF : -ROD_OFF),
+    fireTDC: FIRING_ORDER.indexOf(n) * 90
+  });
+}
+
+function valveLift(psi, start) {
+  const x = psi - start;
+  if (x < 0 || x >= 180) return 0;
+  const s = Math.sin(Math.PI * x / 180);
+  return LMAX * (0.02 + 0.98 * s * s);
+}
+function burnGlow(psi) {
+  if (psi >= 75) return 0;
+  if (psi < 4) return 0.4 + 0.6 * psi / 4;
+  return Math.exp(-(psi - 4) / 15);
+}
+function strokeOf(psi) {
+  return psi < 180 ? 'power' : psi < 360 ? 'exhaust' : psi < 540 ? 'intake' : 'compression';
+}
+// Slider-crank: distance of the wrist pin from the crank axis for crank angle a (deg) measured from the bore axis.
+function wristDist(aDeg) {
+  const a = aDeg * DEG, s = Math.sin(a);
+  return R * Math.cos(a) + Math.sqrt(L * L - R * R * s * s);
+}
+// Physical crankpin direction (deg, clockwise from +Y seen from front) at crank angle theta.
+const pinAngle = (pin, theta) => theta + PIN_PHASE[pin] + 45;
+
+function cylState(c, theta) {
+  const psi = mod(theta - c.fireTDC, 720);               // position in this cylinder's 720-degree cycle
+  const rel = pinAngle(c.pin, theta) - c.beta;           // crank angle relative to this bore axis (geometry)
+  const s = wristDist(rel);
+  const il = valveLift(psi, 360), el = valveLift(psi, 180);
+  return {
+    psi, rel, s,
+    stroke: strokeOf(psi),
+    pistonY: (S_TDC - s) / (2 * R),
+    intakeLift: il, exhaustLift: el,
+    spark: psi < SPARK_DEG,
+    glow: burnGlow(psi)
+  };
+}
+
+/* ---------- simulation state ---------- */
+const S = {
+  total: 0,              // unwrapped crank angle, degrees
+  rpm: 120,              // slider setting
+  slow: false, paused: false, cutaway: true,
+  lastT: performance.now(),
+  lastLogged: -Infinity,
+  log: []
+};
+const degPerSec = () => S.paused ? 0 : (S.slow ? 5 : S.rpm * 6);
+const effectiveRpm = () => degPerSec() / 6;
+
+function logFirings(from, to) {             // firing events at k*90 degrees in (from, to]
+  let k0 = Math.floor(from / 90) + 1;
+  const k1 = Math.floor(to / 90);
+  if (k1 - k0 > 40) k0 = k1 - 40;
+  for (let k = k0; k <= k1; k++) {
+    const deg = k * 90;
+    if (deg <= S.lastLogged) continue;
+    S.log.push({ cyl: FIRING_ORDER[mod(k, 8)], crankDeg: deg });
+    S.lastLogged = deg;
+  }
+  if (S.log.length > 32) S.log.splice(0, S.log.length - 32);
+}
+function moveTo(newTotal) {
+  const prev = S.total;
+  S.total = newTotal;
+  if (newTotal > prev) logFirings(prev, newTotal);
+}
+function advance(now) {
+  const dt = (now - S.lastT) / 1000;
+  if (!(dt > 0)) return;
+  S.lastT = now;
+  const d = degPerSec() * dt;
+  if (d !== 0) moveTo(S.total + d);
+}
+logFirings(-1e-9, 0);   // engine starts with cylinder 1 at firing TDC
+
+/* ---------- start-up self-check of the mechanism ---------- */
+(function selfCheck() {
+  let ok = true;
+  for (const th of [0, 13, 90, 137.5, 271, 444, 719]) {
+    for (const c of CYL) {
+      const st = cylState(c, th);
+      if (Math.abs(mod(st.rel, 360) - mod(st.psi, 360)) > 1e-9 &&
+          Math.abs(Math.abs(mod(st.rel, 360) - mod(st.psi, 360)) - 360) > 1e-9) ok = false;
+    }
+  }
+  for (let k = 0; k < 8; k++) {
+    const atTdc = CYL.filter(c => Math.abs(cylState(c, k * 90).psi) < 1e-9).map(c => c.n);
+    if (atTdc.length !== 1 || atTdc[0] !== FIRING_ORDER[k]) ok = false;
+  }
+  console.log(ok ? '[V8] self-check OK: crank geometry gives firing order 1-8-4-3-6-5-7-2 every 90 deg'
+                 : '[V8] self-check FAILED');
+})();
+
+/* =====================================================================
+   2. RENDERER, CAMERA, ENVIRONMENT
+   ===================================================================== */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+renderer.setClearColor(0x000000, 0);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+const TARGET = new THREE.Vector3(0, 0.75, 0);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 4;
+controls.maxDistance = 70;
+controls.target.copy(TARGET);
+
+function buildEnvironment() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 22, 40),
+    new THREE.MeshBasicMaterial({ color: 0x4a4c51, side: THREE.BackSide }));
+  room.position.y = 6;
+  env.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: 0x0f1012 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -4.5;
+  env.add(floor);
+  const o = new THREE.Vector3();
+  const panel = (w, h, k, hex, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(o); env.add(m);
+  };
+  panel(22, 12, 4.0, 0xfff1e2, 3, 16.5, 6);    // overhead key softbox
+  panel(4, 16, 3.2, 0xd6e3ff, -19, 5, -7);     // rim strip
+  panel(4, 16, 2.8, 0xe8eeff, 19, 4, -9);      // rim strip
+  panel(24, 3, 2.0, 0xffffff, 0, 3, -19.5);    // back strip
+  panel(18, 8, 1.6, 0xfff6ee, -2, 5, 19.5);    // front fill
+  panel(10, 6, 2.0, 0xffe6cc, 19.5, 9, 6);     // side kicker
+  panel(10, 6, 1.4, 0xe6eeff, -19.5, 8, 8);    // opposite kicker
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(env, 0.035);
+  pm.dispose();
+  return rt.texture;
+}
+scene.environment = buildEnvironment();
+scene.environmentIntensity = 1.0;
+
+const keyLight = new THREE.DirectionalLight(0xfff2e4, 2.3);
+keyLight.position.set(5, 11, 7);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+Object.assign(keyLight.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 30 });
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.025;
+keyLight.shadow.radius = 4;
+scene.add(keyLight);
+const rimA = new THREE.DirectionalLight(0xcfe0ff, 2.4); rimA.position.set(-7, 5, -8); scene.add(rimA);
+const rimB = new THREE.DirectionalLight(0xffffff, 1.3); rimB.position.set(8, 3, -6); scene.add(rimB);
+scene.add(new THREE.HemisphereLight(0x9aa3b5, 0x151515, 0.22));
+
+/* =====================================================================
+   3. PROCEDURAL TEXTURES
+   ===================================================================== */
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+// Machined aluminium: fine parallel cutter marks with a gentle wave, tileable.
+function machinedTexture() {
+  const s = 512, [c, g] = canvas(s, s);
+  const img = g.createImageData(s, s), d = img.data;
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      const wave = Math.sin(2 * Math.PI * (160 * y / s + 0.5 * Math.sin(2 * Math.PI * 2 * x / s)));
+      const fine = Math.sin(2 * Math.PI * 23 * x / s + y * 0.05) * 0.02;
+      let v = 0.55 + 0.04 * wave + fine + (Math.random() - 0.5) * 0.06;
+      v = Math.max(0, Math.min(1, v)) * 255 | 0;
+      const i = (y * s + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 1.4); t.anisotropy = maxAniso;
+  return t;
+}
+// Cast-iron liner: honing cross-hatch, polished ring-travel band, carbon ridge, light scuffing and staining.
+function linerTexture() {
+  const s = 512, [c, g] = canvas(s, s);
+  g.fillStyle = '#47484b'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 9000; i++) { const v = 55 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.35)`; g.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
+  const band = g.createLinearGradient(0, 0, 0, s);
+  band.addColorStop(0.0, 'rgba(25,22,20,.95)'); band.addColorStop(0.035, 'rgba(25,22,20,.9)');
+  band.addColorStop(0.05, 'rgba(170,172,176,.35)'); band.addColorStop(0.55, 'rgba(150,152,156,.28)');
+  band.addColorStop(0.75, 'rgba(120,120,122,.06)'); band.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = band; g.fillRect(0, 0, s, s);
+  g.lineWidth = 1;
+  for (let i = -s; i < 2 * s; i += 7) {
+    g.strokeStyle = `rgba(20,20,22,${0.18 + Math.random() * 0.12})`;
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s * 0.6, s); g.stroke();
+    g.strokeStyle = `rgba(210,210,214,${0.06 + Math.random() * 0.06})`;
+    g.beginPath(); g.moveTo(i + 3, s); g.lineTo(i + 3 + s * 0.6, 0); g.stroke();
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = Math.random() * s, y0 = 30 + Math.random() * 250;
+    g.strokeStyle = `rgba(200,200,205,${0.08 + Math.random() * 0.12})`; g.lineWidth = 0.6 + Math.random();
+    g.beginPath(); g.moveTo(x, y0); g.lineTo(x + (Math.random() - 0.5) * 3, y0 + 40 + Math.random() * 120); g.stroke();
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * s, y = 300 + Math.random() * 200, r = 6 + Math.random() * 22;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(92,62,40,.28)'); gr.addColorStop(1, 'rgba(92,62,40,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = maxAniso;
+  return t;
+}
+// Degree wheel on the crank pulley; the fixed pointer at the top reads crank angle mod 360.
+function degreeWheelTexture() {
+  const s = 512, [c, g] = canvas(s, s), cx = s / 2, cy = s / 2, R0 = 252;
+  g.fillStyle = '#1b1d21'; g.beginPath(); g.arc(cx, cy, R0, 0, 2 * Math.PI); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, R0 - 80, 0, 2 * Math.PI); g.stroke();
+  for (let v = 0; v < 360; v += 5) {
+    const a = -v * DEG, sx = Math.sin(a), sy = -Math.cos(a);
+    const len = v % 30 === 0 ? 34 : v % 10 === 0 ? 22 : 12;
+    g.strokeStyle = v === 0 ? '#ff5a3c' : '#d9dce0'; g.lineWidth = v % 30 === 0 ? 5 : 2.5;
+    g.beginPath(); g.moveTo(cx + sx * (R0 - 6), cy + sy * (R0 - 6)); g.lineTo(cx + sx * (R0 - 6 - len), cy + sy * (R0 - 6 - len)); g.stroke();
+    if (v % 30 === 0) {
+      g.save(); g.translate(cx + sx * (R0 - 60), cy + sy * (R0 - 60)); g.rotate(a);
+      g.fillStyle = v === 0 ? '#ff7a5c' : '#e8eaec'; g.font = '700 28px system-ui, Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(v === 0 ? 'TDC' : String(v), 0, 0); g.restore();
+    }
+  }
+  g.fillStyle = '#2a2d32'; g.beginPath(); g.arc(cx, cy, 70, 0, 2 * Math.PI); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function numberTexture(n) {
+  const [c, g] = canvas(128, 128);
+  g.font = '800 82px system-ui, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText(String(n), 66, 70);
+  g.fillStyle = 'rgba(34,36,40,.9)'; g.fillText(String(n), 64, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  return t;
+}
+function sparkTexture() {
+  const [c, g] = canvas(128, 128);
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.15, 'rgba(210,235,255,.95)');
+  gr.addColorStop(0.4, 'rgba(120,170,255,.35)'); gr.addColorStop(1, 'rgba(60,90,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(235,245,255,.9)'; g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2 + 0.3; g.beginPath(); g.moveTo(64, 64);
+    let x = 64, y = 64;
+    for (let k = 0; k < 4; k++) { x += Math.cos(a) * 12 + (Math.random() - 0.5) * 10; y += Math.sin(a) * 12 + (Math.random() - 0.5) * 10; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const texMachined = machinedTexture();
+const texLiner = linerTexture();
+
+/* =====================================================================
+   4. MATERIALS
+   ===================================================================== */
+// Cutaway wedge: fragments are removed only where BOTH planes are negative (clipIntersection),
+// i.e. x > y (outside the left-bank bore-axis plane) and x > c. In assembled mode c is moved far away.
+const clipPlanes = [
+  new THREE.Plane(new THREE.Vector3(-1, 1, 0).normalize(), 0),
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)
+];
+const clipOpts = { clippingPlanes: clipPlanes, clipIntersection: true, clipShadows: true };
+
+const M = {
+  alu: new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.85, roughness: 0.75, roughnessMap: texMachined,
+    bumpMap: texMachined, bumpScale: 0.06, ...clipOpts }),
+  aluCover: new THREE.MeshStandardMaterial({ color: 0xd6d9dd, metalness: 0.9, roughness: 0.5, roughnessMap: texMachined,
+    bumpMap: texMachined, bumpScale: 0.04, ...clipOpts }),
+  aluDark: new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 0.85, roughness: 0.55, ...clipOpts }),
+  plenum: new THREE.MeshStandardMaterial({ color: 0x9a9fa6, metalness: 0.88, roughness: 0.5, roughnessMap: texMachined }),
+  cutRed: new THREE.MeshStandardMaterial({ color: 0xb0372c, metalness: 0.0, roughness: 0.85, emissive: 0x6a1a12, emissiveIntensity: 0.8,
+    side: THREE.BackSide, ...clipOpts }),
+  linerIn: new THREE.MeshStandardMaterial({ map: texLiner, color: 0xffffff, metalness: 0.75, roughness: 0.48, side: THREE.BackSide, ...clipOpts }),
+  linerOut: new THREE.MeshStandardMaterial({ color: 0x3f4145, metalness: 0.7, roughness: 0.62, side: THREE.DoubleSide, ...clipOpts }),
+  iron: new THREE.MeshStandardMaterial({ color: 0x45484c, metalness: 0.75, roughness: 0.68, ...clipOpts }),
+  boltClip: new THREE.MeshStandardMaterial({ color: 0x55595f, metalness: 1, roughness: 0.35, ...clipOpts }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xb4b9bf, metalness: 1, roughness: 0.3 }),
+  forged: new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.95, roughness: 0.48 }),
+  rod: new THREE.MeshStandardMaterial({ color: 0x969ba2, metalness: 1, roughness: 0.38 }),
+  piston: new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.88, roughness: 0.3 }),
+  valve: new THREE.MeshStandardMaterial({ color: 0xa3a8ae, metalness: 1, roughness: 0.26 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xd2a447, metalness: 1, roughness: 0.27 }),
+  bucket: new THREE.MeshStandardMaterial({ color: 0xbfc4c9, metalness: 1, roughness: 0.16 }),
+  cam: new THREE.MeshStandardMaterial({ color: 0xbfc3c8, metalness: 1, roughness: 0.25 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x1c1d20, metalness: 0.6, roughness: 0.5 }),
+  belt: new THREE.MeshStandardMaterial({ color: 0x18191b, metalness: 0, roughness: 0.82, side: THREE.DoubleSide }),
+  ceramic: new THREE.MeshStandardMaterial({ color: 0xf1eee6, metalness: 0, roughness: 0.32 }),
+  plugMetal: new THREE.MeshStandardMaterial({ color: 0xb4b8bd, metalness: 1, roughness: 0.3 }),
+  flywheel: new THREE.MeshStandardMaterial({ color: 0x70757c, metalness: 1, roughness: 0.4 }),
+  castIron: new THREE.MeshStandardMaterial({ color: 0x55595e, metalness: 0.8, roughness: 0.6 }),
+  plinth: new THREE.MeshStandardMaterial({ color: 0x1c1d20, metalness: 0.35, roughness: 0.5 }),
+  plinthEdge: new THREE.MeshStandardMaterial({ color: 0x6a6e75, metalness: 1, roughness: 0.3 })
+};
+
+/* =====================================================================
+   5. GEOMETRY HELPERS
+   ===================================================================== */
+function merge(list) {
+  return mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g)), false);
+}
+function zCyl(r, len, seg = 32, z = 0, x = 0, y = 0) {
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.rotateX(Math.PI / 2); g.translate(x, y, z);
+  return g;
+}
+function cylBetween(a, b, r, seg = 16) {
+  const dir = new THREE.Vector3().subVectors(b, a); const len = dir.length();
+  const g = new THREE.CylinderGeometry(r, r, len, seg, 1, false);
+  g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+  g.translate(a.x, a.y, a.z);
+  return g;
+}
+// A point in a bank's frame: xp across the bank (positive toward +X), yp along the bore axis.
+function bankPoint(beta, xp, yp, z) {
+  const b = beta * DEG;
+  return new THREE.Vector3(yp * Math.sin(b) + xp * Math.cos(b), yp * Math.cos(b) - xp * Math.sin(b), z);
+}
+function inBank(obj, beta, xp, yp, z) { obj.position.copy(bankPoint(beta, xp, yp, z)); obj.rotation.z = -beta * DEG; return obj; }
+function mesh(geo, mat, cast = true, receive = true) {
+  const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; return m;
+}
+const cutFaces = [];   // red back-face shells shown only in cutaway mode
+function withCut(m) {
+  const c = new THREE.Mesh(m.geometry, M.cutRed);
+  c.visible = S.cutaway; m.add(c); cutFaces.push(c);
+  return m;
+}
+
+const engine = new THREE.Group();
+scene.add(engine);
+
+/* =====================================================================
+   6. STATIC HOUSING: block, sump, heads, cam covers, timing cover, manifolds
+   ===================================================================== */
+{
+  const c = Math.SQRT1_2, w = 0.66, sd = DECK, edge = 1.05 - 2 * w * c;
+  const pts = [[1.05, -0.55], [1.05, edge], [c * (sd + w), c * (sd - w)], [c * (sd - w), c * (sd + w)], [edge, 1.05],
+               [-edge, 1.05], [-c * (sd - w), c * (sd + w)], [-c * (sd + w), c * (sd - w)], [-1.05, edge], [-1.05, -0.55]];
+  const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 4.84, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+  g.translate(0, 0, -2.42);
+  engine.add(withCut(mesh(g, M.alu)));
+
+  const pan = new THREE.Shape([[1.0, -0.55], [1.0, -1.0], [0.8, -1.42], [-0.8, -1.42], [-1.0, -1.0], [-1.0, -0.55]].map(p => new THREE.Vector2(p[0], p[1])));
+  const pg = new THREE.ExtrudeGeometry(pan, { depth: 4.6, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3 });
+  pg.translate(0, 0, -2.3);
+  engine.add(withCut(mesh(pg, M.aluDark)));
+}
+
+const covers = { left: null, right: null, timing: null, rightBolts: null };
+for (const bankName of ['left', 'right']) {
+  const { beta, out } = BANKS[bankName];
+  // cylinder head
+  const hg = new THREE.BoxGeometry(1.40, HEAD_TOP - DECK, 4.90); hg.translate(0, (HEAD_TOP + DECK) / 2, 0);
+  engine.add(withCut(inBank(mesh(hg, M.alu), beta, 0, 0, 0)));
+  // cam bearing towers
+  const towers = [];
+  for (const z of [2.30, 1.12, 0, -1.12, -2.30]) { const t = new THREE.BoxGeometry(0.48, 0.62, 0.12); t.translate(0, HEAD_TOP + 0.31, z); towers.push(t); }
+  engine.add(withCut(inBank(mesh(merge(towers), M.alu), beta, 0, 0, 0)));
+  // cam cover
+  const cs = new THREE.Shape();
+  cs.moveTo(-0.54, HEAD_TOP); cs.lineTo(0.54, HEAD_TOP); cs.lineTo(0.54, 3.28);
+  cs.quadraticCurveTo(0.54, 3.5, 0.32, 3.5); cs.lineTo(-0.32, 3.5); cs.quadraticCurveTo(-0.54, 3.5, -0.54, 3.28); cs.closePath();
+  const cg = new THREE.ExtrudeGeometry(cs, { depth: 4.74, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 3, curveSegments: 10 });
+  cg.translate(0, 0, -2.37);
+  const cover = withCut(inBank(mesh(cg, M.aluCover), beta, 0, 0, 0));
+  // cover bolts
+  const bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 6), M.boltClip, 10);
+  const dm = new THREE.Object3D(); let bi = 0;
+  for (const z of [-2.0, -1.0, 0, 1.0, 2.0]) for (const xp of [-0.3, 0.3]) {
+    dm.position.set(xp, 3.52, z); dm.updateMatrix(); bolts.setMatrixAt(bi++, dm.matrix);
+  }
+  bolts.castShadow = true;
+  cover.add(bolts);
+  engine.add(cover);
+  covers[bankName] = cover;
+
+  // exhaust manifold (outer side): log + runners + downpipe
+  const ex = [];
+  const logA = new THREE.Vector3(out * 1.0, 2.24, -2.45), logB = new THREE.Vector3(out * 1.0, 2.24, 2.2);
+  ex.push(cylBetween(logA, logB, 0.13, 18));
+  for (const c of CYL.filter(c => c.bank === bankName)) {
+    ex.push(cylBetween(new THREE.Vector3(out * 0.66, 2.46, c.z - VALVE_DZ), new THREE.Vector3(out * 1.0, 2.24, c.z - VALVE_DZ), 0.085, 14));
+  }
+  ex.push(cylBetween(new THREE.Vector3(out * 1.0, 2.24, -2.4), new THREE.Vector3(out * 1.05, 1.2, -2.85), 0.12, 16));
+  engine.add(withCut(inBank(mesh(merge(ex), M.iron), beta, 0, 0, 0)));
+}
+
+// Intake plenum and runners in the valley, throttle body at the rear.
+{
+  const parts = [];
+  const pb = new THREE.BoxGeometry(1.0, 0.55, 3.9); pb.translate(0, 1.98, 0); parts.push(pb);
+  const top = new THREE.CylinderGeometry(0.5, 0.5, 3.9, 24, 1, false, -Math.PI / 2, Math.PI); top.rotateX(Math.PI / 2); top.scale(1, 0.35, 1); top.translate(0, 2.255, 0); parts.push(top);
+  for (const c of CYL) {
+    const end = bankPoint(c.beta, -c.out * 0.62, 2.46, c.z + VALVE_DZ);
+    parts.push(cylBetween(new THREE.Vector3(c.out * 0.4, 2.02, c.z + VALVE_DZ), end, 0.085, 14));
+  }
+  parts.push(zCyl(0.26, 0.5, 28, -2.2, 0, 2.0));
+  const pm = mesh(merge(parts), M.plenum);
+  engine.add(pm);
+  const tb = mesh(zCyl(0.2, 0.04, 28, -2.46, 0, 2.0), M.dark);
+  engine.add(tb);
+}
+
+/* =====================================================================
+   7. CYLINDER LINERS, PISTONS, RODS, CRANKSHAFT
+   ===================================================================== */
+const LINER_BOT = 0.95;
+const linerInGeo = new THREE.CylinderGeometry(0.5, 0.5, DECK - LINER_BOT, 48, 1, true); linerInGeo.translate(0, (DECK + LINER_BOT) / 2, 0);
+const linerOutGeo = new THREE.CylinderGeometry(0.56, 0.56, DECK - LINER_BOT, 48, 1, true); linerOutGeo.translate(0, (DECK + LINER_BOT) / 2, 0);
+const linerRingGeo = new THREE.RingGeometry(0.5, 0.56, 48); linerRingGeo.rotateX(Math.PI / 2); linerRingGeo.translate(0, LINER_BOT, 0);
+
+const pistonGeo = (() => {
+  const p = [[0, -0.05], [0.40, -0.05], [0.40, -0.20], [0.47, -0.24], [0.486, -0.24], [0.488, -0.08], [0.49, 0.17],
+    [0.474, 0.17], [0.474, 0.19], [0.49, 0.19], [0.49, 0.215], [0.474, 0.215], [0.474, 0.235], [0.49, 0.235],
+    [0.49, 0.26], [0.474, 0.26], [0.474, 0.275], [0.49, 0.275], [0.49, 0.32], [0.44, 0.322], [0.0, 0.308]];
+  return new THREE.LatheGeometry(p.map(q => new THREE.Vector2(q[0], q[1])), 48);
+})();
+const crownGeo = new THREE.CircleGeometry(0.27, 32); crownGeo.rotateX(-Math.PI / 2); crownGeo.translate(0, 0.33, 0);
+
+const rodGeo = (() => {
+  const parts = [];
+  const bigEnd = zCyl(0.27, 0.22, 32); parts.push(bigEnd);
+  const beam = new THREE.Shape([new THREE.Vector2(-0.14, 0.12), new THREE.Vector2(0.14, 0.12), new THREE.Vector2(0.075, L - 0.08), new THREE.Vector2(-0.075, L - 0.08)]);
+  const bg = new THREE.ExtrudeGeometry(beam, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
+  bg.translate(0, 0, -0.05); parts.push(bg);
+  parts.push(zCyl(0.14, 0.2, 24, 0, 0, L));
+  for (const x of [-0.215, 0.215]) { const b = new THREE.CylinderGeometry(0.04, 0.04, 0.36, 10); b.translate(x, -0.02, 0); parts.push(b); }
+  return merge(parts);
+})();
+
+const parts = { pistons: [], rods: [], glows: [], sparks: [], boots: [], intake: [], exhaust: [], springsI: [], springsE: [], bucketsI: [], bucketsE: [] };
+
+const valveGeo = new THREE.LatheGeometry([[0, 0], [0.165, 0], [0.17, 0.02], [0.11, 0.05], [0.05, 0.10], [0.032, 0.16], [0.032, 0.62], [0, 0.62]]
+  .map(q => new THREE.Vector2(q[0], q[1])), 24);
+class Helix extends THREE.Curve {
+  getPoint(t, target = new THREE.Vector3()) { const a = t * 6.5 * Math.PI * 2; return target.set(0.105 * Math.cos(a), t * SPRING_H, 0.105 * Math.sin(a)); }
+}
+const springGeo = new THREE.TubeGeometry(new Helix(), 180, 0.017, 6, false);
+const bucketGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.13, 28); bucketGeo.translate(0, 0.065, 0);
+
+const plugGeo = merge([
+  new THREE.LatheGeometry([[0, 0.03], [0.06, 0.03], [0.065, 0.04], [0.065, 0.22], [0, 0.22]].map(q => new THREE.Vector2(q[0], q[1])), 16),
+  (() => { const g = new THREE.CylinderGeometry(0.012, 0.012, 0.035, 8); g.translate(0, 0.0175, 0); return g; })(),
+  (() => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 6); g.translate(0, 0.26, 0); return g; })(),
+  (() => { const g = new THREE.CylinderGeometry(0.022, 0.022, 0.06, 10); g.translate(0, 0.59, 0); return g; })()
+]);
+const plugCeramicGeo = new THREE.LatheGeometry([[0, 0.30], [0.058, 0.30], [0.05, 0.36], [0.045, 0.52], [0.03, 0.56], [0, 0.56]].map(q => new THREE.Vector2(q[0], q[1])), 16);
+const bootGeo = new THREE.CylinderGeometry(0.075, 0.07, 0.3, 16); bootGeo.translate(0, 0.69, 0);
+const glowGeo = new THREE.CylinderGeometry(0.47, 0.47, 1, 32); glowGeo.translate(0, 0.5, 0);
+const sparkMapTex = sparkTexture();
+const PLUG_TILT = 45, PLUG_X = 0.30;
+
+for (const c of CYL) {
+  // liner (clipped with the housing on the cut side)
+  for (const [geo, mat] of [[linerInGeo, M.linerIn], [linerOutGeo, M.linerOut], [linerRingGeo, M.linerOut]]) {
+    engine.add(inBank(mesh(geo, mat, false, true), c.beta, 0, 0, c.z));
+  }
+  // piston with number stamped on the crown
+  const pg = new THREE.Group();
+  pg.add(mesh(pistonGeo, M.piston));
+  const crownMat = new THREE.MeshStandardMaterial({ map: numberTexture(c.n), transparent: true, metalness: 0.5, roughness: 0.6,
+    polygonOffset: true, polygonOffsetFactor: -2 });
+  pg.add(new THREE.Mesh(crownGeo, crownMat));
+  pg.rotation.z = -c.beta * DEG;
+  engine.add(pg); parts.pistons.push(pg);
+  // con-rod
+  const rod = mesh(rodGeo, M.rod); engine.add(rod); parts.rods.push(rod);
+  // combustion glow volume
+  const gm = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.42, 0.1).multiplyScalar(2.2),
+    transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  gm.rotation.z = -c.beta * DEG; gm.visible = false; engine.add(gm); parts.glows.push(gm);
+  // spark plug
+  const pl = new THREE.Group();
+  pl.add(mesh(plugGeo, M.plugMetal)); pl.add(mesh(plugCeramicGeo, M.ceramic));
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x5c1d18, roughness: 0.6, metalness: 0, emissive: 0xff7a2a, emissiveIntensity: 0 });
+  pl.add(mesh(bootGeo, bootMat)); parts.boots.push(bootMat);
+  pl.position.copy(bankPoint(c.beta, c.out * PLUG_X, DECK + 0.01, c.z));
+  pl.rotation.z = -(c.beta + c.out * PLUG_TILT) * DEG;
+  engine.add(pl);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkMapTex, color: new THREE.Color(2.4, 2.7, 3.2),
+    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  sp.position.copy(bankPoint(c.beta, c.out * (PLUG_X - 0.01), DECK - 0.02, c.z));
+  sp.scale.setScalar(0.24); sp.visible = false; engine.add(sp); parts.sparks.push(sp);
+  // valve train: valve, brass spring, bucket tappet
+  for (const kind of ['intake', 'exhaust']) {
+    const z = c.z + (kind === 'intake' ? VALVE_DZ : -VALVE_DZ);
+    const v = inBank(mesh(valveGeo, M.valve), c.beta, 0, VALVE_SEAT, z);
+    const sprg = inBank(mesh(springGeo, M.brass), c.beta, 0, HEAD_TOP, z);
+    const bk = inBank(mesh(bucketGeo, M.bucket), c.beta, 0, BUCKET_BASE, z);
+    engine.add(v, sprg, bk);
+    parts[kind].push(v);
+    (kind === 'intake' ? parts.springsI : parts.springsE).push(sprg);
+    (kind === 'intake' ? parts.bucketsI : parts.bucketsE).push(bk);
+  }
+}
+
+// Main bearing caps (visible in the opened crankcase)
+{
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.55, 0); sh.lineTo(-0.31, 0); sh.absarc(0, 0, 0.31, Math.PI, 2 * Math.PI, false);
+  sh.lineTo(0.55, 0); sh.lineTo(0.55, -0.5); sh.lineTo(-0.55, -0.5); sh.closePath();
+  const caps = [];
+  for (const z of [2.24, 1.12, 0, -1.12, -2.24]) {
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1, curveSegments: 20 });
+    g.translate(0, 0, z - 0.11); caps.push(g);
+  }
+  engine.add(mesh(merge(caps), M.castIron));
+}
+
+// Crankshaft: polished journals, forged webs with counterweights, nose with sprocket and degree pulley, flywheel.
+const crank = new THREE.Group();
+engine.add(crank);
+{
+  const journals = [], webs = [];
+  for (const z of [2.24, 1.12, 0, -1.12, -2.24]) journals.push(zCyl(0.30, 0.34, 40, z));
+  const ws = new THREE.Shape();
+  ws.moveTo(0.30, R); ws.absarc(0, R, 0.30, 0, Math.PI, false);
+  ws.lineTo(0.68 * Math.cos(210 * DEG), 0.68 * Math.sin(210 * DEG));
+  ws.absarc(0, 0, 0.68, 210 * DEG, 330 * DEG, false);
+  ws.lineTo(0.30, R);
+  for (let k = 0; k < 4; k++) {
+    const g0 = PIN_PHASE[k] + 45;   // pin direction at crank angle 0
+    journals.push(zCyl(0.22, 0.52, 32, PIN_Z[k], R * Math.sin(g0 * DEG), R * Math.cos(g0 * DEG)));
+    for (const zs of [PIN_Z[k] + 0.27, PIN_Z[k] - 0.39]) {
+      const g = new THREE.ExtrudeGeometry(ws, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 28 });
+      g.rotateZ(-g0 * DEG); g.translate(0, 0, zs); webs.push(g);
+    }
+  }
+  journals.push(zCyl(0.17, 0.62, 28, 2.69));        // nose
+  journals.push(zCyl(0.40, 0.25, 40, -2.50));       // rear flange
+  crank.add(mesh(merge(journals), M.steel));
+  crank.add(mesh(merge(webs), M.forged));
+  crank.add(mesh(zCyl(0.21, 0.10, 36, 2.62), M.steel));             // crank sprocket (half the cam sprocket)
+  crank.add(mesh(zCyl(0.5, 0.18, 64, 2.89), M.dark));               // damper pulley
+  const dw = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), new THREE.MeshStandardMaterial({ map: degreeWheelTexture(),
+    metalness: 0.4, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 }));
+  dw.position.z = 2.982; crank.add(dw);
+  crank.add(mesh(zCyl(1.12, 0.12, 96, -2.68), M.flywheel));
+  const teeth = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.07, 0.12), M.flywheel, 96);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < 96; i++) {
+    const a = i / 96 * Math.PI * 2;
+    d.position.set(1.15 * Math.sin(a), 1.15 * Math.cos(a), -2.68); d.rotation.z = -a; d.updateMatrix(); teeth.setMatrixAt(i, d.matrix);
+  }
+  teeth.castShadow = true; crank.add(teeth);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.01), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
+  mark.position.set(0, 0.85, -2.62 + 0.001 - 0.002); crank.add(mark);
+}
+// fixed timing pointer above the pulley
+{
+  const p = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 3), new THREE.MeshStandardMaterial({ color: 0xff6a3d, roughness: 0.5, metalness: 0.2 }));
+  p.rotation.z = Math.PI; p.position.set(0, 0.6, 3.0); engine.add(p);
+  const br = mesh(new THREE.BoxGeometry(0.06, 0.4, 0.04), M.steel); br.position.set(0, 0.82, 2.97); engine.add(br);
+}
+
+/* =====================================================================
+   8. CAMSHAFTS AND TIMING BELT
+   ===================================================================== */
+function lobeShape() {
+  const sh = new THREE.Shape(), N = 120;
+  for (let i = 0; i < N; i++) {
+    const d = -180 + 360 * i / N;
+    let r = RB;
+    if (Math.abs(d) < 45) { const k = Math.cos(Math.PI * d / 90); r = RB + LMAX * k * k; }
+    const x = r * Math.sin(d * DEG), y = r * Math.cos(d * DEG);
+    i === 0 ? sh.moveTo(x, y) : sh.lineTo(x, y);
+  }
+  sh.closePath();
+  return sh;
+}
+const lobeSh = lobeShape();
+const cams = {};
+for (const bankName of ['left', 'right']) {
+  const { beta } = BANKS[bankName];
+  const g = new THREE.Group();
+  g.position.copy(bankPoint(beta, 0, CAM_S, 0));
+  const geos = [zCyl(0.075, 5.2, 20, 0.15)];
+  for (const z of [2.30, 1.12, 0, -1.12, -2.30]) geos.push(zCyl(0.13, 0.12, 28, z));
+  for (const c of CYL.filter(c => c.bank === bankName)) {
+    for (const [kind, peak] of [['intake', 450], ['exhaust', 270]]) {
+      const thPeak = c.fireTDC + peak;                 // crank angle of maximum lift
+      const lobeOffset = c.beta + 180 - thPeak / 2;    // nose points at the valve (down the bore axis) at peak lift
+      const lg = new THREE.ExtrudeGeometry(lobeSh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 1 });
+      lg.translate(0, 0, -0.05);
+      lg.rotateZ(-lobeOffset * DEG);
+      lg.translate(0, 0, c.z + (kind === 'intake' ? VALVE_DZ : -VALVE_DZ));
+      geos.push(lg);
+    }
+  }
+  geos.push(zCyl(0.42, 0.1, 64, 2.62));               // cam sprocket, twice the crank sprocket
+  g.add(mesh(merge(geos), M.cam));
+  const holes = [];
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; holes.push(zCyl(0.075, 0.104, 18, 2.62, 0.25 * Math.sin(a), 0.25 * Math.cos(a))); }
+  holes.push(zCyl(0.025, 0.106, 10, 2.62, 0, 0.36));   // timing dot
+  g.add(new THREE.Mesh(merge(holes), M.dark));
+  engine.add(g);
+  cams[bankName] = g;
+}
+{
+  // Belt path = convex hull around the crank sprocket and both cam sprockets.
+  const pts = [];
+  const circ = (cx, cy, r) => { for (let i = 0; i < 96; i++) { const t = i / 96 * Math.PI * 2; pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } };
+  const lc = bankPoint(45, 0, CAM_S, 0), rc = bankPoint(-45, 0, CAM_S, 0);
+  const hull = (rr, cr) => {
+    pts.length = 0; circ(0, 0, cr); circ(lc.x, lc.y, rr); circ(rc.x, rc.y, rr);
+    const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    lo.pop(); up.pop(); return lo.concat(up);
+  };
+  const loop = hull(0.445, 0.235);
+  const pos = [], idx = [];
+  for (const [x, y] of loop) pos.push(x, y, 2.565, x, y, 2.675);
+  for (let i = 0; i < loop.length; i++) { const a = i * 2, b = ((i + 1) % loop.length) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex(idx); bg.computeVertexNormals();
+  engine.add(mesh(bg, M.belt, true, true));
+  // timing cover (assembled mode only)
+  const cl = hull(0.58, 0.40);
+  const tsh = new THREE.Shape(cl.map(p => new THREE.Vector2(p[0], p[1])));
+  const tg = new THREE.ExtrudeGeometry(tsh, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+  tg.translate(0, 0, 2.48);
+  covers.timing = mesh(tg, M.aluCover);
+  engine.add(covers.timing);
+}
+
+/* =====================================================================
+   9. DISPLAY PLINTH
+   ===================================================================== */
+{
+  const p = mesh(new THREE.CylinderGeometry(5.3, 5.45, 0.3, 96), M.plinth, false, true); p.position.y = -2.05; scene.add(p);
+  const e = mesh(new THREE.TorusGeometry(5.3, 0.015, 8, 160), M.plinthEdge, false, false); e.rotation.x = Math.PI / 2; e.position.y = -1.9; scene.add(e);
+  for (const z of [-1.3, 1.3]) {
+    const post = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.5, 20), M.steel); post.position.set(0, -1.65, z); scene.add(post);
+    const sad = mesh(new THREE.BoxGeometry(1.1, 0.06, 0.28), M.steel); sad.position.set(0, -1.43, z); scene.add(sad);
+  }
+}
+
+// one moving orange light inside whichever chamber is burning
+const burnLight = new THREE.PointLight(0xff7a2a, 0, 2.6, 1.6);
+engine.add(burnLight);
+
+/* =====================================================================
+   10. PER-FRAME MECHANISM UPDATE
+   ===================================================================== */
+const _v = new THREE.Vector3();
+let states = CYL.map(c => cylState(c, S.total));
+function updateEngine(now) {
+  const th = S.total;
+  crank.rotation.z = -mod(th, 360) * DEG;
+  const camRot = -(mod(th, 720) / 2) * DEG;
+  cams.left.rotation.z = camRot; cams.right.rotation.z = camRot;
+  states = CYL.map(c => cylState(c, th));
+  let best = -1, bestGlow = 0;
+  CYL.forEach((c, i) => {
+    const st = states[i];
+    const g = pinAngle(c.pin, th) * DEG;
+    const px = R * Math.sin(g), py = R * Math.cos(g);
+    const b = c.beta * DEG, ux = Math.sin(b), uy = Math.cos(b);
+    const wx = st.s * ux, wy = st.s * uy;
+    const rod = parts.rods[i];
+    rod.position.set(px, py, c.z);
+    rod.rotation.z = -Math.atan2(wx - px, wy - py);
+    parts.pistons[i].position.set(wx, wy, c.z);
+
+    const li = st.intakeLift, le = st.exhaustLift;
+    parts.intake[i].position.copy(bankPoint(c.beta, 0, VALVE_SEAT - li, c.z + VALVE_DZ));
+    parts.exhaust[i].position.copy(bankPoint(c.beta, 0, VALVE_SEAT - le, c.z - VALVE_DZ));
+    parts.bucketsI[i].position.copy(bankPoint(c.beta, 0, BUCKET_BASE - li, c.z + VALVE_DZ));
+    parts.bucketsE[i].position.copy(bankPoint(c.beta, 0, BUCKET_BASE - le, c.z - VALVE_DZ));
+    parts.springsI[i].scale.y = (SPRING_H - li) / SPRING_H;
+    parts.springsE[i].scale.y = (SPRING_H - le) / SPRING_H;
+
+    const crown = st.s + COMP_H;
+    const gm = parts.glows[i];
+    if (st.glow > 0.003) {
+      gm.visible = true;
+      gm.position.copy(bankPoint(c.beta, 0, crown, c.z));
+      gm.scale.y = Math.max(0.004, DECK - crown);
+      gm.material.opacity = 0.75 * st.glow;
+    } else gm.visible = false;
+    if (st.glow > bestGlow) { bestGlow = st.glow; best = i; }
+
+    const sp = parts.sparks[i];
+    sp.visible = st.spark;
+    if (st.spark) { sp.scale.setScalar(0.18 + Math.random() * 0.12); sp.material.rotation = Math.random() * Math.PI * 2; }
+    parts.boots[i].emissiveIntensity = st.spark ? 1.6 : 0;
+  });
+  if (best >= 0) {
+    const c = CYL[best];
+    burnLight.position.copy(bankPoint(c.beta, 0, DECK - 0.1, c.z));
+    burnLight.intensity = 9 * bestGlow;
+  } else burnLight.intensity = 0;
+}
+
+/* =====================================================================
+   11. LABELS ON THE MODEL (HTML, projected every frame)
+   ===================================================================== */
+const STROKE_TH = { intake: 'ดูด', compression: 'อัด', power: 'ระเบิด', exhaust: 'คาย' };
+const STROKE_EN = { intake: 'INTAKE', compression: 'COMPRESSION', power: 'POWER', exhaust: 'EXHAUST' };
+const STROKE_COL = { intake: '#4ea1f5', compression: '#e2c04e', power: '#f2643a', exhaust: '#a58bf5' };
+const labelsEl = document.getElementById('labels');
+const labels = [];
+function addLabel(html, cls, pos, kind) {
+  const el = document.createElement('div'); el.className = 'lab ' + cls; el.innerHTML = html;
+  labelsEl.appendChild(el);
+  const L0 = { el, pos, kind, shown: true, compact: false, faded: false, x: 0, y: 0, z: 0, w: 0, h: 0 };
+  labels.push(L0); return L0;
+}
+const cylLabels = CYL.map(c => {
+  const l = addLabel(`<span class="n">${c.n}</span><span class="s"></span>`, 'clabel', bankPoint(c.beta, 0, 3.86, c.z), 'cyl');
+  l.n = l.el.querySelector('.n'); l.s = l.el.querySelector('.s'); l.stroke = ''; l.spark = null;
+  return l;
+});
+addLabel('LEFT BANK · ฝั่งซ้าย 1-3-5-7', 'blabel', bankPoint(45, 0, 3.0, -2.95), 'blk');
+addLabel('RIGHT BANK · ฝั่งขวา 2-4-6-8', 'blabel', bankPoint(-45, 0, 3.0, -2.95), 'blk');
+addLabel('FRONT · หน้าเครื่อง', 'blabel', new THREE.Vector3(0, -0.85, 3.2), 'blk');
+
+// Label sizes are measured once per layout (never inside the frame loop) so that
+// decluttering does not force a browser layout every frame.
+const LAB_COMPACT = 24, LAB_H = 24;
+const fullW = {};
+let blkSizes = null;
+function measureLabels() {
+  const m = document.createElement('div'); m.className = 'lab clabel';
+  m.style.visibility = 'hidden'; m.innerHTML = '<span class="n">8</span><span class="s"></span>';
+  labelsEl.appendChild(m);
+  for (const k of Object.keys(STROKE_TH)) { m.lastChild.textContent = `${STROKE_TH[k]} · ${STROKE_EN[k]}`; fullW[k] = m.offsetWidth || 120; }
+  m.remove();
+  blkSizes = labels.filter(l => l.kind === 'blk').map(l => {
+    const was = l.el.style.display; l.el.style.display = '';
+    l.w = l.el.offsetWidth || 160; l.h = l.el.offsetHeight || 20; l.el.style.display = was;
+    return l.w;
+  });
+}
+const overlaps = (a, x, y, w, h) => Math.abs(a.x - x) * 2 < a.w + w + 4 && Math.abs(a.y - y) * 2 < a.h + h + 2;
+const NUDGE = [-26, 26, -52, 52, -78, 78, -104, 104];
+
+function updateLabels(W, H) {
+  if (!blkSizes) measureLabels();
+  CYL.forEach((c, i) => {
+    const st = states[i], l = cylLabels[i];
+    if (l.stroke !== st.stroke) {
+      l.stroke = st.stroke;
+      l.n.style.setProperty('--c', STROKE_COL[st.stroke]);
+      l.s.textContent = `${STROKE_TH[st.stroke]} · ${STROKE_EN[st.stroke]}`;
+    }
+    if (l.spark !== st.spark) { l.spark = st.spark; l.el.classList.toggle('spark', st.spark); }
+  });
+  const vis = [];
+  for (const l of labels) {
+    _v.copy(l.pos).project(camera);
+    const on = _v.z < 1 && _v.z > -1;
+    if (on !== l.shown) { l.el.style.display = on ? '' : 'none'; l.shown = on; }
+    if (!on) continue;
+    l.x = (_v.x * 0.5 + 0.5) * W; l.y = (-_v.y * 0.5 + 0.5) * H; l.z = _v.z;
+    vis.push(l);
+  }
+  // Declutter: nearest cylinder labels first at full size; a label that would cover another
+  // shrinks to its numbered dot and, if needed, steps sideways in screen space so every
+  // cylinder number stays readable in the front/side/top presets. Bank captions give way.
+  vis.sort((a, b) => (a.kind === b.kind ? a.z - b.z : a.kind === 'cyl' ? -1 : 1));
+  const placed = [];
+  for (const l of vis) {
+    let x = l.x, y = l.y, compact = false, faded = false, w, h;
+    if (l.kind === 'cyl') {
+      w = fullW[l.stroke] || LAB_COMPACT; h = LAB_H;
+      if (placed.some(p => overlaps(p, x, y, w, h))) {
+        compact = true; w = h = LAB_COMPACT;
+        if (placed.some(p => overlaps(p, x, y, w, h))) {
+          for (const d of NUDGE) {
+            const ny = Math.min(Math.max(l.y + d, h / 2 + 4), H - h / 2 - 4);
+            if (!placed.some(p => overlaps(p, x, ny, w, h))) { y = ny; break; }
+          }
+        }
+      }
+    } else {
+      w = l.w; h = l.h;
+      faded = placed.some(p => overlaps(p, x, y, w, h));
+    }
+    x = Math.min(Math.max(x, w / 2 + 4), W - w / 2 - 4);
+    y = Math.min(Math.max(y, h / 2 + 4), H - h / 2 - 4);
+    if (!faded) placed.push({ x, y, w, h });
+    if (compact !== l.compact) { l.compact = compact; l.el.classList.toggle('compact', compact); }
+    if (faded !== l.faded) { l.faded = faded; l.el.classList.toggle('faded', faded); }
+    l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+  }
+}
+
+/* =====================================================================
+   12. PANEL
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const ui = {
+  ang: $('angOut'), rev: $('revOut'), rpmEff: $('rpmEff'), dps: $('dpsOut'), fill: $('cbFill'),
+  rpm: $('rpm'), rpmOut: $('rpmOut'), slow: $('btnSlow'), pause: $('btnPause'), cut: $('btnCut'),
+  back: $('stepBack'), fwd: $('stepFwd'), strobe: $('strobe')
+};
+{
+  const ticks = $('cbTicks'), track = $('cbTrack');
+  FIRING_ORDER.forEach((n, k) => {
+    const s = document.createElement('span'); s.textContent = n; s.style.left = (k * 90 / 720 * 100 + 0.0001) + '%';
+    if (k === 0) s.style.transform = 'translateX(0)';
+    ticks.appendChild(s);
+    const u = document.createElement('u'); u.style.left = (k * 90 / 720 * 100) + '%'; track.appendChild(u);
+  });
+}
+const chipEls = {};
+{
+  const grid = $('bankgrid');
+  for (const [bank, th, en, nums] of [['left', 'ซ้าย', 'L', [1, 3, 5, 7]], ['right', 'ขวา', 'R', [2, 4, 6, 8]]]) {
+    const rl = document.createElement('div'); rl.className = 'rowlab'; rl.innerHTML = `<b>${th}</b>${en}`; grid.appendChild(rl);
+    for (const n of nums) {
+      const ch = document.createElement('div'); ch.className = 'chip';
+      ch.innerHTML = `<div class="cn">${n}</div><div class="pb"><i></i></div><div class="cs"></div><div class="ce"></div>` +
+        `<div class="vv"><b class="iv">IN</b><b class="ev">EX</b></div>`;
+      grid.appendChild(ch);
+      chipEls[n] = { root: ch, cs: ch.querySelector('.cs'), ce: ch.querySelector('.ce'), dot: ch.querySelector('.pb i'),
+        pb: ch.querySelector('.pb'), iv: ch.querySelector('.iv'), ev: ch.querySelector('.ev'),
+        stroke: '', i: null, e: null, s: null };
+    }
+  }
+}
+const foEls = FIRING_ORDER.map(n => { const s = document.createElement('span'); s.textContent = n; $('foStrip').appendChild(s); return s; });
+let lastFoIdx = -1, lastAngTxt = '';
+// Height of the piston-position bars, read only when it changes (not every frame).
+let pbHeight = 40;
+{
+  const pb0 = chipEls[1].pb;
+  const readPb = () => { pbHeight = pb0.clientHeight || pbHeight; };
+  if (window.ResizeObserver) new ResizeObserver(readPb).observe(pb0);
+  readPb();
+}
+
+function fmtRpm(x) { return x >= 100 || x === 0 ? String(Math.round(x)) : x.toFixed(2); }
+function updatePanel(dtFrame) {
+  const th = mod(S.total, 720);
+  const angTxt = String(Math.floor(th));
+  if (angTxt !== lastAngTxt) {
+    ui.ang.textContent = angTxt; lastAngTxt = angTxt;
+    ui.rev.textContent = th < 360 ? 'รอบที่ 1 จาก 2 (0–359°)' : 'รอบที่ 2 จาก 2 (360–719°)';
+  }
+  ui.fill.style.width = (th / 720 * 100).toFixed(2) + '%';
+  CYL.forEach((c, i) => {
+    const st = states[i], e = chipEls[c.n];
+    if (e.stroke !== st.stroke) { e.stroke = st.stroke; e.root.dataset.stroke = st.stroke; e.cs.textContent = STROKE_TH[st.stroke]; e.ce.textContent = STROKE_EN[st.stroke]; }
+    const io = st.intakeLift > 0, eo = st.exhaustLift > 0;
+    if (e.i !== io) { e.i = io; e.iv.classList.toggle('on', io); }
+    if (e.e !== eo) { e.e = eo; e.ev.classList.toggle('on', eo); }
+    if (e.s !== st.spark) { e.s = st.spark; e.root.classList.toggle('spark', st.spark); }
+    const h = pbHeight - 5;
+    e.dot.style.transform = `translateY(${(st.pistonY * h).toFixed(1)}px)`;
+  });
+  const last = S.log.length ? S.log[S.log.length - 1] : null;
+  const idx = last ? FIRING_ORDER.indexOf(last.cyl) : -1;
+  if (idx !== lastFoIdx) {
+    foEls.forEach((el, k) => { el.classList.toggle('last', k === idx); el.classList.toggle('next', k === (idx + 1) % 8); });
+    lastFoIdx = idx;
+  }
+  const dps = degPerSec();
+  ui.rpmEff.textContent = fmtRpm(effectiveRpm());
+  ui.dps.textContent = `${dps >= 100 ? Math.round(dps) : dps.toFixed(1)}°/s` + (S.paused ? ' · หยุดอยู่' : S.slow ? ' · slow motion' : '');
+  ui.strobe.classList.toggle('on', dps * dtFrame > 40);
+}
+
+/* ---------- controls (UI and benchControl share these exact functions) ---------- */
+function setRpm(n) {
+  n = Number(n);
+  if (!Number.isFinite(n)) return;
+  n = Math.max(0, Math.min(6000, n));
+  advance(performance.now());
+  S.rpm = n;
+  if (Number(ui.rpm.value) !== n) ui.rpm.value = String(n);
+  ui.rpmOut.textContent = `${Math.round(n)} rpm`;
+}
+function setSlowMotion(on) {
+  advance(performance.now());
+  S.slow = !!on;
+  ui.slow.setAttribute('aria-pressed', String(S.slow));
+}
+function setPaused(on) {
+  advance(performance.now());
+  S.paused = !!on;
+  ui.pause.setAttribute('aria-pressed', String(S.paused));
+  ui.pause.textContent = S.paused ? 'เล่นต่อ' : 'หยุดชั่วคราว';
+  ui.back.disabled = ui.fwd.disabled = !S.paused;
+}
+function step(dir) {
+  advance(performance.now());
+  const t = S.total;
+  const target = dir > 0 ? (Number.isInteger(t) ? t + 1 : Math.ceil(t)) : (Number.isInteger(t) ? t - 1 : Math.floor(t));
+  moveTo(target);
+}
+function setCutaway(on) {
+  S.cutaway = !!on;
+  clipPlanes[1].constant = S.cutaway ? 0 : 1e4;
+  cutFaces.forEach(m => { m.visible = S.cutaway; });
+  covers.right.visible = !S.cutaway;
+  covers.timing.visible = !S.cutaway;
+  ui.cut.setAttribute('aria-pressed', String(S.cutaway));
+  ui.cut.textContent = S.cutaway ? 'Cutaway' : 'ประกอบเต็ม';
+}
+
+ui.rpm.addEventListener('input', () => setRpm(ui.rpm.value));
+ui.slow.addEventListener('click', () => setSlowMotion(!S.slow));
+ui.pause.addEventListener('click', () => setPaused(!S.paused));
+ui.back.addEventListener('click', () => { if (S.paused) step(-1); });
+ui.fwd.addEventListener('click', () => { if (S.paused) step(1); });
+ui.cut.addEventListener('click', () => setCutaway(!S.cutaway));
+window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); setPaused(!S.paused); }
+  else if (e.key === 'ArrowRight' && S.paused) { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowLeft' && S.paused) { e.preventDefault(); step(-1); }
+});
+
+/* ---------- camera presets ---------- */
+const VIEWS = {
+  iso: new THREE.Vector3(0.92, 0.42, 0.60),
+  front: new THREE.Vector3(0, 0.10, 1),
+  side: new THREE.Vector3(1, 0.10, 0.0),
+  top: new THREE.Vector3(0.0, 1, 0.025)
+};
+let fitDist = 14, tween = null;
+function setView(name) {
+  const dirTo = (VIEWS[name] || VIEWS.iso).clone().normalize();
+  const from = camera.position.clone().sub(controls.target);
+  tween = { d0: from.length(), d1: fitDist, a: from.normalize(), b: dirTo, t0: performance.now(), dur: 750,
+    tgt0: controls.target.clone() };
+}
+document.querySelectorAll('#viewRow button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+function updateTween(now) {
+  if (!tween) return;
+  let t = Math.min(1, (now - tween.t0) / tween.dur);
+  const e = t * t * (3 - 2 * t);
+  controls.target.lerpVectors(tween.tgt0, TARGET, e);
+  const dir = new THREE.Vector3().lerpVectors(tween.a, tween.b, e);
+  if (dir.lengthSq() < 1e-6) dir.copy(tween.b);
+  dir.normalize();
+  camera.position.copy(controls.target).addScaledVector(dir, tween.d0 + (tween.d1 - tween.d0) * e);
+  camera.lookAt(controls.target);
+  if (t >= 1) tween = null;
+}
+
+/* ---------- layout: keep the engine centred in the area not covered by the panel ---------- */
+const panelEl = $('panel');
+let W = 1, H = 1, firstLayout = true;
+function layout() {
+  W = window.innerWidth; H = window.innerHeight;
+  if (!(W > 0 && H > 0)) return;          // not laid out yet; the frame loop retries
+  blkSizes = null;                        // label sizes depend on the (mobile/desktop) CSS
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H;
+  const r = panelEl.getBoundingClientRect();
+  let ox = 0, oy = 0, fw = W, fh = H;
+  if (r.width < W * 0.7) { ox = (W - r.left) / 2; fw = r.left; }
+  else { oy = (H - r.top) / 2; fh = r.top; }
+  fw = Math.max(fw, W * 0.3); fh = Math.max(fh, H * 0.3);
+  camera.setViewOffset(W, H, ox, oy, W, H);
+  camera.updateProjectionMatrix();
+  const t = Math.tan(camera.fov * DEG / 2);
+  const tv = t * fh / H, thz = t * fw / H;
+  const d = 4.6 / Math.min(tv, thz) * 0.98;
+  const prevFit = fitDist;
+  fitDist = Number.isFinite(d) ? Math.max(8, Math.min(60, d)) : 16;
+  if (!firstLayout && Math.abs(fitDist - prevFit) > 0.01) {
+    // keep the same framing when the window (or phone orientation) changes
+    const off = camera.position.clone().sub(controls.target);
+    camera.position.copy(controls.target).addScaledVector(off, fitDist / prevFit);
+  }
+  if (firstLayout) {
+    firstLayout = false;
+    camera.position.copy(TARGET).addScaledVector(VIEWS.iso.clone().normalize(), fitDist);
+    camera.lookAt(TARGET);
+  }
+}
+window.addEventListener('resize', layout);
+
+/* =====================================================================
+   13. TEST HOOKS
+   ===================================================================== */
+window.benchProbe = function benchProbe() {
+  advance(performance.now());
+  const th = S.total;
+  return {
+    crankDeg: mod(th, 720),
+    rpm: effectiveRpm(),
+    cylinders: CYL.map(c => {
+      const st = cylState(c, th);
+      return { n: c.n, bank: c.bank, stroke: st.stroke, pistonY: st.pistonY,
+        intakeOpen: st.intakeLift > 0, exhaustOpen: st.exhaustLift > 0, spark: st.spark };
+    }),
+    firingLog: S.log.map(e => ({ cyl: e.cyl, crankDeg: e.crankDeg }))
+  };
+};
+window.benchControl = { setRpm, setSlowMotion, setPaused, step, setCutaway, setView };
+
+/* =====================================================================
+   14. MAIN LOOP
+   ===================================================================== */
+setRpm(S.rpm); setSlowMotion(false); setPaused(false); setCutaway(true);
+layout();
+let prevFrame = performance.now();
+// Adaptive resolution: if a weaker laptop GPU cannot hold ~55 fps, render at a lower pixel
+// ratio (never below 1) instead of dropping frames. The simulation itself is time-based.
+let pr = renderer.getPixelRatio(), slowFrames = 0, sampled = 0;
+function adaptQuality(dt) {
+  if (document.hidden || dt <= 0 || dt > 0.2) return;
+  sampled++; if (dt > 1 / 55) slowFrames++;
+  if (sampled < 120) return;
+  if (slowFrames > 60 && pr > 1) {
+    pr = Math.max(1, pr - 0.25);
+    renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
+  }
+  sampled = slowFrames = 0;
+}
+function frame() {
+  const now = performance.now();
+  const dtFrame = Math.min(0.25, (now - prevFrame) / 1000); prevFrame = now;
+  adaptQuality(dtFrame);
+  advance(now);
+  updateEngine(now);
+  updateTween(now);
+  controls.update();
+  if (W !== window.innerWidth || H !== window.innerHeight) layout();
+  try {
+    renderer.render(scene, camera);
+  } catch (err) {
+    // A frame drawn while the window has no size yet can fail inside three.js; keep the loop alive.
+    if (!frame.warned) { frame.warned = true; console.warn('[V8] frame skipped:', err.message); }
+  }
+  updateLabels(W, H);
+  updatePanel(dtFrame);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

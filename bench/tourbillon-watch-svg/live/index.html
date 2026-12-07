@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calibre AG-01 — Haute Horlogerie Skeleton Tourbillon</title>
+<style>
+  :root {
+    --bg-primary: #0a0c10;
+    --bg-panel: rgba(16, 19, 26, 0.88);
+    --border-gold: rgba(216, 170, 120, 0.32);
+    --gold-bright: #ffe6c7;
+    --gold-light: #f5d6b4;
+    --gold-mid: #d4a373;
+    --gold-dark: #8c5a32;
+    --text-main: #f2eee5;
+    --text-muted: #9aa2b0;
+    --lume-cyan: #00f5d4;
+    --lume-green: #38ff7a;
+    --lume-blue: #38b6ff;
+    --ruby: #e0115f;
+    --blued-steel: #1d63b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body {
+    background: radial-gradient(circle at 50% 42%, #1d2230 0%, #0b0d13 60%, #050608 100%);
+    color: var(--text-main);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    transition: background 0.65s ease, color 0.4s ease;
+  }
+
+  body.night-mode {
+    background: radial-gradient(circle at 50% 42%, #04151d 0%, #02080d 55%, #010204 100%);
+    --border-gold: rgba(0, 245, 212, 0.35);
+  }
+
+  /* Header */
+  header {
+    padding: 13px 26px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border-gold);
+    background: rgba(8, 10, 14, 0.8);
+    backdrop-filter: blur(14px);
+    z-index: 30;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .brand-crest {
+    width: 40px;
+    height: 40px;
+    border: 1.5px solid var(--gold-mid);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--gold-light);
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-size: 13px;
+    box-shadow: 0 0 16px rgba(212, 163, 115, 0.28);
+    transition: all 0.4s ease;
+  }
+
+  body.night-mode .brand-crest {
+    border-color: var(--lume-cyan);
+    color: var(--lume-cyan);
+    box-shadow: 0 0 18px rgba(0, 245, 212, 0.45);
+  }
+
+  .brand-text h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2.4px;
+    text-transform: uppercase;
+    color: var(--gold-light);
+    transition: color 0.4s ease;
+  }
+
+  body.night-mode .brand-text h1 {
+    color: var(--lume-cyan);
+    text-shadow: 0 0 10px rgba(0, 245, 212, 0.45);
+  }
+
+  .brand-text p {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .quick-lume-btn {
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    border: 1.5px solid var(--gold-mid);
+    background: linear-gradient(135deg, rgba(212, 163, 115, 0.22), rgba(140, 90, 50, 0.35));
+    color: var(--gold-bright);
+    box-shadow: 0 0 16px rgba(212, 163, 115, 0.25);
+    transition: all 0.3s ease;
+  }
+
+  .quick-lume-btn:hover {
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 0 22px rgba(212, 163, 115, 0.5);
+  }
+
+  body.night-mode .quick-lume-btn {
+    border-color: var(--lume-cyan);
+    background: linear-gradient(135deg, rgba(0, 245, 212, 0.25), rgba(56, 255, 122, 0.2));
+    color: var(--lume-cyan);
+    box-shadow: 0 0 22px rgba(0, 245, 212, 0.55);
+  }
+
+  .digital-readout {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Courier New', monospace;
+  }
+
+  .readout-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-gold);
+    padding: 5px 12px;
+    border-radius: 8px;
+    text-align: right;
+  }
+
+  .readout-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+  }
+
+  .readout-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold-light);
+  }
+
+  body.night-mode .readout-val {
+    color: var(--lume-cyan);
+    text-shadow: 0 0 8px rgba(0, 245, 212, 0.65);
+  }
+
+  /* Main Layout */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 325px 1fr 360px;
+    gap: 18px;
+    padding: 16px 24px;
+    align-items: center;
+    max-width: 1640px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  @media (max-width: 1200px) {
+    main {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+    border-radius: 14px;
+    padding: 18px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+    width: 100%;
+    transition: border-color 0.4s ease;
+  }
+
+  .panel-title {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--gold-mid);
+    margin-bottom: 13px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  body.night-mode .panel-title {
+    color: var(--lume-cyan);
+  }
+
+  /* Controls */
+  .control-group {
+    margin-bottom: 14px;
+  }
+
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 6px;
+    color: var(--text-main);
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  button {
+    background: rgba(212, 163, 115, 0.11);
+    color: var(--gold-light);
+    border: 1px solid var(--border-gold);
+    padding: 8px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  button:hover {
+    background: rgba(212, 163, 115, 0.24);
+    transform: translateY(-1px);
+  }
+
+  button.active {
+    background: linear-gradient(135deg, #d4a373, #9e6b3b);
+    color: #090b0f;
+    border-color: #f5d6b4;
+    box-shadow: 0 0 14px rgba(212, 163, 115, 0.4);
+  }
+
+  body.night-mode button {
+    color: #b8ece5;
+  }
+
+  body.night-mode button.active {
+    background: linear-gradient(135deg, #00f5d4, #00a896);
+    color: #02080a;
+    border-color: #80ffea;
+    box-shadow: 0 0 18px rgba(0, 245, 212, 0.55);
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--gold-mid);
+    cursor: pointer;
+  }
+
+  body.night-mode input[type="range"] {
+    accent-color: var(--lume-cyan);
+  }
+
+  /* Center Watch Stage & Exploded 3D Inspector */
+  .watch-stage {
+    position: relative;
+    width: 100%;
+    height: 650px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    perspective: 1450px;
+  }
+
+  .watch-scene {
+    position: relative;
+    width: 590px;
+    height: 590px;
+    transform-style: preserve-3d;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: pointer;
+  }
+
+  @media (max-width: 650px) {
+    .watch-scene {
+      width: 360px;
+      height: 360px;
+    }
+    .watch-stage {
+      height: 420px;
+    }
+  }
+
+  .watch-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease, opacity 0.35s ease;
+    pointer-events: none;
+  }
+
+  .watch-layer svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .watch-layer .interactive-part {
+    pointer-events: auto;
+    cursor: pointer;
+    transition: filter 0.25s ease, opacity 0.25s ease;
+  }
+
+  .watch-layer .interactive-part:hover {
+    filter: drop-shadow(0 0 10px rgba(255, 230, 199, 0.9)) brightness(1.15);
+  }
+
+  body.night-mode .watch-layer .interactive-part:hover {
+    filter: drop-shadow(0 0 12px rgba(0, 245, 212, 0.95)) brightness(1.2);
+  }
+
+  .watch-layer .gear-highlight {
+    filter: drop-shadow(0 0 14px #00f5d4) brightness(1.28) !important;
+  }
+
+  .layer-badge {
+    position: absolute;
+    left: -135px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(10, 13, 18, 0.92);
+    border: 1px solid var(--gold-mid);
+    color: var(--gold-light);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    white-space: nowrap;
+  }
+
+  .watch-scene.exploded .layer-badge {
+    opacity: 1;
+  }
+
+  .click-hint-pill {
+    margin-top: 10px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(16, 20, 28, 0.85);
+    border: 1px solid var(--border-gold);
+    font-size: 11.5px;
+    color: var(--gold-light);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+
+  .click-hint-pill:hover {
+    transform: translateY(-1px);
+    border-color: var(--gold-bright);
+  }
+
+  body.night-mode .click-hint-pill {
+    color: var(--lume-cyan);
+    border-color: var(--lume-cyan);
+    box-shadow: 0 0 16px rgba(0, 245, 212, 0.3);
+  }
+
+  /* Night mode Super-LumiNova Glows */
+  .lume-element, .lume-green-el, .lume-stroke, .lume-gear-rim, .lume-ruby {
+    transition: fill 0.45s ease, stroke 0.45s ease, filter 0.45s ease, opacity 0.45s ease;
+  }
+
+  body.night-mode .lume-element {
+    fill: var(--lume-cyan) !important;
+    filter: drop-shadow(0 0 6px var(--lume-cyan)) drop-shadow(0 0 14px rgba(0, 245, 212, 0.75));
+  }
+
+  body.night-mode .lume-green-el {
+    fill: var(--lume-green) !important;
+    stroke: var(--lume-green) !important;
+    filter: drop-shadow(0 0 6px var(--lume-green)) drop-shadow(0 0 15px rgba(56, 255, 122, 0.8));
+  }
+
+  body.night-mode .lume-stroke {
+    stroke: var(--lume-cyan) !important;
+    filter: drop-shadow(0 0 6px var(--lume-cyan)) drop-shadow(0 0 12px rgba(0, 245, 212, 0.65));
+  }
+
+  body.night-mode .lume-green-stroke {
+    stroke: var(--lume-green) !important;
+    filter: drop-shadow(0 0 6px var(--lume-green)) drop-shadow(0 0 12px rgba(56, 255, 122, 0.65));
+  }
+
+  body.night-mode .lume-gear-rim {
+    stroke: rgba(0, 245, 212, 0.85) !important;
+    filter: drop-shadow(0 0 5px rgba(0, 245, 212, 0.55));
+  }
+
+  body.night-mode .lume-ruby {
+    filter: drop-shadow(0 0 6px #ff176b);
+  }
+
+  /* Gear List & Telemetry */
+  .gear-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .gear-item {
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    transition: all 0.2s ease;
+  }
+
+  .gear-item:hover, .gear-item.selected {
+    border-color: var(--gold-mid);
+    background: rgba(212, 163, 115, 0.15);
+  }
+
+  body.night-mode .gear-item:hover,
+  body.night-mode .gear-item.selected {
+    border-color: var(--lume-cyan);
+    background: rgba(0, 245, 212, 0.14);
+  }
+
+  .gear-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 7px;
+  }
+
+  .gear-telemetry-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+  }
+
+  .angle-pill {
+    color: var(--gold-light);
+    background: rgba(0, 0, 0, 0.35);
+    padding: 2px 6px;
+    border-radius: 4px;
+    min-width: 54px;
+    text-align: right;
+  }
+
+  body.night-mode .angle-pill {
+    color: var(--lume-cyan);
+  }
+
+  .spec-card {
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .spec-card h3 {
+    font-size: 13.5px;
+    color: var(--gold-light);
+    margin-bottom: 4px;
+  }
+
+  body.night-mode .spec-card h3 {
+    color: var(--lume-cyan);
+  }
+
+  .spec-card p {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+
+  .spec-metric {
+    background: rgba(255, 255, 255, 0.03);
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+
+  .spec-metric span {
+    display: block;
+    font-size: 9px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .spec-metric strong {
+    font-size: 12px;
+    color: var(--text-main);
+    font-family: 'Courier New', monospace;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-crest">AG</div>
+    <div class="brand-text">
+      <h1>Calibre AG-01 Tourbillon</h1>
+      <p>Squelette Manufacture • 9 Meshing Gears • 28,800 vph (4 Hz)</p>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <button class="quick-lume-btn" id="headerLumeBtn" onclick="toggleIllumination()">
+      🌙 สลับโหมดเรืองแสง (Lume Mode)
+    </button>
+
+    <div class="digital-readout">
+      <div class="readout-box">
+        <div class="readout-label">System Time</div>
+        <div class="readout-val" id="clockDisplay">00:00:00.0</div>
+      </div>
+      <div class="readout-box">
+        <div class="readout-label">Escapement</div>
+        <div class="readout-val" id="freqDisplay">28,800 VPH</div>
+      </div>
+      <div class="readout-box">
+        <div class="readout-label">Power Reserve</div>
+        <div class="readout-val" id="prDisplay">68.0 HRS</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Left Panel: Horological Controls -->
+  <section class="panel">
+    <div class="panel-title">
+      <span>Horological Controls</span>
+      <span>ควบคุมกลไก</span>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>Illumination Mode (โหมดกลางวัน / กลางคืน)</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnDayMode" class="active" onclick="setIllumination(false)">☀️ Day Rose Gold</button>
+        <button id="btnNightMode" onclick="setIllumination(true)">🌙 Night Lume Mode</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>Timekeeping & Audio (เวลาและเสียงจักรกล)</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnSyncClock" class="active" onclick="setClockMode('sync')">⌚ เวลาเครื่องจริง</button>
+        <button id="btnDemoSpeed" onclick="setClockMode('timelapse')">⚡ เร่งเวลาสาธิต</button>
+      </div>
+      <div class="btn-row" style="margin-top: 7px;">
+        <button id="btnAudioTick" onclick="toggleTickAudio()">🔇 เสียงเดินจักร: ปิด</button>
+        <button onclick="windMainspring()">⚙️ ไขลาน (+10h)</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>Time-Lapse Speed (ตัวคูณความเร็วชุดเฟือง)</span>
+        <strong id="speedValLabel">1x (Real-Time)</strong>
+      </div>
+      <input type="range" id="speedSlider" min="1" max="360" value="1" step="1" oninput="onSpeedSlider(this.value)">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>Skeleton Bridge Opacity (ความโปร่งใสสะพานเฟือง)</span>
+        <strong id="bridgeOpacityLabel">75%</strong>
+      </div>
+      <input type="range" id="bridgeOpacitySlider" min="10" max="100" value="75" oninput="updateBridgeOpacity(this.value)">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>3D Exploded Layer View (แยกชั้นกลไก 3 มิติ)</span>
+        <strong id="explodeValLabel">0%</strong>
+      </div>
+      <input type="range" id="explodeSlider" min="0" max="100" value="0" oninput="updateExplodedView(this.value)">
+      <div class="btn-row" style="margin-top: 7px;">
+        <button id="btnToggleExplode" onclick="toggleExplodePreset()">🔍 แยกชั้น 3D (Explode)</button>
+        <button id="btnXrayPreset" onclick="toggleXrayPreset()">👁️ โหมดโปร่งใส X-Ray</button>
+      </div>
+    </div>
+
+    <div class="control-group" style="margin-bottom:0;">
+      <div class="control-label">
+        <span>Kinematic Gear Train Summary</span>
+        <span>อัตราทดจริง</span>
+      </div>
+      <div class="spec-grid">
+        <div class="spec-metric">
+          <span>Center → 3rd → 4th</span>
+          <strong>(75/10)×(80/10) = 60:1</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Motion Works (Min→Hr)</span>
+          <strong>(15/45)×(12/48) = 1:12</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Barrel → Center</span>
+          <strong>60T : 12T (1:5 Ratio)</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Tourbillon Escapement</span>
+          <strong>15T • 4 Hz (8 beats/s)</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Center Watch Stage -->
+  <section class="watch-stage">
+    <div class="watch-scene" id="watchScene" onclick="handleWatchStageClick(event)" title="คลิกเพื่อสลับโหมดกลางวัน / กลางคืน (Lume Mode)">
+
+      <!-- LAYER 0: Case, Lugs, Mainplate & Skeleton Cutouts -->
+      <div class="watch-layer" id="layer0">
+        <div class="layer-badge">L1 • 18K Rose Gold Case & Skeleton Mainplate</div>
+        <svg viewBox="-300 -300 600 600" id="svgLayer0"></svg>
+      </div>
+
+      <!-- LAYER 1: Lower Gear Train (Mainspring Barrel, Center Wheel, Third Wheel, Fourth Wheel) -->
+      <div class="watch-layer" id="layer1">
+        <div class="layer-badge">L2 • Primary Involute Gear Train & Mainspring</div>
+        <svg viewBox="-300 -300 600 600" id="svgLayer1"></svg>
+      </div>
+
+      <!-- LAYER 2: Upper Stacked Gears (Motion Works, Hour Wheel, Winding Train) & Skeleton Bridges -->
+      <div class="watch-layer" id="layer2">
+        <div class="layer-badge">L3 • Motion Works, Winding Gears & Skeleton Bridges</div>
+        <svg viewBox="-300 -300 600 600" id="svgLayer2"></svg>
+      </div>
+
+      <!-- LAYER 3: 60-Second Flying Tourbillon Cage, Escapement & 4Hz Balance Wheel -->
+      <div class="watch-layer" id="layer3">
+        <div class="layer-badge">L4 • 60s Flying Tourbillon & Swiss Lever Escapement</div>
+        <svg viewBox="-300 -300 600 600" id="svgLayer3"></svg>
+      </div>
+
+      <!-- LAYER 4: Chapter Ring, Applied Lume Indices, Skeleton Hands & Sapphire Crystal -->
+      <div class="watch-layer" id="layer4">
+        <div class="layer-badge">L5 • Dial Indices, Skeleton Hands & Sapphire Crystal</div>
+        <svg viewBox="-300 -300 600 600" id="svgLayer4"></svg>
+      </div>
+
+    </div>
+
+    <div class="click-hint-pill" onclick="toggleIllumination()">
+      <span id="lumeStatusIcon">☀️</span>
+      <span id="lumeStatusText">โหมดกลางวัน (Day Mode) — คลิกที่ตัวเรือนนาฬิกาหรือแถบนี้เพื่อสลับเป็น Lume Mode เรืองแสงในที่มืด</span>
+    </div>
+  </section>
+
+  <!-- Right Panel: Gear Train Telemetry & Component Inspector -->
+  <section class="panel">
+    <div class="panel-title">
+      <span>Live Gear Train Telemetry</span>
+      <span>ฟันเฟืองซ้อนกัน 8+ ชิ้น</span>
+    </div>
+
+    <div class="gear-list" id="gearList"></div>
+
+    <div class="spec-card" id="specCard">
+      <h3 id="specTitle">60s Flying Tourbillon & Escape Wheel</h3>
+      <p id="specDesc">กรงทูร์บิญองหมุนรอบตัวเอง 1 รอบต่อนาที (60 วินาที) ขับเคลื่อนด้วยจักรสี่ (Fourth Pinion 10 ฟัน) ภายในประกอบด้วยจักรเขี้ยวหนู 15 ฟัน ม้าโยกฝังทับทิม และจักรกลอก 4 Hz</p>
+      <div class="spec-grid">
+        <div class="spec-metric">
+          <span>Teeth / Pinion Leaves</span>
+          <strong id="specTeeth">60T Cage / 15T Escape</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Angular Velocity</span>
+          <strong id="specRPM">+1.000 RPM (6.0°/s)</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Exact Gear Ratio</span>
+          <strong id="specRatio">60 : 1 vs Center</strong>
+        </div>
+        <div class="spec-metric">
+          <span>Mesh Coordinates</span>
+          <strong id="specMat">Arbor (0.0, +114.0)</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================================
+// 1. EXACT HOROLOGICAL KINEMATICS & MESHING GEOMETRY CONSTANTS
+// ============================================================================
+// Every gear pair shares an identical module m = rPitch / teeth and exact
+// center-to-center distance D = rPitch1 + rPitch2 so teeth interlock in valleys.
+
+const KINEMATICS = {
+  // Arbor 2: Center Wheel & Cannon Pinion at (0, 0)
+  center: { x: 0, y: 0, zWheel: 75, rWheel: 60.0, zPinion: 12, rPinion: 16.2 },
+
+  // Arbor 1: Mainspring Barrel at (0, -97.2) -> D = 16.2 + 81.0 = 97.2
+  barrel: { x: 0, y: -97.2, zWheel: 60, rWheel: 81.0, zRatchet: 45, rRatchet: 40.5 },
+
+  // Arbor 7: Crown Transmission Wheel -> meshes with Ratchet (D = 40.5 + 28.8 = 69.3 at 25 deg)
+  crownWheel: {
+    x: 69.3 * Math.cos(25 * Math.PI / 180),
+    y: -97.2 + 69.3 * Math.sin(25 * Math.PI / 180),
+    zWheel: 32,
+    rWheel: 28.8
+  },
+
+  // Arbor 8: Winding Stem Pinion -> meshes with Crown Wheel (D = 28.8 + 21.6 = 50.4 at 38 deg)
+  windingPinion: {
+    x: 69.3 * Math.cos(25 * Math.PI / 180) + 50.4 * Math.cos(38 * Math.PI / 180),
+    y: -97.2 + 69.3 * Math.sin(25 * Math.PI / 180) + 50.4 * Math.sin(38 * Math.PI / 180),
+    zWheel: 24,
+    rWheel: 21.6
+  },
+
+  // Arbor 3: Third Wheel & Third Pinion
+  // Meshes with Center Wheel (D23 = 60.0 + 8.0 = 68.0) and Fourth Pinion at (0, 114) (D34 = 68.0 + 8.5 = 76.5)
+  // Exact triangle intersection: y3 = (68^2 - 76.5^2 + 114^2) / (2*114) = 51.6129386, x3 = 44.2730681
+  third: {
+    x: 44.2730681,
+    y: 51.6129386,
+    zWheel: 80,
+    rWheel: 68.0,
+    zPinion: 10,
+    rPinion: 8.0
+  },
+
+  // Arbor 4: Fourth Wheel & 60s Tourbillon Cage at (0, 114)
+  fourth: {
+    x: 0,
+    y: 114.0,
+    zWheel: 60,
+    rWheel: 48.0,
+    zPinion: 10,
+    rPinion: 8.5
+  },
+
+  // Arbor 5: Motion Works (Minute Wheel & Pinion)
+  // Cannon Pinion (15T, R=15.75) -> Minute Wheel (45T, R=47.25), D = 63.0
+  // Minute Pinion (12T, R=12.60) -> Hour Wheel (48T, R=50.40), D = 63.0
+  motion: {
+    x: 63.0 * Math.cos(-158 * Math.PI / 180),
+    y: 63.0 * Math.sin(-158 * Math.PI / 180),
+    zMinuteWheel: 45,
+    rMinuteWheel: 47.25,
+    zMinutePinion: 12,
+    rMinutePinion: 12.60,
+    zCannonPinion: 15,
+    rCannonPinion: 15.75,
+    zHourWheel: 48,
+    rHourWheel: 50.40
+  }
+};
+
+/**
+ * Computes the exact angle (in degrees) of Gear 2 so that its teeth interlock
+ * centered inside the root valleys of Gear 1 along their line of centers.
+ * Assumes tooth tip #0 is drawn at local angle 0 deg and valley #0 is at 180/Z deg.
+ */
+function computeMeshingAngle(theta1Deg, z1, z2, x1, y1, x2, y2) {
+  const alpha12 = Math.atan2(y2 - y1, x2 - x1) * (180 / Math.PI);
+  const alpha21 = alpha12 + 180;
+  return alpha21 + (180 / z2) - (z1 / z2) * (theta1Deg - alpha12);
+}
+
+// ============================================================================
+// 2. COMPONENT DATABASE FOR INTERACTIVE TELEMETRY
+// ============================================================================
+const COMPONENTS = [
+  {
+    id: 'barrel',
+    domId: 'compBarrelGroup',
+    name: '1. Mainspring Barrel (ตลับลานหลัก)',
+    color: '#d4a373',
+    teethLabel: '60T / 45T',
+    teeth: '60T Barrel + 45T Ratchet',
+    rpm: '-0.0033 RPM (1 rev / 5h)',
+    ratio: '1 : 5 vs Center Pinion (12T)',
+    mat: 'Arbor (0.0, -97.2) • CuBe Alloy',
+    desc: 'ตลับลานหลักแบบ Skeleton โปร่งใสโชว์ขดลาน Mainspring ภายใน ขบกับพิเนียนจักรกลาง (12 ฟัน) ด้วยอัตราทด 60:12 (1:5) หมุนทวนเข็มนาฬิกาเพื่อส่งแรงบิดสู่ระบบเฟืองทั้งหมด'
+  },
+  {
+    id: 'center',
+    domId: 'compCenterGroup',
+    name: '2. Center / Great Wheel (จักรกลาง)',
+    color: '#f5d6b4',
+    teethLabel: '75T + 12T',
+    teeth: '75T Wheel + 12T Pinion',
+    rpm: '+0.0167 RPM (1 rev / 60m)',
+    ratio: '1 : 1 Minute Hand (6.0°/min)',
+    mat: 'Arbor (0.0, 0.0) • 18K Rose Gold',
+    desc: 'เฟืองหลักกลางหน้าปัด หมุนตามเข็มนาฬิกาครบ 1 รอบใน 60 นาทีพอดี แกนเดียวกับเข็มนาที ส่งกำลังจากฟันเฟือง 75 ซี่ไปยังพิเนียนจักรสาม (10 ซี่)'
+  },
+  {
+    id: 'third',
+    domId: 'compThirdGroup',
+    name: '3. Third Wheel (จักรสามตัวกลาง)',
+    color: '#e0a96d',
+    teethLabel: '80T + 10T',
+    teeth: '80T Wheel + 10T Pinion',
+    rpm: '-0.1250 RPM (1 rev / 8m)',
+    ratio: '-7.5 : 1 vs Center Wheel',
+    mat: 'Arbor (+44.3, +51.6) • Brass',
+    desc: 'เฟืองทดรอบตัวกลางที่ซ้อนทับระหว่างจักรกลางและจักรสี่ พิเนียน 10 ฟันรับแรงจากจักรกลาง (75 ฟัน = ทดรอบ 7.5 เท่า) และเฟือง 80 ฟันส่งต่อให้พิเนียนจักรสี่ (10 ฟัน = ทดรอบอีก 8 เท่า รวมเป็น 60:1)'
+  },
+  {
+    id: 'fourth',
+    domId: 'compFourthGroup',
+    name: '4. Fourth Wheel (จักรสี่ / วินาที)',
+    color: '#ffe6c7',
+    teethLabel: '60T + 10T',
+    teeth: '60T Wheel + 10T Pinion',
+    rpm: '+1.0000 RPM (1 rev / 60s)',
+    ratio: '+60 : 1 vs Center Wheel',
+    mat: 'Arbor (0.0, +114.0) • Beveled Gold',
+    desc: 'เฟืองวินาทีที่ตำแหน่ง 6 นาฬิกา รับอัตราทดรวม (75/10)×(80/10) = 60 เท่าจากจักรกลาง จึงหมุนตามเข็มนาฬิกาครบ 1 รอบทุกๆ 60 วินาทีอย่างแม่นยำ และขับเคลื่อนกรงทูร์บิญอง'
+  },
+  {
+    id: 'tourbillon',
+    domId: 'compTourbillonGroup',
+    name: '5. Tourbillon & Escape Wheel (ทูร์บิญอง)',
+    color: '#00f5d4',
+    teethLabel: '15T + 6T',
+    teeth: '15T Club-Tooth + 4Hz Balance',
+    rpm: '1.00 RPM Cage / 28,800 vph',
+    ratio: '8 Beats/sec Swiss Escapement',
+    mat: 'Grade 5 Titanium & Ruby Pallets',
+    desc: 'กรงทูร์บิญองไทเทเนียมหมุนรอบตัวเอง 1 รอบต่อนาที ภายในมีจักรเขี้ยวหนู 15 ฟัน (Escape Wheel) ขบกับเฟืองวงแหวนนิ่ง พร้อมม้าโยกฝังทับทิมและจักรกลอกกวัดแกว่ง 8 ครั้ง/วินาที'
+  },
+  {
+    id: 'motion',
+    domId: 'compMotionGroup',
+    name: '6. Minute Wheel (เฟืองทดนาที)',
+    color: '#8ecae6',
+    teethLabel: '45T + 12T',
+    teeth: '45T Wheel + 12T Pinion',
+    rpm: '-0.0056 RPM (1 rev / 3h)',
+    ratio: '-1 : 3 vs Cannon Pinion (15T)',
+    mat: 'Arbor (-58.4, -23.6) • Rhodium Steel',
+    desc: 'เฟืองชุด Motion Works รับแรงจาก Cannon Pinion (15 ฟัน → 45 ฟัน ทดรอบ 3:1) แล้วส่งผ่านพิเนียน 12 ฟันกลับไปขับจักรชั่วโมง (48 ฟัน ทดรอบอีก 4:1)'
+  },
+  {
+    id: 'hour',
+    domId: 'compHourGroup',
+    name: '7. Hour Wheel (จักรชั่วโมงโปร่งใส)',
+    color: '#a8dadc',
+    teethLabel: '48T + 15T',
+    teeth: '48T Hour + 15T Cannon Pinion',
+    rpm: '+0.0014 RPM (1 rev / 12h)',
+    ratio: '1 : 12 vs Minute Hand',
+    mat: 'Arbor (0.0, 0.0) • Skeleton Steel',
+    desc: 'จักรชั่วโมงแบบโปร่งใสวางซ้อนอยู่ด้านบนของจักรกลาง หมุนตามเข็มนาฬิกาด้วยอัตราทด (15/45)×(12/48) = 1/12 ของเข็มนาที ขับเคลื่อนเข็มชั่วโมงให้ตรงตามเวลาจริง'
+  },
+  {
+    id: 'winding',
+    domId: 'compWindingGroup',
+    name: '8. Crown & Winding Train (ชุดเฟืองไขลาน)',
+    color: '#b5c2ce',
+    teethLabel: '32T + 24T',
+    teeth: '32T Crown + 24T Stem Pinion',
+    rpm: 'Manual Wind + Ratchet Sync',
+    ratio: '45 : 32 : 24 Meshing Train',
+    mat: 'Hardened Blued & Polished Steel',
+    desc: 'ชุดเฟืองถ่ายทอดกำลังจากเม็ดมะยมที่ตำแหน่ง 3 นาฬิกา ผ่านเฟืองตั้งลาน 24 ฟันและเฟืองเม็ดมะยม 32 ฟัน เข้าขบกับจักรสะพานลาน (Ratchet Wheel 45 ฟัน) บนตลับลาน'
+  }
+];
+
+let selectedCompId = 'tourbillon';
+let isNightMode = false;
+let clockMode = 'sync';
+let speedMultiplier = 1;
+let virtualTimeMs = Date.now();
+let lastFrameTime = performance.now();
+let powerReserveHours = 68.0;
+let crownWindAnim = 0;
+
+// Web Audio API Synthesizer for 28,800 vph Mechanical Tick-Tack
+let audioCtx = null;
+let isAudioEnabled = false;
+let lastBeatIndex = -1;
+
+// ============================================================================
+// 3. SYMMETRIC INVOLUTE GEAR & HOROLOGICAL SVG PATH GENERATORS
+// ============================================================================
+function polar(cx, cy, r, angleRad) {
+  return [cx + r * Math.cos(angleRad), cy + r * Math.sin(angleRad)];
+}
+
+/**
+ * Generates an accurate SVG path for a watchmaker's spoked gear with involute teeth.
+ * Tooth #0 tip center is placed strictly at angle 0 rad, and valley #0 center is at PI / teeth rad.
+ * This guarantees exact mathematical phase alignment when using computeMeshingAngle().
+ */
+function createInvoluteGearPath(rPitch, teeth, addendum = 3.2, dedendum = 3.6, innerR = 0, spokes = 5, hubR = 11) {
+  const rOuter = rPitch + addendum;
+  const rRoot = Math.max(3.5, rPitch - dedendum);
+  const step = (Math.PI * 2) / teeth;
+  let d = '';
+
+  for (let i = 0; i < teeth; i++) {
+    // Center of tooth i is at i * step; valley before it is at (i - 0.5) * step
+    const aCenter = i * step;
+    const aValley1 = aCenter - step * 0.50;
+    const aRoot1   = aCenter - step * 0.34;
+    const aPitch1  = aCenter - step * 0.23;
+    const aTip1    = aCenter - step * 0.12;
+    const aTip2    = aCenter + step * 0.12;
+    const aPitch2  = aCenter + step * 0.23;
+    const aRoot2   = aCenter + step * 0.34;
+    const aValley2 = aCenter + step * 0.50;
+
+    const p0 = polar(0, 0, rRoot, aValley1);
+    const p1 = polar(0, 0, rRoot, aRoot1);
+    const p2 = polar(0, 0, rPitch, aPitch1);
+    const p3 = polar(0, 0, rOuter, aTip1);
+    const p4 = polar(0, 0, rOuter, aTip2);
+    const p5 = polar(0, 0, rPitch, aPitch2);
+    const p6 = polar(0, 0, rRoot, aRoot2);
+    const p7 = polar(0, 0, rRoot, aValley2);
+
+    if (i === 0) {
+      d += `M ${p0[0].toFixed(2)} ${p0[1].toFixed(2)} `;
+    }
+    d += `L ${p1[0].toFixed(2)} ${p1[1].toFixed(2)} `;
+    d += `Q ${p2[0].toFixed(2)} ${p2[1].toFixed(2)} ${p3[0].toFixed(2)} ${p3[1].toFixed(2)} `;
+    d += `A ${rOuter.toFixed(2)} ${rOuter.toFixed(2)} 0 0 1 ${p4[0].toFixed(2)} ${p4[1].toFixed(2)} `;
+    d += `Q ${p5[0].toFixed(2)} ${p5[1].toFixed(2)} ${p6[0].toFixed(2)} ${p6[1].toFixed(2)} `;
+    d += `A ${rRoot.toFixed(2)} ${rRoot.toFixed(2)} 0 0 1 ${p7[0].toFixed(2)} ${p7[1].toFixed(2)} `;
+  }
+  d += 'Z ';
+
+  // Skeletonize with watchmaker spokes (cutouts between hubR and innerR)
+  if (innerR > hubR + 3.5 && spokes > 0) {
+    const spokeStep = (Math.PI * 2) / spokes;
+    const halfSpokeAngle = Math.min(0.22, 4.2 / innerR);
+    for (let s = 0; s < spokes; s++) {
+      const sa1 = s * spokeStep + halfSpokeAngle;
+      const sa2 = (s + 1) * spokeStep - halfSpokeAngle;
+      const c1 = polar(0, 0, hubR, sa1);
+      const c2 = polar(0, 0, hubR, sa2);
+      const c3 = polar(0, 0, innerR, sa2);
+      const c4 = polar(0, 0, innerR, sa1);
+
+      d += `M ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} `;
+      d += `L ${c4[0].toFixed(2)} ${c4[1].toFixed(2)} `;
+      d += `A ${innerR.toFixed(2)} ${innerR.toFixed(2)} 0 0 1 ${c3[0].toFixed(2)} ${c3[1].toFixed(2)} `;
+      d += `L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} `;
+      d += `A ${hubR.toFixed(2)} ${hubR.toFixed(2)} 0 0 0 ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} Z `;
+    }
+  } else if (innerR > 0 && spokes === 0) {
+    // Simple circular center hole
+    d += `M ${innerR} 0 A ${innerR} ${innerR} 0 1 0 ${-innerR} 0 A ${innerR} ${innerR} 0 1 0 ${innerR} 0 Z `;
+  }
+
+  return d;
+}
+
+/**
+ * Generates Swiss club-tooth escape wheel SVG path (15 asymmetric teeth)
+ */
+function createEscapeWheelPath(rOuter, rRoot, teeth = 15, hubR = 5.5) {
+  const step = (Math.PI * 2) / teeth;
+  let d = '';
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.52;
+    const a2 = a0 + step * 0.70;
+    const a3 = (i + 1) * step;
+
+    const p0 = polar(0, 0, rRoot, a0);
+    const p1 = polar(0, 0, rOuter, a1);
+    const p2 = polar(0, 0, rOuter * 1.04, a2);
+    const p3 = polar(0, 0, rRoot, a3);
+
+    if (i === 0) d += `M ${p0[0].toFixed(2)} ${p0[1].toFixed(2)} `;
+    d += `L ${p1[0].toFixed(2)} ${p1[1].toFixed(2)} `;
+    d += `L ${p2[0].toFixed(2)} ${p2[1].toFixed(2)} `;
+    d += `L ${p3[0].toFixed(2)} ${p3[1].toFixed(2)} `;
+  }
+  d += 'Z ';
+
+  const innerR = rRoot - 3.0;
+  for (let s = 0; s < 3; s++) {
+    const sa1 = s * ((Math.PI * 2) / 3) + 0.19;
+    const sa2 = (s + 1) * ((Math.PI * 2) / 3) - 0.19;
+    const c1 = polar(0, 0, hubR, sa1);
+    const c2 = polar(0, 0, hubR, sa2);
+    const c3 = polar(0, 0, innerR, sa2);
+    const c4 = polar(0, 0, innerR, sa1);
+    d += `M ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c4[0].toFixed(2)} ${c4[1].toFixed(2)} A ${innerR} ${innerR} 0 0 1 ${c3[0].toFixed(2)} ${c3[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} A ${hubR} ${hubR} 0 0 0 ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} Z `;
+  }
+  return d;
+}
+
+/**
+ * Generates spiral coil path for Mainspring or Hairspring
+ */
+function createSpiralPath(turns, rStart, rEnd, pointsPerTurn = 40) {
+  const totalPts = Math.floor(turns * pointsPerTurn);
+  let d = '';
+  for (let i = 0; i <= totalPts; i++) {
+    const t = i / totalPts;
+    const angle = t * turns * Math.PI * 2;
+    const r = rStart + (rEnd - rStart) * t;
+    const [x, y] = polar(0, 0, r, angle);
+    d += (i === 0 ? 'M ' : 'L ') + `${x.toFixed(2)} ${y.toFixed(2)} `;
+  }
+  return d;
+}
+
+function createRubyJewel(cx, cy, r = 8.5, pivotR = 3.0) {
+  return `
+    <g transform="translate(${cx.toFixed(2)}, ${cy.toFixed(2)})" class="lume-ruby">
+      <circle r="${r + 2.2}" fill="url(#goldBezelGrad)" stroke="#5c3818" stroke-width="0.8"/>
+      <circle r="${r}" fill="url(#rubyGrad)" stroke="#7a042c" stroke-width="0.8"/>
+      <circle r="${pivotR}" fill="#d6e0ea" stroke="#2c323b" stroke-width="0.7"/>
+      <ellipse cx="${-r*0.34}" cy="${-r*0.34}" rx="${r*0.32}" ry="${r*0.18}" transform="rotate(-35)" fill="rgba(255,255,255,0.6)"/>
+    </g>
+  `;
+}
+
+function createBluedScrew(cx, cy, r = 5.0, angleDeg = 25) {
+  return `
+    <g transform="translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) rotate(${angleDeg})">
+      <circle r="${r + 1.1}" fill="#12161f"/>
+      <circle r="${r}" fill="url(#bluedSteelGrad)" stroke="#0b2852" stroke-width="0.6"/>
+      <line x1="${-r * 0.85}" y1="0" x2="${r * 0.85}" y2="0" stroke="#071833" stroke-width="${r * 0.34}"/>
+      <line x1="${-r * 0.82}" y1="-0.6" x2="${r * 0.82}" y2="-0.6" stroke="rgba(255,255,255,0.45)" stroke-width="0.5"/>
+    </g>
+  `;
+}
+
+// ============================================================================
+// 4. BUILD ALL 5 TRANSPARENT HOROLOGICAL SVG LAYERS
+// ============================================================================
+function buildWatchSVG() {
+  const K = KINEMATICS;
+
+  const sharedDefs = `
+    <defs>
+      <linearGradient id="roseGoldCase" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fae2c6"/>
+        <stop offset="28%" stop-color="#d9a16c"/>
+        <stop offset="52%" stop-color="#8f5729"/>
+        <stop offset="76%" stop-color="#eab98a"/>
+        <stop offset="100%" stop-color="#583010"/>
+      </linearGradient>
+
+      <linearGradient id="goldGearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fff0db"/>
+        <stop offset="40%" stop-color="#dda772"/>
+        <stop offset="75%" stop-color="#9c6635"/>
+        <stop offset="100%" stop-color="#f5ce9f"/>
+      </linearGradient>
+
+      <linearGradient id="brassGearGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#b88444"/>
+        <stop offset="50%" stop-color="#ffe5b4"/>
+        <stop offset="100%" stop-color="#916228"/>
+      </linearGradient>
+
+      <linearGradient id="copperGearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffd5b8"/>
+        <stop offset="50%" stop-color="#c97b53"/>
+        <stop offset="100%" stop-color="#7a3e20"/>
+      </linearGradient>
+
+      <linearGradient id="steelGearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f4f8fc"/>
+        <stop offset="45%" stop-color="#9eabba"/>
+        <stop offset="70%" stop-color="#5a6673"/>
+        <stop offset="100%" stop-color="#d8e2ec"/>
+      </linearGradient>
+
+      <linearGradient id="rhodiumGearGrad" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#d8ecf8"/>
+        <stop offset="50%" stop-color="#7fa6c4"/>
+        <stop offset="100%" stop-color="#3c5a73"/>
+      </linearGradient>
+
+      <linearGradient id="goldBezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffe7cc"/>
+        <stop offset="100%" stop-color="#8a5224"/>
+      </linearGradient>
+
+      <radialGradient id="rubyGrad" cx="35%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#ff7aa8"/>
+        <stop offset="45%" stop-color="#e0115f"/>
+        <stop offset="100%" stop-color="#590222"/>
+      </radialGradient>
+
+      <radialGradient id="bluedSteelGrad" cx="30%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#70afff"/>
+        <stop offset="50%" stop-color="#1d63b8"/>
+        <stop offset="100%" stop-color="#082246"/>
+      </radialGradient>
+
+      <pattern id="cotesDeGeneve" width="16" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+        <rect width="16" height="40" fill="#1e232d"/>
+        <rect width="8" height="40" fill="rgba(255,255,255,0.045)"/>
+        <line x1="0" y1="0" x2="0" y2="40" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+      </pattern>
+
+      <pattern id="perlagePattern" width="14" height="14" patternUnits="userSpaceOnUse">
+        <circle cx="7" cy="7" r="5.8" fill="none" stroke="rgba(255,255,255,0.055)" stroke-width="0.9"/>
+        <circle cx="0" cy="0" r="5.8" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="0.9"/>
+      </pattern>
+
+      <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.65"/>
+      </filter>
+    </defs>
+  `;
+
+  // --------------------------------------------------------------------------
+  // LAYER 0: Case, Lugs, Winding Crown & Openworked Skeleton Mainplate
+  // --------------------------------------------------------------------------
+  const svg0 = document.getElementById('svgLayer0');
+  svg0.innerHTML = sharedDefs + `
+    <!-- Alligator Leather Strap Top & Bottom -->
+    <path d="M -92 -296 L 92 -296 L 108 -232 L -108 -232 Z" fill="#120f0e" stroke="#3b2b20" stroke-width="2"/>
+    <path d="M -92 296 L 92 296 L 108 232 L -108 232 Z" fill="#120f0e" stroke="#3b2b20" stroke-width="2"/>
+
+    <!-- Sculpted 18K Rose Gold Lugs -->
+    <path d="M -156 -214 C -146 -264, -124 -285, -96 -285 L -86 -225 Z" fill="url(#roseGoldCase)" stroke="#5c3414" stroke-width="1.5"/>
+    <path d="M 156 -214 C 146 -264, 124 -285, 96 -285 L 86 -225 Z" fill="url(#roseGoldCase)" stroke="#5c3414" stroke-width="1.5"/>
+    <path d="M -156 214 C -146 264, -124 285, -96 285 L -86 225 Z" fill="url(#roseGoldCase)" stroke="#5c3414" stroke-width="1.5"/>
+    <path d="M 156 214 C 146 264, 124 285, 96 285 L 86 225 Z" fill="url(#roseGoldCase)" stroke="#5c3414" stroke-width="1.5"/>
+
+    <!-- Winding Crown at 2-3 o'clock -->
+    <g id="crownGroup" class="interactive-part" data-action="wind" onclick="windMainspring(); event.stopPropagation();" transform="translate(262, 0)">
+      <rect x="-14" y="-13" width="16" height="26" fill="url(#goldGearGrad)" stroke="#5c3414"/>
+      <rect x="0" y="-27" width="23" height="54" rx="5" fill="url(#roseGoldCase)" stroke="#5c3414" stroke-width="1.5"/>
+      <line x1="3" y1="-20" x2="20" y2="-20" stroke="#5c3414" stroke-width="2"/>
+      <line x1="3" y1="-12" x2="20" y2="-12" stroke="#5c3414" stroke-width="2"/>
+      <line x1="3" y1="-4" x2="20" y2="-4" stroke="#5c3414" stroke-width="2"/>
+      <line x1="3" y1="4" x2="20" y2="4" stroke="#5c3414" stroke-width="2"/>
+      <line x1="3" y1="12" x2="20" y2="12" stroke="#5c3414" stroke-width="2"/>
+      <line x1="3" y1="20" x2="20" y2="20" stroke="#5c3414" stroke-width="2"/>
+    </g>
+
+    <!-- Outer Rose Gold Case & Exhibition Inner Flange -->
+    <circle r="260" fill="url(#roseGoldCase)" stroke="#4a280d" stroke-width="3" filter="url(#dropShadow)"/>
+    <circle r="236" fill="#07090d" stroke="#f5d6b4" stroke-width="1.6"/>
+
+    <!-- Transparent Skeleton Sapphire Base Grid -->
+    <circle r="222" fill="rgba(10, 14, 22, 0.45)" stroke="rgba(212, 163, 115, 0.22)" stroke-width="1"/>
+    <circle r="158" fill="none" stroke="rgba(212, 163, 115, 0.14)" stroke-width="0.8" stroke-dasharray="4 4"/>
+    <line x1="-220" y1="0" x2="220" y2="0" stroke="rgba(212, 163, 115, 0.1)" stroke-width="0.8"/>
+    <line x1="0" y1="-220" x2="0" y2="220" stroke="rgba(212, 163, 115, 0.1)" stroke-width="0.8"/>
+
+    <!-- Openworked Perlage Outer Ring Mainplate -->
+    <path fill="url(#perlagePattern)" stroke="#3e4656" stroke-width="1.8" fill-rule="evenodd" opacity="0.82" d="
+      M 0 -224 A 224 224 0 1 1 -0.01 -224 Z
+      M 0 -192 A 192 192 0 1 0 0.01 -192 Z
+    "/>
+  `;
+
+  // --------------------------------------------------------------------------
+  // LAYER 1: Primary Involute Gear Train (Barrel, Center, Third, Fourth)
+  // --------------------------------------------------------------------------
+  // Every gear path is generated using its exact pitch radius & tooth count:
+  // 1. Barrel Wheel: R=81.0, Z=60 (module 1.35)
+  // 2. Center Pinion: R=16.2, Z=12 (module 1.35)
+  // 3. Center Wheel: R=60.0, Z=75 (module 0.80)
+  // 4. Third Pinion: R=8.0, Z=10 (module 0.80)
+  // 5. Third Wheel: R=68.0, Z=80 (module 0.85)
+  // 6. Fourth Pinion: R=8.5, Z=10 (module 0.85)
+  // 7. Fourth Wheel: R=48.0, Z=60 (module 0.80)
+
+  const barrelWheelPath  = createInvoluteGearPath(K.barrel.rWheel, K.barrel.zWheel, 3.3, 3.6, 68.5, 6, 17);
+  const ratchetWheelPath = createInvoluteGearPath(K.barrel.rRatchet, K.barrel.zRatchet, 2.5, 2.8, 30.0, 5, 11);
+  const mainspringSpiral = createSpiralPath(6.5, 15, 63);
+
+  const centerWheelPath  = createInvoluteGearPath(K.center.rWheel, K.center.zWheel, 2.4, 2.7, 50.5, 5, 18);
+  const centerPinionPath = createInvoluteGearPath(K.center.rPinion, K.center.zPinion, 3.2, 3.5, 0, 0, 6);
+
+  const thirdWheelPath   = createInvoluteGearPath(K.third.rWheel, K.third.zWheel, 2.5, 2.8, 57.5, 6, 13);
+  const thirdPinionPath  = createInvoluteGearPath(K.third.rPinion, K.third.zPinion, 2.3, 2.5, 0, 0, 4);
+
+  const fourthWheelPath  = createInvoluteGearPath(K.fourth.rWheel, K.fourth.zWheel, 2.4, 2.6, 39.5, 5, 12);
+  const fourthPinionPath = createInvoluteGearPath(K.fourth.rPinion, K.fourth.zPinion, 2.4, 2.6, 0, 0, 4);
+
+  const svg1 = document.getElementById('svgLayer1');
+  svg1.innerHTML = sharedDefs + `
+    <!-- 1. MAINSPRING BARREL & RATCHET WHEEL at (0, -97.2) -->
+    <g id="compBarrelGroup" transform="translate(${K.barrel.x}, ${K.barrel.y})" class="interactive-part" onclick="selectComponent('barrel')" filter="url(#dropShadow)">
+      <circle r="67" fill="rgba(8, 11, 16, 0.72)" stroke="#8c5a32" stroke-width="1.3" class="lume-gear-rim"/>
+      <!-- Live Breathing Mainspring Coil -->
+      <g id="mainspringCoil">
+        <path d="${mainspringSpiral}" fill="none" stroke="#9eabba" stroke-width="2.3" stroke-linecap="round" class="lume-stroke"/>
+      </g>
+      <!-- 60-Tooth Mainspring Barrel Gear -->
+      <g id="gearBarrel">
+        <path d="${barrelWheelPath}" fill="url(#goldGearGrad)" stroke="#5c3414" stroke-width="0.9" fill-rule="evenodd" opacity="0.9" class="lume-gear-rim"/>
+        <circle r="68.5" fill="none" stroke="rgba(255, 230, 199, 0.35)" stroke-width="0.8" stroke-dasharray="6 4"/>
+      </g>
+      <!-- 45-Tooth Coaxial Ratchet Wheel -->
+      <g id="gearRatchet">
+        <path d="${ratchetWheelPath}" fill="url(#steelGearGrad)" stroke="#3d4652" stroke-width="0.8" fill-rule="evenodd" opacity="0.92"/>
+      </g>
+    </g>
+
+    <!-- 3. THIRD WHEEL (80T) & THIRD PINION (10T) at (+44.27, +51.61) -->
+    <g id="compThirdGroup" transform="translate(${K.third.x.toFixed(3)}, ${K.third.y.toFixed(3)})" class="interactive-part" onclick="selectComponent('third')" filter="url(#dropShadow)">
+      <g id="gearThirdWheel">
+        <path d="${thirdWheelPath}" fill="url(#copperGearGrad)" stroke="#592b14" stroke-width="0.85" fill-rule="evenodd" opacity="0.86" class="lume-gear-rim"/>
+        <circle r="${K.third.rWheel}" fill="none" stroke="rgba(255,213,184,0.3)" stroke-width="0.6" stroke-dasharray="3 3"/>
+      </g>
+      <g id="gearThirdPinion">
+        <path d="${thirdPinionPath}" fill="url(#steelGearGrad)" stroke="#252b33" stroke-width="0.75"/>
+      </g>
+    </g>
+
+    <!-- 2. CENTER / GREAT WHEEL (75T) & CENTER PINION (12T) at (0, 0) -->
+    <g id="compCenterGroup" transform="translate(0, 0)" class="interactive-part" onclick="selectComponent('center')" filter="url(#dropShadow)">
+      <g id="gearCenterWheel">
+        <path d="${centerWheelPath}" fill="url(#brassGearGrad)" stroke="#5c3414" stroke-width="0.95" fill-rule="evenodd" opacity="0.88" class="lume-gear-rim"/>
+        <circle r="${K.center.rWheel}" fill="none" stroke="rgba(255,230,199,0.35)" stroke-width="0.7" stroke-dasharray="4 4"/>
+      </g>
+      <g id="gearCenterPinion">
+        <path d="${centerPinionPath}" fill="url(#steelGearGrad)" stroke="#252b33" stroke-width="0.85"/>
+      </g>
+    </g>
+
+    <!-- 4. FOURTH WHEEL (60T) & FOURTH PINION (10T) at (0, 114) -->
+    <g id="compFourthGroup" transform="translate(${K.fourth.x}, ${K.fourth.y})" class="interactive-part" onclick="selectComponent('fourth')" filter="url(#dropShadow)">
+      <g id="gearFourthWheel">
+        <path d="${fourthWheelPath}" fill="url(#goldGearGrad)" stroke="#5c3414" stroke-width="0.85" fill-rule="evenodd" opacity="0.86" class="lume-gear-rim"/>
+      </g>
+      <g id="gearFourthPinion">
+        <path d="${fourthPinionPath}" fill="url(#steelGearGrad)" stroke="#252b33" stroke-width="0.75"/>
+      </g>
+    </g>
+  `;
+
+  // --------------------------------------------------------------------------
+  // LAYER 2: Upper Overlapping Gears (Motion Works, Hour Wheel, Winding Train) & Skeleton Bridges
+  // --------------------------------------------------------------------------
+  const cannonPinionPath = createInvoluteGearPath(K.motion.rCannonPinion, K.motion.zCannonPinion, 2.5, 2.8, 0, 0, 6);
+  const minuteWheelPath  = createInvoluteGearPath(K.motion.rMinuteWheel, K.motion.zMinuteWheel, 2.5, 2.8, 37.5, 5, 13);
+  const minutePinionPath = createInvoluteGearPath(K.motion.rMinutePinion, K.motion.zMinutePinion, 2.4, 2.7, 0, 0, 5);
+  const hourWheelPath    = createInvoluteGearPath(K.motion.rHourWheel, K.motion.zHourWheel, 2.5, 2.8, 40.5, 6, 16);
+
+  const crownWheelPath    = createInvoluteGearPath(K.crownWheel.rWheel, K.crownWheel.zWheel, 2.5, 2.8, 19.5, 4, 8);
+  const windingPinionPath = createInvoluteGearPath(K.windingPinion.rWheel, K.windingPinion.zWheel, 2.4, 2.7, 13.0, 3, 6.5);
+
+  const svg2 = document.getElementById('svgLayer2');
+  svg2.innerHTML = sharedDefs + `
+    <!-- 8. CROWN WINDING TRAIN (Meshes with Barrel Ratchet) -->
+    <g id="compWindingGroup" class="interactive-part" onclick="selectComponent('winding')" filter="url(#dropShadow)">
+      <g transform="translate(${K.crownWheel.x.toFixed(3)}, ${K.crownWheel.y.toFixed(3)})">
+        <g id="gearCrownWheel">
+          <path d="${crownWheelPath}" fill="url(#steelGearGrad)" stroke="#3b4450" stroke-width="0.85" fill-rule="evenodd" class="lume-gear-rim"/>
+        </g>
+        ${createBluedScrew(0, 0, 5.2, 35)}
+      </g>
+      <g transform="translate(${K.windingPinion.x.toFixed(3)}, ${K.windingPinion.y.toFixed(3)})">
+        <g id="gearWindingPinion">
+          <path d="${windingPinionPath}" fill="url(#rhodiumGearGrad)" stroke="#2c3e50" stroke-width="0.85" fill-rule="evenodd" class="lume-gear-rim"/>
+        </g>
+        ${createBluedScrew(0, 0, 4.5, -20)}
+      </g>
+    </g>
+
+    <!-- 6. MOTION WORKS: MINUTE WHEEL (45T) & MINUTE PINION (12T) at (-58.41, -23.60) -->
+    <g id="compMotionGroup" transform="translate(${K.motion.x.toFixed(3)}, ${K.motion.y.toFixed(3)})" class="interactive-part" onclick="selectComponent('motion')" filter="url(#dropShadow)">
+      <g id="gearMinuteWheel">
+        <path d="${minuteWheelPath}" fill="url(#rhodiumGearGrad)" stroke="#2d4459" stroke-width="0.85" fill-rule="evenodd" opacity="0.88" class="lume-gear-rim"/>
+      </g>
+      <g id="gearMinutePinion">
+        <path d="${minutePinionPath}" fill="url(#goldGearGrad)" stroke="#5c3414" stroke-width="0.8"/>
+      </g>
+    </g>
+
+    <!-- 7. TRANSPARENT OVERLAPPING HOUR WHEEL (48T) & CANNON PINION (15T) at (0, 0) -->
+    <g id="compHourGroup" transform="translate(0, 0)" class="interactive-part" onclick="selectComponent('hour')" filter="url(#dropShadow)">
+      <g id="gearCannonPinion">
+        <path d="${cannonPinionPath}" fill="url(#goldGearGrad)" stroke="#4a280d" stroke-width="0.8"/>
+      </g>
+      <g id="gearHourWheel">
+        <path d="${hourWheelPath}" fill="url(#rhodiumGearGrad)" stroke="#38556e" stroke-width="0.9" fill-rule="evenodd" opacity="0.76" class="lume-gear-rim"/>
+      </g>
+    </g>
+
+    <!-- TRANSPARENT SKELETON BRIDGES (Adjustable Opacity) -->
+    <g id="skeletonBridgesGroup" opacity="0.75" filter="url(#dropShadow)">
+      <!-- Upper Skeleton Barrel Bridge -->
+      <path d="M -135 -122 C -70 -158, 70 -158, 135 -122 L 118 -92 C 58 -115, -58 -115, -118 -92 Z"
+            fill="url(#cotesDeGeneve)" stroke="#d4a373" stroke-width="1.3" fill-opacity="0.78"/>
+
+      <!-- Central Openworked Gear Train Bridge spanning Barrel -> Center -> Third -> Motion -->
+      <path d="M -148 -38 L -58 -36 L 0 -12 L 56 38 L 128 32 L 122 62 L 42 66 L 0 14 L -62 -10 L -144 -8 Z"
+            fill="url(#cotesDeGeneve)" stroke="#d4a373" stroke-width="1.3" fill-opacity="0.72"/>
+
+      <!-- Tourbillon Double-Ended Cock Bridge at 6 o'clock (0, 114) -->
+      <path d="M -120 108 L -66 104 L -58 124 L -120 122 Z" fill="url(#goldGearGrad)" stroke="#5c3414" stroke-width="1.1"/>
+      <path d="M 120 108 L 66 104 L 58 124 L 120 122 Z" fill="url(#goldGearGrad)" stroke="#5c3414" stroke-width="1.1"/>
+      <line x1="-72" y1="114" x2="72" y2="114" stroke="url(#goldGearGrad)" stroke-width="4.2" stroke-linecap="round"/>
+
+      <!-- Power Reserve Subdial Gauge at 9 o'clock (-136, 42) -->
+      <g transform="translate(-136, 42)">
+        <circle r="36" fill="rgba(8, 10, 15, 0.78)" stroke="rgba(212, 163, 115, 0.45)" stroke-width="1"/>
+        <path d="M -25 14 A 28 28 0 1 1 25 14" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M -25 14 A 28 28 0 0 1 -16 -22" fill="none" stroke="#e0115f" stroke-width="3.6" stroke-linecap="round"/>
+        <text x="0" y="23" text-anchor="middle" fill="#d4a373" font-size="6" letter-spacing="0.8">RESERVE 72H</text>
+        <g id="prHand" transform="rotate(42)">
+          <polygon points="-2,4 0,-26 2,4" fill="#00f5d4" class="lume-element"/>
+          <circle r="3.6" fill="#d4a373"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Synthetic Ruby Jewels & Blued Screws on Exact Arbor Centers -->
+    ${createRubyJewel(K.barrel.x, K.barrel.y, 9.5, 3.5)}
+    ${createRubyJewel(K.center.x, K.center.y, 9.0, 3.4)}
+    ${createRubyJewel(K.third.x, K.third.y, 7.2, 2.5)}
+    ${createRubyJewel(K.motion.x, K.motion.y, 7.2, 2.5)}
+
+    ${createBluedScrew(-118, -108, 4.8, 20)}
+    ${createBluedScrew(118, -108, 4.8, 70)}
+    ${createBluedScrew(-132, -22, 4.8, 115)}
+    ${createBluedScrew(112, 46, 4.8, -35)}
+    ${createBluedScrew(-104, 115, 4.6, 45)}
+    ${createBluedScrew(104, 115, 4.6, -20)}
+  `;
+
+  // --------------------------------------------------------------------------
+  // LAYER 3: 60s Flying Tourbillon Cage, Escape Wheel, Pallet Fork & Balance Wheel
+  // --------------------------------------------------------------------------
+  const escapeWheelPath  = createEscapeWheelPath(19.5, 13.0, 15, 4.8);
+  const escapePinionPath = createInvoluteGearPath(6.0, 6, 1.8, 2.0, 0, 0, 2.5);
+  const hairspringPath   = createSpiralPath(4.5, 4.0, 17.5);
+
+  const svg3 = document.getElementById('svgLayer3');
+  svg3.innerHTML = sharedDefs + `
+    <g id="compTourbillonGroup" transform="translate(${K.fourth.x}, ${K.fourth.y})" class="interactive-part" onclick="selectComponent('tourbillon')" filter="url(#dropShadow)">
+      <!-- Stationary Fourth Ring Gear around Tourbillon Aperture -->
+      <circle r="66" fill="none" stroke="url(#goldGearGrad)" stroke-width="2.4" stroke-dasharray="3.4 3.4" class="lume-gear-rim"/>
+      <circle r="61" fill="none" stroke="rgba(0, 245, 212, 0.28)" stroke-width="1"/>
+
+      <!-- ROTATING 60-SECOND TOURBILLON CAGE (1.000 RPM) -->
+      <g id="tourbillonCage">
+        <!-- Free-Sprung Balance Wheel (4 Hz = 8 beats/sec harmonic oscillation) -->
+        <g id="balanceWheel">
+          <circle r="43" fill="none" stroke="url(#goldGearGrad)" stroke-width="4.2" class="lume-gear-rim"/>
+          <!-- 8 Gold Regulating Timing Weights -->
+          <circle cx="0" cy="-45.5" r="2.2" fill="#ffe6c7" class="lume-element"/>
+          <circle cx="0" cy="45.5" r="2.2" fill="#ffe6c7" class="lume-element"/>
+          <circle cx="-45.5" cy="0" r="2.2" fill="#ffe6c7" class="lume-element"/>
+          <circle cx="45.5" cy="0" r="2.2" fill="#ffe6c7" class="lume-element"/>
+          <circle cx="-32" cy="-32" r="2.2" fill="#ffe6c7"/>
+          <circle cx="32" cy="32" r="2.2" fill="#ffe6c7"/>
+          <circle cx="32" cy="-32" r="2.2" fill="#ffe6c7"/>
+          <circle cx="-32" cy="32" r="2.2" fill="#ffe6c7"/>
+          <line x1="-42" y1="0" x2="42" y2="0" stroke="url(#goldGearGrad)" stroke-width="2.4"/>
+          <line x1="0" y1="-42" x2="0" y2="42" stroke="url(#goldGearGrad)" stroke-width="2.4"/>
+        </g>
+
+        <!-- Breathing Nivarox Hairspring -->
+        <g id="hairspringGroup">
+          <path d="${hairspringPath}" fill="none" stroke="#56a8ff" stroke-width="1.35" class="lume-stroke"/>
+        </g>
+
+        <!-- Planetary 15-Tooth Escape Wheel & 6-Leaf Pinion inside Cage at (-21, -15) -->
+        <g transform="translate(-21, -15)">
+          <g id="escapeWheel">
+            <path d="${escapeWheelPath}" fill="url(#steelGearGrad)" stroke="#1d63b8" stroke-width="0.7" fill-rule="evenodd" class="lume-gear-rim"/>
+            <path d="${escapePinionPath}" fill="url(#goldGearGrad)" stroke="#4a280d" stroke-width="0.6"/>
+          </g>
+          <circle r="3.2" fill="url(#rubyGrad)"/>
+        </g>
+
+        <!-- Swiss Lever Pallet Fork with Ruby Pallets at (-8, -5) -->
+        <g transform="translate(-8, -5)">
+          <g id="palletFork">
+            <path d="M -11 -4 L 0 0 L 9 7 M 0 0 L -4 -13" fill="none" stroke="#f0f4f8" stroke-width="2.1" stroke-linecap="round"/>
+            <rect x="-13" y="-6.5" width="3.8" height="2.1" fill="#ff176b" transform="rotate(-25 -11 -5)"/>
+            <rect x="-5.5" y="-15" width="3.8" height="2.1" fill="#ff176b" transform="rotate(40 -4 -14)"/>
+          </g>
+          <circle r="2.4" fill="url(#rubyGrad)"/>
+        </g>
+
+        <!-- Titanium Lyre Tourbillon Cage Frame -->
+        <circle r="54" fill="none" stroke="url(#steelGearGrad)" stroke-width="3.0" class="lume-gear-rim"/>
+        <path d="M -54 0 C -26 -17, -13 -43, 0 -54 C 13 -43, 26 -17, 54 0 C 26 17, 13 43, 0 54 C -13 43, -26 17, -54 0 Z"
+              fill="none" stroke="url(#steelGearGrad)" stroke-width="2.4"/>
+
+        <!-- Luminous Tourbillon Seconds Pointer -->
+        <polygon points="-2.6,-42 0,-62 2.6,-42" fill="#00f5d4" class="lume-green-el"/>
+        ${createRubyJewel(0, 0, 7.2, 2.5)}
+      </g>
+    </g>
+  `;
+
+  // --------------------------------------------------------------------------
+  // LAYER 4: Chapter Ring, Applied Lume Hour Indices, Hands & Sapphire Crystal
+  // --------------------------------------------------------------------------
+  let indicesSVG = '';
+  for (let i = 0; i < 60; i++) {
+    const angleDeg = i * 6;
+    if (i % 5 === 0) {
+      if (i === 30) continue; // 6 o'clock Tourbillon aperture
+      const isQuarter = (i % 15 === 0);
+      const len = isQuarter ? 24 : 18;
+      const w = isQuarter ? 6.6 : 4.8;
+      indicesSVG += `
+        <g transform="rotate(${angleDeg})">
+          <rect x="${-w/2}" y="-222" width="${w}" height="${len}" rx="1.5" fill="url(#goldGearGrad)" stroke="#4a280d" stroke-width="0.9"/>
+          <rect x="${-(w-2.0)/2}" y="-219.5" width="${w-2.0}" height="${len-4.5}" rx="1" fill="#f8f9fa" class="lume-element"/>
+        </g>
+      `;
+    } else {
+      indicesSVG += `
+        <g transform="rotate(${angleDeg})">
+          <line x1="0" y1="-222" x2="0" y2="-214" stroke="rgba(245, 214, 180, 0.65)" stroke-width="1.2"/>
+          <circle cx="0" cy="-220" r="0.9" fill="#e6f2ff" class="lume-element"/>
+        </g>
+      `;
+    }
+  }
+
+  const svg4 = document.getElementById('svgLayer4');
+  svg4.innerHTML = sharedDefs + `
+    <!-- Outer Chapter Ring -->
+    <circle r="226" fill="none" stroke="url(#goldGearGrad)" stroke-width="2"/>
+    <circle r="200" fill="none" stroke="rgba(212, 163, 115, 0.25)" stroke-width="1"/>
+    ${indicesSVG}
+
+    <!-- Brand Cartouche at 12 o'clock -->
+    <g transform="translate(0, -168)">
+      <rect x="-58" y="-13" width="116" height="24" rx="4" fill="rgba(10, 13, 18, 0.88)" stroke="#d4a373" stroke-width="1"/>
+      <text x="0" y="-1" text-anchor="middle" fill="#f5d6b4" font-size="8.5" font-weight="700" letter-spacing="2">CHRONOMÈTRE</text>
+      <text x="0" y="8" text-anchor="middle" fill="#00f5d4" font-size="5.8" letter-spacing="1.4" class="lume-element">SQUELETTE TOURBILLON</text>
+    </g>
+
+    <!-- SKELETON DAUPHINE HOUR HAND (Driven 1:1 by Hour Wheel) -->
+    <g id="hourHand" filter="url(#dropShadow)">
+      <path d="M 0 28 L -11.5 -4 L 0 -134 L 11.5 -4 Z M 0 -22 L -5.2 -8 L 0 -88 L 5.2 -8 Z"
+            fill="url(#roseGoldCase)" stroke="#3d200a" stroke-width="1" fill-rule="evenodd"/>
+      <polygon points="0,-130 -4,-86 4,-86" fill="#ffffff" class="lume-element"/>
+    </g>
+
+    <!-- SKELETON DAUPHINE MINUTE HAND (Driven 1:1 by Center Wheel) -->
+    <g id="minuteHand" filter="url(#dropShadow)">
+      <path d="M 0 36 L -8.8 -4 L 0 -195 L 8.8 -4 Z M 0 -28 L -4.2 -10 L 0 -138 L 4.2 -10 Z"
+            fill="url(#roseGoldCase)" stroke="#3d200a" stroke-width="1" fill-rule="evenodd"/>
+      <polygon points="0,-190 -3.2,-136 3.2,-136" fill="#ffffff" class="lume-element"/>
+    </g>
+
+    <!-- SWEEPING CENTRAL SECOND HAND (Driven 1:1 by Fourth Wheel / 60:1 vs Center) -->
+    <g id="secondHand" filter="url(#dropShadow)">
+      <line x1="0" y1="50" x2="0" y2="-210" stroke="#00f5d4" stroke-width="1.7" class="lume-green-stroke"/>
+      <circle cx="0" cy="35" r="4.6" fill="none" stroke="#00f5d4" stroke-width="1.7" class="lume-green-stroke"/>
+      <polygon points="-2.8,-162 0,-182 2.8,-162" fill="#00f5d4" class="lume-green-el"/>
+      <circle cx="0" cy="0" r="6.8" fill="url(#goldGearGrad)" stroke="#3d200a" stroke-width="1"/>
+      <circle cx="0" cy="0" r="2.6" fill="#1d63b8"/>
+    </g>
+
+    <!-- Anti-Reflective Domed Sapphire Crystal Reflection -->
+    <path d="M -185 -135 A 225 225 0 0 1 165 -155 A 240 210 0 0 0 -185 -135 Z"
+          fill="rgba(255, 255, 255, 0.045)" pointer-events="none"/>
+  `;
+}
+
+// ============================================================================
+// 5. UI COMPONENT LIST & LIVE GEAR TELEMETRY INSPECTOR
+// ============================================================================
+function renderGearInspectorList() {
+  const listEl = document.getElementById('gearList');
+  listEl.innerHTML = COMPONENTS.map(c => `
+    <div class="gear-item ${c.id === selectedCompId ? 'selected' : ''}"
+         onclick="selectComponent('${c.id}')"
+         onmouseenter="highlightComponentOnWatch('${c.id}', true)"
+         onmouseleave="highlightComponentOnWatch('${c.id}', false)">
+      <div>
+        <span class="gear-dot" style="background:${c.color}"></span>
+        <strong>${c.name}</strong>
+      </div>
+      <div class="gear-telemetry-meta">
+        <span style="color:var(--text-muted);">${c.teethLabel}</span>
+        <span class="angle-pill" id="anglePill_${c.id}">0.0°</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectComponent(id) {
+  selectedCompId = id;
+  renderGearInspectorList();
+  const comp = COMPONENTS.find(c => c.id === id);
+  if (!comp) return;
+  document.getElementById('specTitle').textContent = comp.name;
+  document.getElementById('specDesc').textContent = comp.desc;
+  document.getElementById('specTeeth').textContent = comp.teeth;
+  document.getElementById('specRPM').textContent = comp.rpm;
+  document.getElementById('specRatio').textContent = comp.ratio;
+  document.getElementById('specMat').textContent = comp.mat;
+}
+
+function highlightComponentOnWatch(id, active) {
+  const comp = COMPONENTS.find(c => c.id === id);
+  if (!comp || !comp.domId) return;
+  const el = document.getElementById(comp.domId);
+  if (el) {
+    el.classList.toggle('gear-highlight', active);
+  }
+}
+
+// ============================================================================
+// 6. CONTROLS: DAY/NIGHT LUME MODE, AUDIO TICK, BRIDGE X-RAY, EXPLODED 3D
+// ============================================================================
+function setIllumination(night) {
+  isNightMode = night;
+  document.body.classList.toggle('night-mode', night);
+  document.getElementById('btnDayMode').classList.toggle('active', !night);
+  document.getElementById('btnNightMode').classList.toggle('active', night);
+
+  const headerBtn = document.getElementById('headerLumeBtn');
+  const statusIcon = document.getElementById('lumeStatusIcon');
+  const statusText = document.getElementById('lumeStatusText');
+
+  if (night) {
+    headerBtn.innerHTML = '☀️ สลับโหมดกลางวัน (Day Mode)';
+    statusIcon.textContent = '🌙';
+    statusText.textContent = 'โหมดกลางคืนเรืองแสง (Super-LumiNova Lume Mode) — คลิกที่ตัวเรือนเพื่อสลับกลับโหมดกลางวัน';
+  } else {
+    headerBtn.innerHTML = '🌙 สลับโหมดเรืองแสง (Lume Mode)';
+    statusIcon.textContent = '☀️';
+    statusText.textContent = 'โหมดกลางวัน (Day Mode) — คลิกที่ตัวเรือนนาฬิกาหรือแถบนี้เพื่อสลับเป็น Lume Mode เรืองแสงในที่มืด';
+  }
+}
+
+function toggleIllumination() {
+  setIllumination(!isNightMode);
+}
+
+function handleWatchStageClick(e) {
+  // Clicking directly anywhere on the watch toggles Day/Night Lume Mode
+  // (while also updating the inspector if a gear was clicked)
+  toggleIllumination();
+}
+
+function setClockMode(mode) {
+  clockMode = mode;
+  document.getElementById('btnSyncClock').classList.toggle('active', mode === 'sync');
+  document.getElementById('btnDemoSpeed').classList.toggle('active', mode === 'timelapse');
+  const slider = document.getElementById('speedSlider');
+  if (mode === 'sync') {
+    speedMultiplier = 1;
+    slider.value = 1;
+    document.getElementById('speedValLabel').textContent = '1x (Real-Time)';
+    virtualTimeMs = Date.now();
+  } else {
+    speedMultiplier = 60;
+    slider.value = 60;
+    document.getElementById('speedValLabel').textContent = '60x (Fast-Forward)';
+  }
+}
+
+function onSpeedSlider(val) {
+  const num = parseInt(val, 10);
+  speedMultiplier = num;
+  if (num > 1 && clockMode === 'sync') {
+    clockMode = 'timelapse';
+    document.getElementById('btnSyncClock').classList.remove('active');
+    document.getElementById('btnDemoSpeed').classList.add('active');
+  } else if (num === 1 && clockMode === 'timelapse') {
+    clockMode = 'sync';
+    document.getElementById('btnSyncClock').classList.add('active');
+    document.getElementById('btnDemoSpeed').classList.remove('active');
+    virtualTimeMs = Date.now();
+  }
+  document.getElementById('speedValLabel').textContent = num === 1 ? '1x (Real-Time)' : `${num}x (Time-Lapse)`;
+}
+
+let isXrayPreset = false;
+function updateBridgeOpacity(val) {
+  const pct = parseInt(val, 10);
+  document.getElementById('bridgeOpacityLabel').textContent = `${pct}%`;
+  const bridgeGroup = document.getElementById('skeletonBridgesGroup');
+  if (bridgeGroup) {
+    bridgeGroup.setAttribute('opacity', (pct / 100).toFixed(2));
+  }
+}
+
+function toggleXrayPreset() {
+  isXrayPreset = !isXrayPreset;
+  const target = isXrayPreset ? 20 : 75;
+  document.getElementById('bridgeOpacitySlider').value = target;
+  document.getElementById('btnXrayPreset').classList.toggle('active', isXrayPreset);
+  updateBridgeOpacity(target);
+}
+
+let isExplodedPreset = false;
+function updateExplodedView(percent) {
+  const p = parseFloat(percent) / 100;
+  document.getElementById('explodeValLabel').textContent = `${Math.round(percent)}%`;
+  const scene = document.getElementById('watchScene');
+  scene.classList.toggle('exploded', p > 0.15);
+
+  const rotX = p * 26;
+  const rotY = p * -34;
+  scene.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+
+  const offsets = [-130, -65, 0, 65, 135];
+  for (let i = 0; i < 5; i++) {
+    const layer = document.getElementById(`layer${i}`);
+    const z = offsets[i] * p;
+    const xShift = (i - 2) * 32 * p;
+    layer.style.transform = `translate3d(${xShift}px, 0px, ${z}px)`;
+  }
+}
+
+function toggleExplodePreset() {
+  isExplodedPreset = !isExplodedPreset;
+  const target = isExplodedPreset ? 85 : 0;
+  document.getElementById('explodeSlider').value = target;
+  document.getElementById('btnToggleExplode').classList.toggle('active', isExplodedPreset);
+  updateExplodedView(target);
+}
+
+function windMainspring() {
+  powerReserveHours = Math.min(72.0, powerReserveHours + 10.0);
+  crownWindAnim = 360;
+  playRatchetClickSound();
+}
+
+// ============================================================================
+// 7. WEB AUDIO API MECHANICAL ESCAPEMENT SYNTHESIZER (28,800 VPH)
+// ============================================================================
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function toggleTickAudio() {
+  initAudio();
+  isAudioEnabled = !isAudioEnabled;
+  const btn = document.getElementById('btnAudioTick');
+  btn.classList.toggle('active', isAudioEnabled);
+  btn.textContent = isAudioEnabled ? '🔊 เสียงเดินจักร: เปิด' : '🔇 เสียงเดินจักร: ปิด';
+}
+
+function playEscapementTick(isEvenBeat) {
+  if (!isAudioEnabled || !audioCtx || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+
+  // High-frequency metallic pallet lock impulse
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(isEvenBeat ? 4200 : 3850, now);
+  osc.frequency.exponentialRampToValueAtTime(950, now + 0.012);
+
+  gain.gain.setValueAtTime(0.06, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.015);
+}
+
+function playRatchetClickSound() {
+  if (!isAudioEnabled || !audioCtx || audioCtx.state !== 'running') return;
+  for (let i = 0; i < 5; i++) {
+    setTimeout(() => {
+      playEscapementTick(i % 2 === 0);
+    }, i * 38);
+  }
+}
+
+function norm360(deg) {
+  return ((deg % 360) + 360) % 360;
+}
+
+// ============================================================================
+// 8. HIGH-PRECISION KINEMATIC ANIMATION LOOP
+// ============================================================================
+function animateWatch(now) {
+  const dtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+
+  if (clockMode === 'sync') {
+    virtualTimeMs = Date.now();
+  } else {
+    virtualTimeMs += dtSec * 1000 * speedMultiplier;
+  }
+
+  powerReserveHours = Math.max(4.0, powerReserveHours - (dtSec * speedMultiplier) / 3600);
+
+  const date = new Date(virtualTimeMs);
+  const ms = date.getMilliseconds();
+  const rawSeconds = date.getSeconds() + ms / 1000;
+
+  // Trigger 8 Hz (28,800 vph) escapement audio tick
+  const currentBeatIndex = Math.floor(rawSeconds * 8);
+  if (currentBeatIndex !== lastBeatIndex) {
+    lastBeatIndex = currentBeatIndex;
+    if (speedMultiplier <= 4) {
+      playEscapementTick(currentBeatIndex % 2 === 0);
+    }
+  }
+
+  // Authentic 8 Hz (28,800 vph) mechanical step + smooth impulse micro-sweep
+  const beatSeconds = speedMultiplier <= 4
+    ? (Math.floor(rawSeconds * 8) + Math.pow((rawSeconds * 8) % 1, 2.2) * 0.65) / 8
+    : rawSeconds;
+
+  const exactMinutes = date.getMinutes() + beatSeconds / 60;
+  const exactHours = (date.getHours() % 12) + exactMinutes / 60;
+
+  // Digital Chronometer Readout
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  const tenth = Math.floor(ms / 100);
+  document.getElementById('clockDisplay').textContent = `${hh}:${mm}:${ss}.${tenth}`;
+  document.getElementById('prDisplay').textContent = `${powerReserveHours.toFixed(1)} HRS`;
+
+  // --------------------------------------------------------------------------
+  // EXACT PHASE-LOCKED GEAR TRAIN ANGLES (Every tooth interlocks in valley!)
+  // --------------------------------------------------------------------------
+  const K = KINEMATICS;
+
+  // 1. Center Wheel, Center Pinion & Cannon Pinion (Driven at 1 rev / 60 min = 6 deg/min)
+  const thetaCenter = exactMinutes * 6.0;
+
+  // 2. Mainspring Barrel (60T) meshing with Center Pinion (12T) -> Ratio -1/5
+  const thetaBarrel = computeMeshingAngle(
+    thetaCenter, K.center.zPinion, K.barrel.zWheel,
+    K.center.x, K.center.y, K.barrel.x, K.barrel.y
+  );
+
+  // 3. Third Pinion (10T) & Third Wheel (80T) meshing with Center Wheel (75T) -> Ratio -7.5
+  const thetaThirdPinion = computeMeshingAngle(
+    thetaCenter, K.center.zWheel, K.third.zPinion,
+    K.center.x, K.center.y, K.third.x, K.third.y
+  );
+  const thetaThirdWheel = thetaThirdPinion; // Coaxial on Arbor 3
+
+  // 4. Fourth Pinion (10T), Fourth Wheel (60T) & Tourbillon Cage meshing with Third Wheel (80T) -> Ratio (-8)*(-7.5) = +60
+  const thetaFourthPinion = computeMeshingAngle(
+    thetaThirdWheel, K.third.zWheel, K.fourth.zPinion,
+    K.third.x, K.third.y, K.fourth.x, K.fourth.y
+  );
+  // Fourth Wheel & Tourbillon Cage rotate at +6 deg/sec (1 rev / 60s), synchronized with beatSeconds
+  const thetaFourthWheel = beatSeconds * 6.0;
+
+  // 5. Motion Works: Cannon Pinion (15T) -> Minute Wheel (45T) -> Ratio -1/3
+  // Include hours*360 on Cannon Pinion so continuous multi-hour rotation is seamless
+  const thetaCannonContinuous = (exactHours * 60) * 6.0;
+  const thetaMinuteWheel = computeMeshingAngle(
+    thetaCannonContinuous, K.motion.zCannonPinion, K.motion.zMinuteWheel,
+    K.center.x, K.center.y, K.motion.x, K.motion.y
+  );
+  const thetaMinutePinion = thetaMinuteWheel; // Coaxial on Arbor 5
+
+  // 6. Hour Wheel (48T) meshing with Minute Pinion (12T) -> Ratio (-1/4)*(-1/3) = +1/12
+  const thetaHourWheel = computeMeshingAngle(
+    thetaMinutePinion, K.motion.zMinutePinion, K.motion.zHourWheel,
+    K.motion.x, K.motion.y, K.center.x, K.center.y
+  );
+  const thetaHourHand = exactHours * 30.0;
+
+  // 7. Winding Train: Ratchet Wheel (45T) -> Crown Wheel (32T) -> Winding Pinion (24T)
+  if (crownWindAnim > 0.4) {
+    crownWindAnim *= 0.88;
+  } else {
+    crownWindAnim = 0;
+  }
+  const thetaRatchet = thetaBarrel + crownWindAnim;
+  const thetaCrownWheel = computeMeshingAngle(
+    thetaRatchet, K.barrel.zRatchet, K.crownWheel.zWheel,
+    K.barrel.x, K.barrel.y, K.crownWheel.x, K.crownWheel.y
+  );
+  const thetaWindingPinion = computeMeshingAngle(
+    thetaCrownWheel, K.crownWheel.zWheel, K.windingPinion.zWheel,
+    K.crownWheel.x, K.crownWheel.y, K.windingPinion.x, K.windingPinion.y
+  );
+
+  // --------------------------------------------------------------------------
+  // APPLY SVG TRANSFORMS TO ALL GEARS & HANDS
+  // --------------------------------------------------------------------------
+  document.getElementById('gearBarrel').setAttribute('transform', `rotate(${thetaBarrel.toFixed(2)})`);
+  document.getElementById('gearRatchet').setAttribute('transform', `rotate(${thetaRatchet.toFixed(2)})`);
+  document.getElementById('gearCrownWheel').setAttribute('transform', `rotate(${thetaCrownWheel.toFixed(2)})`);
+  document.getElementById('gearWindingPinion').setAttribute('transform', `rotate(${thetaWindingPinion.toFixed(2)})`);
+
+  // Mainspring coil tension scales with Power Reserve (4h to 72h)
+  const coilScale = 0.86 + (powerReserveHours / 72) * 0.15;
+  document.getElementById('mainspringCoil').setAttribute('transform', `scale(${coilScale.toFixed(3)}) rotate(${(thetaBarrel * 1.4 + crownWindAnim).toFixed(1)})`);
+
+  document.getElementById('gearCenterWheel').setAttribute('transform', `rotate(${thetaCenter.toFixed(2)})`);
+  document.getElementById('gearCenterPinion').setAttribute('transform', `rotate(${thetaCenter.toFixed(2)})`);
+
+  document.getElementById('gearThirdWheel').setAttribute('transform', `rotate(${thetaThirdWheel.toFixed(2)})`);
+  document.getElementById('gearThirdPinion').setAttribute('transform', `rotate(${thetaThirdPinion.toFixed(2)})`);
+
+  document.getElementById('gearFourthWheel').setAttribute('transform', `rotate(${thetaFourthWheel.toFixed(2)})`);
+  document.getElementById('gearFourthPinion').setAttribute('transform', `rotate(${thetaFourthPinion.toFixed(2)})`);
+
+  document.getElementById('gearCannonPinion').setAttribute('transform', `rotate(${thetaCenter.toFixed(2)})`);
+  document.getElementById('gearMinuteWheel').setAttribute('transform', `rotate(${thetaMinuteWheel.toFixed(2)})`);
+  document.getElementById('gearMinutePinion').setAttribute('transform', `rotate(${thetaMinutePinion.toFixed(2)})`);
+  document.getElementById('gearHourWheel').setAttribute('transform', `rotate(${thetaHourWheel.toFixed(2)})`);
+
+  // Tourbillon Cage (1 rev / 60s = 6 deg/sec)
+  document.getElementById('tourbillonCage').setAttribute('transform', `rotate(${thetaFourthWheel.toFixed(2)})`);
+
+  // Balance Wheel 4 Hz Harmonic Oscillation (8 beats/sec)
+  const oscPhase = (virtualTimeMs / 1000) * Math.PI * 2 * 4;
+  const balanceAngle = Math.sin(oscPhase) * 145;
+  document.getElementById('balanceWheel').setAttribute('transform', `rotate(${balanceAngle.toFixed(1)})`);
+
+  // Breathing Hairspring expansion/contraction
+  const hairspringScale = 1 + Math.sin(oscPhase) * 0.085;
+  document.getElementById('hairspringGroup').setAttribute('transform', `scale(${hairspringScale.toFixed(3)})`);
+
+  // Swiss Lever Pallet Fork & 15-Tooth Club Escape Wheel
+  const palletAngle = (Math.sin(oscPhase) >= 0 ? 1 : -1) * 9.5;
+  document.getElementById('palletFork').setAttribute('transform', `rotate(${palletAngle})`);
+  const escapeAngle = -(beatSeconds * 96) % 360;
+  document.getElementById('escapeWheel').setAttribute('transform', `rotate(${escapeAngle.toFixed(1)})`);
+
+  // Power Reserve Hand (-50 deg empty to +50 deg full 72h)
+  const prAngle = -50 + (powerReserveHours / 72) * 100;
+  document.getElementById('prHand').setAttribute('transform', `rotate(${prAngle.toFixed(1)})`);
+
+  // Hour, Minute, and Second Hands (Synchronized with System Clock)
+  document.getElementById('hourHand').setAttribute('transform', `rotate(${thetaHourHand.toFixed(2)})`);
+  document.getElementById('minuteHand').setAttribute('transform', `rotate(${thetaCenter.toFixed(2)})`);
+  document.getElementById('secondHand').setAttribute('transform', `rotate(${thetaFourthWheel.toFixed(2)})`);
+
+  // Update Live Angle Telemetry Pills in Right Panel
+  const liveAngles = {
+    barrel: norm360(thetaBarrel),
+    center: norm360(thetaCenter),
+    third: norm360(thetaThirdWheel),
+    fourth: norm360(thetaFourthWheel),
+    tourbillon: norm360(escapeAngle),
+    motion: norm360(thetaMinuteWheel),
+    hour: norm360(thetaHourWheel),
+    winding: norm360(thetaCrownWheel)
+  };
+  for (const key in liveAngles) {
+    const pill = document.getElementById(`anglePill_${key}`);
+    if (pill) {
+      pill.textContent = `${liveAngles[key].toFixed(1)}°`;
+    }
+  }
+
+  requestAnimationFrame(animateWatch);
+}
+
+// Initialize
+buildWatchSVG();
+renderGearInspectorList();
+selectComponent('tourbillon');
+requestAnimationFrame(animateWatch);
+</script>
+</body>
+</html>

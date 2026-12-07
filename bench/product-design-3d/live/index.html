@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARGON-X1 // 3D Flagship Product Configurator, Exploded View & CAD Studio</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #070a10;
+      --panel-bg: rgba(11, 16, 26, 0.86);
+      --panel-border: rgba(148, 163, 184, 0.2);
+      --accent-cyan: #00f0ff;
+      --accent-blue: #38bdf8;
+      --accent-amber: #f59e0b;
+      --accent-emerald: #10b981;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 45%, #162238 0%, #070a10 78%);
+    }
+
+    /* SVG & HTML Callout Overlay Layer */
+    #callout-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #callout-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .part-callout-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      background: rgba(9, 14, 24, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
+      white-space: nowrap;
+    }
+
+    .part-callout-badge:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(15, 23, 42, 0.98);
+      transform: translate(-50%, -50%) scale(1.06);
+      z-index: 20;
+    }
+
+    .part-callout-badge.selected {
+      background: rgba(0, 240, 255, 0.18);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.4);
+      color: #ffffff;
+      z-index: 25;
+    }
+
+    .badge-idx {
+      background: var(--accent-cyan);
+      color: #020617;
+      font-weight: 800;
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    /* Main Studio UI Layer */
+    .ui-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+    }
+
+    .studio-panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      gap: 14px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cad-badge {
+      background: linear-gradient(135deg, #00f0ff, #0284c7);
+      color: #020617;
+      font-family: var(--font-mono);
+      font-weight: 900;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      letter-spacing: 1px;
+    }
+
+    .brand-title h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #ffffff;
+    }
+
+    .brand-title p {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+    }
+
+    /* Viewport Render Modes & CAD Export Buttons */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-main);
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .tool-btn.active {
+      background: rgba(0, 240, 255, 0.16);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    }
+
+    .export-btn {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(2, 132, 199, 0.25));
+      border: 1px solid rgba(16, 185, 129, 0.6);
+      color: #34d399;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .export-btn:hover {
+      background: rgba(16, 185, 129, 0.35);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+    }
+
+    /* Middle Workspace Columns */
+    .middle-area {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      margin: 10px 0;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar: 9 Sub-Assemblies Tree & Selected Engineering Specs */
+    .left-sidebar {
+      width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 100%;
+    }
+
+    .panel-hdr {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--accent-cyan);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-transform: uppercase;
+    }
+
+    .parts-list {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .part-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .part-row:hover {
+      border-color: rgba(0, 240, 255, 0.45);
+      background: rgba(30, 41, 59, 0.85);
+    }
+
+    .part-row.selected {
+      background: rgba(0, 240, 255, 0.15);
+      border-color: var(--accent-cyan);
+      box-shadow: inset 3px 0 0 var(--accent-cyan);
+    }
+
+    .p-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .p-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      background: rgba(2, 6, 23, 0.85);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+    }
+
+    .p-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-mass {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-left: 6px;
+    }
+
+    /* Engineering Specification Card */
+    .spec-inspector {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spec-part-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .spec-part-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .spec-part-code {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent-amber);
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .spec-cell {
+      background: rgba(2, 6, 18, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 5px;
+      padding: 6px 8px;
+    }
+
+    .spec-lbl {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .spec-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-top: 2px;
+    }
+
+    /* Right Sidebar: PBR Material Studio & 3-Point Lighting */
+    .right-sidebar {
+      width: 340px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    .studio-sec-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      padding-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .swatch-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .pbr-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+    }
+
+    .pbr-btn:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .pbr-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(0, 240, 255, 0.14);
+      box-shadow: inset 0 0 0 1px var(--accent-cyan);
+    }
+
+    .swatch-circle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      flex-shrink: 0;
+    }
+
+    .pbr-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Studio 3-Point Lighting Sliders */
+    .light-control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .light-lbl-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #ffffff;
+      cursor: grab;
+    }
+
+    /* Bottom Bar: Exploded View Engineering Slider */
+    .bottom-bar {
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      height: 64px;
+    }
+
+    .explode-badge-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 230px;
+    }
+
+    .explode-pct {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--accent-cyan);
+      min-width: 68px;
+    }
+
+    .explode-slider-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .explode-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .explode-ticks span {
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .explode-ticks span:hover {
+      color: var(--accent-cyan);
+    }
+
+    input[type="range"].explode-main-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 9px;
+      background: linear-gradient(90deg, rgba(15,23,42,0.95), rgba(0, 240, 255, 0.35));
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      border-radius: 5px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].explode-main-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px var(--accent-cyan);
+      cursor: grab;
+    }
+
+    /* Export Toast Notification */
+    #export-toast {
+      position: fixed;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 78, 59, 0.95);
+      border: 1px solid #34d399;
+      color: #ffffff;
+      padding: 8px 18px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Interactive SVG Leader Lines & Floating Part Callouts -->
+  <div id="callout-layer">
+    <svg id="callout-svg"></svg>
+    <div id="callout-badges-wrap"></div>
+  </div>
+
+  <!-- CAD Export Notification Toast -->
+  <div id="export-toast">CAD EXPORT COMPLETE</div>
+
+  <!-- Main Studio UI -->
+  <div class="ui-layer">
+
+    <!-- TOP BAR -->
+    <div class="studio-panel top-bar">
+      <div class="brand-block">
+        <div class="cad-badge">CAD-STUDIO</div>
+        <div class="brand-title">
+          <h1>ARGON-X1 // STUDIO REFERENCE HEADPHONES</h1>
+          <p>9-SUB-ASSEMBLY PARAMETRIC MODEL • AXIAL EXPLODED VIEW • REAL .OBJ / .STL EXPORT</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="tool-btn active" id="btn-turntable">↻ TURNTABLE: ON</button>
+        <button class="tool-btn" id="btn-wireframe">⌗ WIREFRAME</button>
+        <button class="tool-btn" id="btn-xray">◐ X-RAY GHOST</button>
+        <button class="tool-btn active" id="btn-callouts">⌖ CALLOUTS: ON</button>
+        <button class="export-btn" id="btn-export-obj">⬇ EXPORT .OBJ</button>
+        <button class="export-btn" id="btn-export-stl">⬇ EXPORT ASCII .STL</button>
+      </div>
+    </div>
+
+    <!-- MIDDLE WORKSPACE -->
+    <div class="middle-area">
+
+      <!-- LEFT SIDEBAR: 9 Engineering Sub-Assemblies & Live CAD Inspector -->
+      <div class="left-sidebar">
+        <div class="studio-panel" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+          <div class="panel-hdr">
+            <span>BILL OF MATERIALS (9 SUB-ASSEMBLIES)</span>
+            <span style="color:#94a3b8; font-size:10px;">362.0 g TOTAL</span>
+          </div>
+          <div class="parts-list" id="bom-parts-list">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Engineering Specification Sheet for Selected Sub-Assembly -->
+        <div class="studio-panel spec-inspector">
+          <div class="panel-hdr" style="padding:0 0 6px 0;">
+            <span>ENGINEERING SPECIFICATION SHEET</span>
+            <span id="spec-badge-id" style="color:#fbbf24;">SUB-ASSY #06</span>
+          </div>
+          <div class="spec-part-header">
+            <div>
+              <div class="spec-part-name" id="spec-name">50mm Beryllium Driver Cones</div>
+              <div class="spec-part-code" id="spec-partno">PN: AX1-DRV-50BE-REV4</div>
+            </div>
+          </div>
+          <div class="spec-grid">
+            <div class="spec-cell">
+              <div class="spec-lbl">MATERIAL GRADE</div>
+              <div class="spec-val" id="spec-mat">Pure Beryllium Foil</div>
+            </div>
+            <div class="spec-cell">
+              <div class="spec-lbl">COMPONENT MASS</div>
+              <div class="spec-val" id="spec-mass">18.4 g (Pair)</div>
+            </div>
+            <div class="spec-cell">
+              <div class="spec-lbl">CNC / MFG TOLERANCE</div>
+              <div class="spec-val" id="spec-tol" style="color:#00f0ff;">± 2.5 µm</div>
+            </div>
+            <div class="spec-cell">
+              <div class="spec-lbl">THERMAL / ACOUSTIC</div>
+              <div class="spec-val" id="spec-rating" style="color:#34d399;">5Hz–50kHz • 114dB</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDEBAR: PBR Material & Studio 3-Point Lighting Configurator -->
+      <div class="studio-panel right-sidebar">
+        <div class="studio-sec-title">
+          <span>01 // EARCUP SHELL FINISH</span>
+          <span id="lbl-shell-finish" style="color:#f8fafc;">Brushed Titanium</span>
+        </div>
+        <div class="swatch-list" id="shell-swatches">
+          <button class="pbr-btn active" data-shell="titanium">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#cbd5e1,#475569);"></span>
+            <span class="pbr-name">Brushed Titanium</span>
+          </button>
+          <button class="pbr-btn" data-shell="carbon">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#1e293b,#090d16);"></span>
+            <span class="pbr-name">Stealth Carbon</span>
+          </button>
+          <button class="pbr-btn" data-shell="cyan">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#00f0ff,#0284c7);"></span>
+            <span class="pbr-name">Cyber Cyan</span>
+          </button>
+          <button class="pbr-btn" data-shell="gold">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#fde68a,#b45309);"></span>
+            <span class="pbr-name">Champagne Gold</span>
+          </button>
+          <button class="pbr-btn" data-shell="crimson" style="grid-column: span 2;">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#f87171,#991b1b);"></span>
+            <span class="pbr-name">Crimson Racing Anodized Aluminum</span>
+          </button>
+        </div>
+
+        <div class="studio-sec-title">
+          <span>02 // YOKE & ACCENT METAL</span>
+          <span id="lbl-accent-finish" style="color:#f8fafc;">Polished Chrome</span>
+        </div>
+        <div class="swatch-list" id="accent-swatches">
+          <button class="pbr-btn active" data-accent="chrome">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#ffffff,#64748b);"></span>
+            <span class="pbr-name">Polished Chrome</span>
+          </button>
+          <button class="pbr-btn" data-accent="gunmetal">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#475569,#1e293b);"></span>
+            <span class="pbr-name">Satin Gunmetal</span>
+          </button>
+          <button class="pbr-btn" data-accent="gold24k">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#facc15,#a16207);"></span>
+            <span class="pbr-name">24K Royal Gold</span>
+          </button>
+          <button class="pbr-btn" data-accent="copper">
+            <span class="swatch-circle" style="background:linear-gradient(135deg,#fb923c,#9a3412);"></span>
+            <span class="pbr-name">Artisan Copper</span>
+          </button>
+        </div>
+
+        <div class="studio-sec-title">
+          <span>03 // CUSHION UPHOLSTERY</span>
+          <span id="lbl-cushion-finish" style="color:#f8fafc;">Midnight Leather</span>
+        </div>
+        <div class="swatch-list" id="cushion-swatches">
+          <button class="pbr-btn active" data-cushion="midnight">
+            <span class="swatch-circle" style="background:#111827;"></span>
+            <span class="pbr-name">Midnight Leather</span>
+          </button>
+          <button class="pbr-btn" data-cushion="alcantara">
+            <span class="swatch-circle" style="background:#475569;"></span>
+            <span class="pbr-name">Grey Alcantara</span>
+          </button>
+          <button class="pbr-btn" data-cushion="tan" style="grid-column: span 2;">
+            <span class="swatch-circle" style="background:#9a4a1a;"></span>
+            <span class="pbr-name">Perforated Cognac Tan Leather</span>
+          </button>
+        </div>
+
+        <div class="studio-sec-title" style="margin-top:2px;">
+          <span>04 // STUDIO 3-POINT LIGHTING</span>
+          <span id="lbl-kelvin" style="color:#38bdf8;">5600K</span>
+        </div>
+
+        <div class="light-control-row">
+          <div class="light-lbl-line"><span>Key Light Intensity</span><span id="val-key">1.8</span></div>
+          <input type="range" class="studio-slider" id="slider-key" min="0" max="3.5" step="0.05" value="1.8" />
+        </div>
+        <div class="light-control-row">
+          <div class="light-lbl-line"><span>Fill Light Intensity</span><span id="val-fill">0.9</span></div>
+          <input type="range" class="studio-slider" id="slider-fill" min="0" max="2.5" step="0.05" value="0.9" />
+        </div>
+        <div class="light-control-row">
+          <div class="light-lbl-line"><span>Rim Backlight Intensity</span><span id="val-rim">1.6</span></div>
+          <input type="range" class="studio-slider" id="slider-rim" min="0" max="3.5" step="0.05" value="1.6" />
+        </div>
+        <div class="light-control-row">
+          <div class="light-lbl-line"><span>Color Temp (3200K – 7500K)</span><span id="val-temp">5600K</span></div>
+          <input type="range" class="studio-slider" id="slider-temp" min="3200" max="7500" step="100" value="5600" />
+        </div>
+      </div>
+
+    </div>
+
+    <!-- BOTTOM BAR: Interactive Exploded View Engineering Slider -->
+    <div class="studio-panel bottom-bar">
+      <div class="explode-badge-box">
+        <div class="explode-pct" id="explode-pct-readout">0%</div>
+        <div>
+          <div style="font-family:var(--font-mono); font-size:11.5px; font-weight:700; color:#fff;">AXIAL EXPLODED VIEW</div>
+          <div style="font-family:var(--font-mono); font-size:10px; color:var(--text-dim);">9 SUB-ASSEMBLIES (±X / ±Y)</div>
+        </div>
+      </div>
+
+      <div class="explode-slider-container">
+        <div class="explode-ticks">
+          <span data-exp="0">0% ASSEMBLED</span>
+          <span data-exp="25">25% SERVICE GAP</span>
+          <span data-exp="50">50% HALF EXPLODED</span>
+          <span data-exp="75">75% ACOUSTIC STACK</span>
+          <span data-exp="100">100% FULL CAD EXPLOSION</span>
+        </div>
+        <input type="range" class="explode-main-slider" id="explode-slider" min="0" max="100" step="0.5" value="0" />
+      </div>
+
+      <button class="tool-btn" id="btn-animate-explode" style="padding:9px 15px;">
+        ⇄ AUTO-PULSE EXPLODE
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    // ============================================================================
+    // 1. 9 ENGINEERING SUB-ASSEMBLIES SPECIFICATION DATA
+    // ============================================================================
+    const SUB_ASSEMBLIES = [
+      {
+        id: 1,
+        code: 'PN: AX1-ARCH-TI01',
+        name: 'Aero-Grade CNC Headband Arch',
+        shortName: 'CNC Headband Arch',
+        material: 'Ti-6Al-4V Spring Titanium',
+        mass: '54.0 g',
+        tolerance: '± 12.0 µm',
+        rating: '22,000 Flex Cycles • 1100 MPa',
+        calloutAnchor: new THREE.Vector3(0, 6.2, 0),
+        explodeY: 3.6,
+        explodeX: 0
+      },
+      {
+        id: 2,
+        code: 'PN: AX1-PAD-ALC02',
+        name: 'Padded Alcantara Headband Cushion',
+        shortName: 'Alcantara Cushion',
+        material: 'Visco-Elastic Foam + Alcantara',
+        mass: '28.5 g',
+        tolerance: '± 80.0 µm',
+        rating: 'Low-Pressure Cranial Contour',
+        calloutAnchor: new THREE.Vector3(0, 4.9, 0.8),
+        explodeY: 1.85,
+        explodeX: 0
+      },
+      {
+        id: 3,
+        code: 'PN: AX1-YOK-CNC03',
+        name: 'Dual-Axis Machined Gimbal Yokes',
+        shortName: 'Machined Gimbal Yokes',
+        material: '7075-T6 Billet Aluminum',
+        mass: '46.2 g',
+        tolerance: '± 8.0 µm',
+        rating: '360° Silent Detent Pivot',
+        calloutAnchor: new THREE.Vector3(4.3, 1.8, 0),
+        explodeY: 0.9,
+        explodeX: 2.2
+      },
+      {
+        id: 4,
+        code: 'PN: AX1-SHL-ACU04',
+        name: 'Outer Acoustic Earcup Shells & Grille',
+        shortName: 'Outer Earcup Shells',
+        material: '5-Axis CNC Anodized Alloy',
+        mass: '82.0 g',
+        tolerance: '± 6.5 µm',
+        rating: 'Semi-Open Acoustic Micro-Mesh',
+        calloutAnchor: new THREE.Vector3(-4.1, 0.2, 0),
+        explodeY: 0,
+        explodeX: 6.2
+      },
+      {
+        id: 5,
+        code: 'PN: AX1-DMP-CHM05',
+        name: 'Internal Damping Chamber & Reflex Ring',
+        shortName: 'Damping Chamber Ring',
+        material: 'Carbon-Filled Polycarbonate',
+        mass: '31.4 g',
+        tolerance: '± 10.0 µm',
+        rating: 'Helmholtz Standing-Wave Trap',
+        calloutAnchor: new THREE.Vector3(3.4, -0.4, 1.2),
+        explodeY: 0,
+        explodeX: 3.1
+      },
+      {
+        id: 6,
+        code: 'PN: AX1-DRV-50BE',
+        name: '50mm Beryllium-Coated Driver Cones',
+        shortName: '50mm Beryllium Drivers',
+        material: 'PVD Pure Beryllium Dome',
+        mass: '18.4 g',
+        tolerance: '± 2.5 µm',
+        rating: '5Hz–50kHz • THD < 0.02%',
+        calloutAnchor: new THREE.Vector3(-2.8, 0.0, 1.3),
+        explodeY: 0,
+        explodeX: 1.4
+      },
+      {
+        id: 7,
+        code: 'PN: AX1-MAG-N52M',
+        name: 'N52 Neodymium Magnet Motor Assemblies',
+        shortName: 'N52 Magnet Motors',
+        material: 'Sintered NdFeB N52 + Cu Pole',
+        mass: '52.0 g',
+        tolerance: '± 4.0 µm',
+        rating: '1.65 Tesla Flux Density',
+        calloutAnchor: new THREE.Vector3(3.6, 0.3, -1.2),
+        explodeY: 0,
+        explodeX: 4.5
+      },
+      {
+        id: 8,
+        code: 'PN: AX1-PCB-ANC08',
+        name: 'Gold-Trace DSP ANC Circuit Boards',
+        shortName: 'Gold-Trace DSP PCBs',
+        material: '4-Layer ENIG Gold FR4 + DSP',
+        mass: '14.5 g',
+        tolerance: '± 5.0 µm',
+        rating: '-48dB Hybrid ANC • 384kHz DAC',
+        calloutAnchor: new THREE.Vector3(-3.8, -0.5, -1.2),
+        explodeY: 0,
+        explodeX: 5.2
+      },
+      {
+        id: 9,
+        code: 'PN: AX1-CSH-OFC09',
+        name: 'Memory-Foam Ear Cushions & OFC Jacks',
+        shortName: 'Ear Cushions & OFC Jacks',
+        material: 'Acoustic Memory Foam + 6N OFC',
+        mass: '35.0 g',
+        tolerance: '± 25.0 µm',
+        rating: '28dB Passive Seal + Gold LEMO',
+        calloutAnchor: new THREE.Vector3(2.2, -1.6, 0.8),
+        explodeY: -1.1,
+        explodeX: -1.15
+      }
+    ];
+
+    // ============================================================================
+    // 2. PROCEDURAL HIGH-RES TEXTURES (PCB GOLD TRaces, CNC GRILLE, CARBON, LEATHER)
+    // ============================================================================
+    function createPCBTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Deep emerald solder mask
+      ctx.fillStyle = '#063927';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Concentric gold ENIG traces
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      for (let r = 45; r < 240; r += 18) {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 1.65);
+        ctx.stroke();
+      }
+
+      // Radial bus lines & gold solder vias
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        ctx.beginPath();
+        ctx.moveTo(256 + Math.cos(a) * 50, 256 + Math.sin(a) * 50);
+        ctx.lineTo(256 + Math.cos(a) * 235, 256 + Math.sin(a) * 235);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(256 + Math.cos(a) * 180, 256 + Math.sin(a) * 180, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createCNCGrilleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Hexagonal acoustic aperture array
+      ctx.fillStyle = '#020617';
+      const step = 22;
+      for (let y = 0; y < 512; y += step) {
+        for (let x = 0; x < 512; x += step) {
+          const ox = (Math.floor(y / step) % 2) * (step / 2);
+          ctx.beginPath();
+          ctx.arc(x + ox, y, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createBerylliumConeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(256, 256, 15, 256, 256, 256);
+      g.addColorStop(0, '#f59e0b');
+      g.addColorStop(0.28, '#cbd5e1');
+      g.addColorStop(0.75, '#64748b');
+      g.addColorStop(1, '#0f172a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Radial acoustic stiffening ribs
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(256 + Math.cos(a) * 65, 256 + Math.sin(a) * 65);
+        ctx.lineTo(256 + Math.cos(a) * 220, 256 + Math.sin(a) * 220);
+        ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ============================================================================
+    // 3. THREE.JS SCENE, RENDERER & STUDIO 3-POINT LIGHTING
+    // ============================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Studio 3-Point Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x0f172a, 0.65);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
+    keyLight.position.set(12, 16, 14);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
+    fillLight.position.set(-14, 6, 10);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.SpotLight(0x38bdf8, 1.6);
+    rimLight.position.set(0, 14, -16);
+    scene.add(rimLight);
+
+    // Subtle Studio Pedestal Reflection Ring Floor
+    const studioFloorGeo = new THREE.CircleGeometry(14, 64);
+    studioFloorGeo.rotateX(-Math.PI / 2);
+    const studioFloorMat = new THREE.MeshStandardMaterial({
+      color: 0x090d16,
+      roughness: 0.4,
+      metalness: 0.5
+    });
+    const studioFloor = new THREE.Mesh(studioFloorGeo, studioFloorMat);
+    studioFloor.position.y = -4.9;
+    studioFloor.receiveShadow = true;
+    scene.add(studioFloor);
+
+    // ============================================================================
+    // 4. CONFIGURABLE PBR MATERIALS & SUB-ASSEMBLY HIERARCHY
+    // ============================================================================
+    const matShell = new THREE.MeshPhysicalMaterial({
+      color: 0x94a3b8,
+      metalness: 0.85,
+      roughness: 0.24,
+      clearcoat: 0.4
+    });
+
+    const matAccentMetal = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.95,
+      roughness: 0.12
+    });
+
+    const matCushion = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.78,
+      metalness: 0.05
+    });
+
+    const matGrille = new THREE.MeshStandardMaterial({
+      map: createCNCGrilleTexture(),
+      metalness: 0.8,
+      roughness: 0.35
+    });
+
+    const matDampingChamber = new THREE.MeshPhysicalMaterial({
+      color: 0x1e293b,
+      roughness: 0.3,
+      metalness: 0.2,
+      clearcoat: 0.5
+    });
+
+    const matBeryllium = new THREE.MeshStandardMaterial({
+      map: createBerylliumConeTexture(),
+      metalness: 0.88,
+      roughness: 0.18,
+      side: THREE.DoubleSide
+    });
+
+    const matMagnetN52 = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      metalness: 0.95,
+      roughness: 0.15
+    });
+
+    const matCopperCoil = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      metalness: 0.9,
+      roughness: 0.2
+    });
+
+    const matPCB = new THREE.MeshStandardMaterial({
+      map: createPCBTexture(),
+      roughness: 0.28,
+      metalness: 0.5,
+      side: THREE.DoubleSide
+    });
+
+    const matGoldContact = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      metalness: 0.95,
+      roughness: 0.15
+    });
+
+    // Root Product Container (rotates on turntable)
+    const productRoot = new THREE.Group();
+    productRoot.position.y = -0.3;
+    scene.add(productRoot);
+
+    // Store sub-assembly groups and left/right bilateral pairs for axial explosion
+    // Each sub-assembly entry has:
+    // - id (1..9)
+    // - group: main container
+    // - topParts: array of meshes/groups that move along +Y
+    // - leftParts: array of meshes/groups that move along -X (Left Earcup side)
+    // - rightParts: array of meshes/groups that move along +X (Right Earcup side)
+    const assemblyRegistry = {};
+    const clickableMeshes = [];
+
+    function registerMeshForPart(mesh, partId) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.partId = partId;
+      clickableMeshes.push(mesh);
+    }
+
+    for (let i = 1; i <= 9; i++) {
+      const grp = new THREE.Group();
+      grp.name = `SubAssembly_0${i}_${SUB_ASSEMBLIES[i - 1].shortName.replace(/\s+/g, '_')}`;
+      productRoot.add(grp);
+      assemblyRegistry[i] = {
+        id: i,
+        spec: SUB_ASSEMBLIES[i - 1],
+        group: grp,
+        topParts: [],
+        leftParts: [],
+        rightParts: []
+      };
+    }
+
+    // ----------------------------------------------------------------------------
+    // SUB-ASSEMBLY 1: Aero-Grade CNC Headband Arch
+    // ----------------------------------------------------------------------------
+    const archGroup = new THREE.Group();
+    assemblyRegistry[1].group.add(archGroup);
+    assemblyRegistry[1].topParts.push({ obj: archGroup, basePos: new THREE.Vector3(0, 0, 0) });
+
+    // Curved Torus Arc from Left (X = -3.4) to Right (X = +3.4), centered at (0, 2.2, 0)
+    const archGeo = new THREE.TorusGeometry(3.45, 0.22, 20, 64, Math.PI);
+    const archMesh = new THREE.Mesh(archGeo, matShell);
+    archMesh.position.set(0, 2.1, 0);
+    archMesh.scale.set(1.0, 1.12, 1.8);
+    registerMeshForPart(archMesh, 1);
+    archGroup.add(archMesh);
+
+    // CNC Weight-Relief Bridges & End Caps on Headband Arch
+    [-1, 1].forEach((side) => {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.75, 0.72), matAccentMetal);
+      cap.position.set(side * 3.45, 2.1, 0);
+      registerMeshForPart(cap, 1);
+      archGroup.add(cap);
+    });
+
+    // ----------------------------------------------------------------------------
+    // SUB-ASSEMBLY 2: Padded Alcantara Headband Cushion
+    // ----------------------------------------------------------------------------
+    const headbandPadGroup = new THREE.Group();
+    assemblyRegistry[2].group.add(headbandPadGroup);
+    assemblyRegistry[2].topParts.push({ obj: headbandPadGroup, basePos: new THREE.Vector3(0, 0, 0) });
+
+    const padGeo = new THREE.TorusGeometry(3.18, 0.24, 18, 48, Math.PI * 0.76);
+    const padMesh = new THREE.Mesh(padGeo, matCushion);
+    padMesh.position.set(0, 2.1, 0);
+    padMesh.rotation.z = Math.PI * 0.12;
+    padMesh.scale.set(1.0, 1.1, 1.65);
+    registerMeshForPart(padMesh, 2);
+    headbandPadGroup.add(padMesh);
+
+    // ----------------------------------------------------------------------------
+    // SUB-ASSEMBLY 3..9: BILATERAL EARCUP ASSEMBLIES (LEFT = -1, RIGHT = +1)
+    // Earcup Center sits at (side * 3.45, -0.35, 0), axis aligned along ±X
+    // ----------------------------------------------------------------------------
+    const CUP_Y = -0.35;
+
+    [-1, 1].forEach((side) => {
+      const sideListKey = side === -1 ? 'leftParts' : 'rightParts';
+
+      // --- SUB-ASSEMBLY 3: Dual-Axis Machined Gimbal Yokes ---
+      const yokeSideGrp = new THREE.Group();
+      const yokeBasePos = new THREE.Vector3(side * 3.45, CUP_Y, 0);
+      yokeSideGrp.position.copy(yokeBasePos);
+      assemblyRegistry[3].group.add(yokeSideGrp);
+      assemblyRegistry[3][sideListKey].push({ obj: yokeSideGrp, basePos: yokeBasePos });
+
+      // Telescopic Stainless Rod extending up into Headband Cap
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.9, 16), matAccentMetal);
+      rod.position.set(side * 0.15, 1.65, 0);
+      registerMeshForPart(rod, 3);
+      yokeSideGrp.add(rod);
+
+      // Pivot Block
+      const pivotBlock = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.48), matAccentMetal);
+      pivotBlock.position.set(side * 0.15, 0.85, 0);
+      registerMeshForPart(pivotBlock, 3);
+      yokeSideGrp.add(pivotBlock);
+
+      // U-Shaped Gimbal Fork Arms gripping Earcup Front & Rear
+      const forkArcGeo = new THREE.TorusGeometry(1.78, 0.1, 14, 36, Math.PI);
+      const forkArc = new THREE.Mesh(forkArcGeo, matAccentMetal);
+      forkArc.rotation.y = Math.PI / 2;
+      forkArc.rotation.x = Math.PI;
+      forkArc.position.set(side * 0.15, 0.05, 0);
+      registerMeshForPart(forkArc, 3);
+      yokeSideGrp.add(forkArc);
+
+      // --- SUB-ASSEMBLY 4: Outer Acoustic Earcup Shells with CNC Vent Grille ---
+      const shellSideGrp = new THREE.Group();
+      const shellBasePos = new THREE.Vector3(side * 3.75, CUP_Y, 0);
+      shellSideGrp.position.copy(shellBasePos);
+      assemblyRegistry[4].group.add(shellSideGrp);
+      assemblyRegistry[4][sideListKey].push({ obj: shellSideGrp, basePos: shellBasePos });
+
+      // Main Sculpted Anodized Cup Housing (aligned along X axis via rotation.z = ±PI/2)
+      const cupCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.72, 0.72, 48), matShell);
+      cupCyl.rotation.z = -side * (Math.PI / 2);
+      cupCyl.scale.set(1.18, 1.0, 1.0); // Slightly oval ergonomic contour
+      registerMeshForPart(cupCyl, 4);
+      shellSideGrp.add(cupCyl);
+
+      // Chamfered Accent Bezel Ring
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.06, 16, 48), matAccentMetal);
+      bezel.rotation.y = Math.PI / 2;
+      bezel.scale.set(1.0, 1.18, 1.0);
+      bezel.position.x = side * 0.36;
+      registerMeshForPart(bezel, 4);
+      shellSideGrp.add(bezel);
+
+      // Outer CNC Hexagonal Acoustic Vent Grille Disc
+      const grilleDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.08, 40), matGrille);
+      grilleDisc.rotation.z = -side * (Math.PI / 2);
+      grilleDisc.scale.set(1.18, 1.0, 1.0);
+      grilleDisc.position.x = side * 0.35;
+      registerMeshForPart(grilleDisc, 4);
+      shellSideGrp.add(grilleDisc);
+
+      // --- SUB-ASSEMBLY 5: Internal Damping Chamber & Bass Reflex Ring ---
+      const dampSideGrp = new THREE.Group();
+      const dampBasePos = new THREE.Vector3(side * 3.42, CUP_Y, 0);
+      dampSideGrp.position.copy(dampBasePos);
+      assemblyRegistry[5].group.add(dampSideGrp);
+      assemblyRegistry[5][sideListKey].push({ obj: dampSideGrp, basePos: dampBasePos });
+
+      const baffleRing = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.58, 0.26, 40, 1, true), matDampingChamber);
+      baffleRing.rotation.z = -side * (Math.PI / 2);
+      baffleRing.scale.set(1.15, 1.0, 1.0);
+      registerMeshForPart(baffleRing, 5);
+      dampSideGrp.add(baffleRing);
+
+      const reflexPlate = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.56, 36), matDampingChamber);
+      reflexPlate.rotation.y = side * (Math.PI / 2);
+      reflexPlate.scale.set(1.0, 1.15, 1.0);
+      registerMeshForPart(reflexPlate, 5);
+      dampSideGrp.add(reflexPlate);
+
+      // --- SUB-ASSEMBLY 6: 50mm Beryllium-Coated Acoustic Driver Cones ---
+      const driverSideGrp = new THREE.Group();
+      const driverBasePos = new THREE.Vector3(side * 3.32, CUP_Y, 0);
+      driverSideGrp.position.copy(driverBasePos);
+      assemblyRegistry[6].group.add(driverSideGrp);
+      assemblyRegistry[6][sideListKey].push({ obj: driverSideGrp, basePos: driverBasePos });
+
+      // Conical W-Dome Diaphragm
+      const coneMesh = new THREE.Mesh(new THREE.ConeGeometry(0.96, 0.28, 36, 1, true), matBeryllium);
+      coneMesh.rotation.z = side * (Math.PI / 2);
+      registerMeshForPart(coneMesh, 6);
+      driverSideGrp.add(coneMesh);
+
+      // Center Beryllium Dust Cap Dome
+      const domeCap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), matBeryllium);
+      domeCap.rotation.z = -side * (Math.PI / 2);
+      domeCap.position.x = -side * 0.05;
+      registerMeshForPart(domeCap, 6);
+      driverSideGrp.add(domeCap);
+
+      // --- SUB-ASSEMBLY 7: N52 Neodymium Magnet Motor Assemblies ---
+      const magnetSideGrp = new THREE.Group();
+      const magnetBasePos = new THREE.Vector3(side * 3.52, CUP_Y, 0);
+      magnetSideGrp.position.copy(magnetBasePos);
+      assemblyRegistry[7].group.add(magnetSideGrp);
+      assemblyRegistry[7][sideListKey].push({ obj: magnetSideGrp, basePos: magnetBasePos });
+
+      const n52Ring = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.28, 32), matMagnetN52);
+      n52Ring.rotation.z = -side * (Math.PI / 2);
+      registerMeshForPart(n52Ring, 7);
+      magnetSideGrp.add(n52Ring);
+
+      const copperPole = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.36, 28), matCopperCoil);
+      copperPole.rotation.z = -side * (Math.PI / 2);
+      registerMeshForPart(copperPole, 7);
+      magnetSideGrp.add(copperPole);
+
+      // --- SUB-ASSEMBLY 8: Gold-Trace DSP Active Noise-Cancelling PCB Boards ---
+      const pcbSideGrp = new THREE.Group();
+      const pcbBasePos = new THREE.Vector3(side * 3.64, CUP_Y, 0);
+      pcbSideGrp.position.copy(pcbBasePos);
+      assemblyRegistry[8].group.add(pcbSideGrp);
+      assemblyRegistry[8][sideListKey].push({ obj: pcbSideGrp, basePos: pcbBasePos });
+
+      const pcbDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.06, 36), matPCB);
+      pcbDisc.rotation.z = -side * (Math.PI / 2);
+      registerMeshForPart(pcbDisc, 8);
+      pcbSideGrp.add(pcbDisc);
+
+      // Silicon ARM DSP Chip & Gold SMD Capacitors on PCB
+      const dspChip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.48, 0.48),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 })
+      );
+      dspChip.position.set(side * 0.05, 0.1, 0.1);
+      registerMeshForPart(dspChip, 8);
+      pcbSideGrp.add(dspChip);
+
+      for (let c = 0; c < 4; c++) {
+        const smd = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.1), matGoldContact);
+        smd.position.set(side * 0.05, -0.35 + c * 0.22, -0.35);
+        registerMeshForPart(smd, 8);
+        pcbSideGrp.add(smd);
+      }
+
+      // --- SUB-ASSEMBLY 9: Memory-Foam Ear Cushions + Detachable OFC Connectors ---
+      const cushionSideGrp = new THREE.Group();
+      const cushionBasePos = new THREE.Vector3(side * 3.12, CUP_Y, 0);
+      cushionSideGrp.position.copy(cushionBasePos);
+      assemblyRegistry[9].group.add(cushionSideGrp);
+      assemblyRegistry[9][sideListKey].push({ obj: cushionSideGrp, basePos: cushionBasePos });
+
+      // Plump Circumaural Memory-Foam Torus Cushion
+      const earPadGeo = new THREE.TorusGeometry(1.36, 0.38, 24, 48);
+      const earPadMesh = new THREE.Mesh(earPadGeo, matCushion);
+      earPadMesh.rotation.y = Math.PI / 2;
+      earPadMesh.scale.set(1.0, 1.18, 1.0);
+      registerMeshForPart(earPadMesh, 9);
+      cushionSideGrp.add(earPadMesh);
+
+      // Gold-Plated Detachable LEMO Audio Connector & Braided OFC Cable Stub at bottom of earcup
+      const jackPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.65, 16), matGoldContact);
+      jackPlug.position.set(side * 0.45, -2.05, 0.25);
+      jackPlug.rotation.z = side * 0.18;
+      registerMeshForPart(jackPlug, 9);
+      cushionSideGrp.add(jackPlug);
+
+      const cableStub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.85, 12), matCopperCoil);
+      cableStub.position.set(side * 0.56, -2.65, 0.25);
+      cableStub.rotation.z = side * 0.18;
+      registerMeshForPart(cableStub, 9);
+      cushionSideGrp.add(cableStub);
+    });
+
+    // 3D Axial Guide Lines inside Product Root (visible when exploded > 2%)
+    const axialGuideLines = new THREE.Group();
+    productRoot.add(axialGuideLines);
+
+    const guideMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.45 });
+    // Horizontal earcup acoustic axis line (-10 to +10 at Y = CUP_Y)
+    axialGuideLines.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-10.5, CUP_Y, 0), new THREE.Vector3(10.5, CUP_Y, 0)]),
+      guideMat
+    ));
+    // Vertical headband axis line (Y = 0 to Y = 9.5)
+    axialGuideLines.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 9.5, 0)]),
+      guideMat
+    ));
+    axialGuideLines.visible = false;
+
+    // ============================================================================
+    // 5. EXPLODED VIEW INTERPOLATOR & PART SELECTION HIGHLIGHT
+    // ============================================================================
+    const studioState = {
+      explodePct: 0,
+      goalExplodePct: 0,
+      autoPulseExplode: false,
+      selectedPartId: 6,
+      turntable: true,
+      wireframe: false,
+      xray: false,
+      showCallouts: true
+    };
+
+    function updateExplodedPositions(pct) {
+      const t = pct / 100.0;
+      axialGuideLines.visible = t > 0.02;
+
+      for (let id = 1; id <= 9; id++) {
+        const entry = assemblyRegistry[id];
+        const spec = entry.spec;
+
+        entry.topParts.forEach(({ obj, basePos }) => {
+          obj.position.set(basePos.x, basePos.y + spec.explodeY * t, basePos.z);
+        });
+
+        entry.leftParts.forEach(({ obj, basePos }) => {
+          obj.position.set(
+            basePos.x - spec.explodeX * t,
+            basePos.y + spec.explodeY * t,
+            basePos.z
+          );
+        });
+
+        entry.rightParts.forEach(({ obj, basePos }) => {
+          obj.position.set(
+            basePos.x + spec.explodeX * t,
+            basePos.y + spec.explodeY * t,
+            basePos.z
+          );
+        });
+      }
+    }
+
+    // Build Left BOM List & Floating Callout Badges
+    const bomListEl = document.getElementById('bom-parts-list');
+    const badgesWrapEl = document.getElementById('callout-badges-wrap');
+    const calloutSvgEl = document.getElementById('callout-svg');
+    const badgeDomMap = {};
+
+    function initBOMAndCallouts() {
+      bomListEl.innerHTML = '';
+      badgesWrapEl.innerHTML = '';
+      calloutSvgEl.innerHTML = '';
+
+      SUB_ASSEMBLIES.forEach((part) => {
+        // 1. BOM Sidebar Row
+        const row = document.createElement('div');
+        row.className = `part-row ${part.id === studioState.selectedPartId ? 'selected' : ''}`;
+        row.dataset.id = part.id;
+        row.innerHTML = `
+          <div class="p-left">
+            <span class="p-num">0${part.id}</span>
+            <span class="p-title">${part.shortName}</span>
+          </div>
+          <span class="p-mass">${part.mass}</span>
+        `;
+        row.addEventListener('click', () => selectSubAssembly(part.id));
+        bomListEl.appendChild(row);
+
+        // 2. Floating 3D Callout Badge + SVG Leader Line
+        const badge = document.createElement('div');
+        badge.className = `part-callout-badge ${part.id === studioState.selectedPartId ? 'selected' : ''}`;
+        badge.innerHTML = `<span class="badge-idx">0${part.id}</span><span>${part.shortName}</span>`;
+        badge.addEventListener('click', () => selectSubAssembly(part.id));
+        badgesWrapEl.appendChild(badge);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('stroke', part.id === studioState.selectedPartId ? '#00f0ff' : 'rgba(56, 189, 248, 0.5)');
+        line.setAttribute('stroke-width', part.id === studioState.selectedPartId ? '2' : '1.2');
+        line.setAttribute('stroke-dasharray', '3,3');
+        calloutSvgEl.appendChild(line);
+
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '3.5');
+        dot.setAttribute('fill', '#00f0ff');
+        calloutSvgEl.appendChild(dot);
+
+        badgeDomMap[part.id] = { badge, line, dot, spec: part };
+      });
+    }
+
+    function selectSubAssembly(partId) {
+      studioState.selectedPartId = partId;
+      const spec = SUB_ASSEMBLIES[partId - 1];
+
+      // Update Spec Inspector Sheet
+      document.getElementById('spec-badge-id').textContent = `SUB-ASSY #0${spec.id}`;
+      document.getElementById('spec-name').textContent = spec.name;
+      document.getElementById('spec-partno').textContent = spec.code;
+      document.getElementById('spec-mat').textContent = spec.material;
+      document.getElementById('spec-mass').textContent = spec.mass;
+      document.getElementById('spec-tol').textContent = spec.tolerance;
+      document.getElementById('spec-rating').textContent = spec.rating;
+
+      // Update active states in BOM list & Callouts
+      document.querySelectorAll('.part-row').forEach((r) => {
+        r.classList.toggle('selected', parseInt(r.dataset.id) === partId);
+      });
+      Object.values(badgeDomMap).forEach(({ badge, line, spec: s }) => {
+        const isSel = s.id === partId;
+        badge.classList.toggle('selected', isSel);
+        line.setAttribute('stroke', isSel ? '#00f0ff' : 'rgba(56, 189, 248, 0.45)');
+        line.setAttribute('stroke-width', isSel ? '2' : '1.2');
+      });
+    }
+
+    initBOMAndCallouts();
+    selectSubAssembly(6);
+
+    // Update 2D projected positions of floating callout badges & SVG leader lines
+    function updateCalloutsProjection() {
+      const calloutLayer = document.getElementById('callout-layer');
+      if (!studioState.showCallouts) {
+        calloutLayer.style.display = 'none';
+        return;
+      }
+      calloutLayer.style.display = 'block';
+
+      const t = studioState.explodePct / 100.0;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      Object.values(badgeDomMap).forEach(({ badge, line, dot, spec }) => {
+        // Compute current 3D anchor position including explosion offset & turntable rotation
+        const sideSign = spec.calloutAnchor.x < 0 ? -1 : spec.calloutAnchor.x > 0 ? 1 : 0;
+        const localAnchor = new THREE.Vector3(
+          spec.calloutAnchor.x + sideSign * spec.explodeX * t,
+          spec.calloutAnchor.y + spec.explodeY * t,
+          spec.calloutAnchor.z
+        );
+        const worldAnchor = productRoot.localToWorld(localAnchor.clone());
+        const projected = worldAnchor.clone().project(camera);
+
+        if (projected.z > 1) {
+          badge.style.display = 'none';
+          line.style.display = 'none';
+          dot.style.display = 'none';
+          return;
+        }
+
+        const ax = (projected.x * 0.5 + 0.5) * w;
+        const ay = (-(projected.y * 0.5) + 0.5) * h;
+
+        // Offset badge radially outward from screen center for clean non-overlapping layout
+        const dx = ax - w * 0.5;
+        const dy = ay - h * 0.48;
+        const bx = ax + (dx >= 0 ? 58 : -58);
+        const by = ay + (dy >= 0 ? 28 : -28);
+
+        badge.style.display = 'flex';
+        badge.style.left = `${bx}px`;
+        badge.style.top = `${by}px`;
+
+        line.style.display = 'block';
+        line.setAttribute('x1', ax);
+        line.setAttribute('y1', ay);
+        line.setAttribute('x2', bx);
+        line.setAttribute('y2', by);
+
+        dot.style.display = 'block';
+        dot.setAttribute('cx', ax);
+        dot.setAttribute('cy', ay);
+      });
+    }
+
+    // Raycaster for clicking directly on 3D parts in viewport
+    const raycaster = new THREE.Raycaster();
+    const mouseVec = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('mouseup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist < 5 && e.button === 0) {
+        mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseVec, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.partId) {
+          selectSubAssembly(hits[0].object.userData.partId);
+        }
+      }
+    });
+
+    // ============================================================================
+    // 6. REAL 3D CAD EXPORTERS (.OBJ AND ASCII .STL)
+    // ============================================================================
+    function showExportToast(msg) {
+      const toast = document.getElementById('export-toast');
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      setTimeout(() => { toast.style.opacity = '0'; }, 3800);
+    }
+
+    function triggerFileDownload(filename, contentStr) {
+      const blob = new Blob([contentStr], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // 6.1 Export Valid Wavefront .OBJ File (Preserving 9 Sub-Assembly Groups & Current Explosion State)
+    function exportWavefrontOBJ() {
+      productRoot.updateMatrixWorld(true);
+      let objLines = [
+        '# ARGON-X1 Studio Reference Headphones - Parametric 3D CAD Export',
+        `# Exploded View State: ${studioState.explodePct.toFixed(1)}%`,
+        '# Generated by ARGON-X1 Three.js CAD Studio',
+        ''
+      ];
+
+      let vertexOffset = 1;
+      let totalVerts = 0;
+      let totalFaces = 0;
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const normalMatrix = new THREE.Matrix3();
+
+      for (let id = 1; id <= 9; id++) {
+        const subGroup = assemblyRegistry[id].group;
+        objLines.push(`o ${subGroup.name}`);
+
+        subGroup.traverse((child) => {
+          if (!child.isMesh || !child.geometry) return;
+          const geom = child.geometry;
+          const posAttr = geom.attributes.position;
+          const normAttr = geom.attributes.normal;
+          const indexAttr = geom.index;
+          if (!posAttr) return;
+
+          normalMatrix.getNormalMatrix(child.matrixWorld);
+
+          for (let i = 0; i < posAttr.count; i++) {
+            v.fromBufferAttribute(posAttr, i).applyMatrix4(child.matrixWorld);
+            objLines.push(`v ${v.x.toFixed(5)} ${v.y.toFixed(5)} ${v.z.toFixed(5)}`);
+            totalVerts++;
+          }
+
+          if (normAttr) {
+            for (let i = 0; i < normAttr.count; i++) {
+              n.fromBufferAttribute(normAttr, i).applyMatrix3(normalMatrix).normalize();
+              objLines.push(`vn ${n.x.toFixed(5)} ${n.y.toFixed(5)} ${n.z.toFixed(5)}`);
+            }
+          }
+
+          if (indexAttr) {
+            for (let i = 0; i < indexAttr.count; i += 3) {
+              const a = indexAttr.getX(i) + vertexOffset;
+              const b = indexAttr.getX(i + 1) + vertexOffset;
+              const c = indexAttr.getX(i + 2) + vertexOffset;
+              objLines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
+              totalFaces++;
+            }
+          } else {
+            for (let i = 0; i < posAttr.count; i += 3) {
+              const a = i + vertexOffset;
+              const b = i + 1 + vertexOffset;
+              const c = i + 2 + vertexOffset;
+              objLines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
+              totalFaces++;
+            }
+          }
+
+          vertexOffset += posAttr.count;
+        });
+      }
+
+      const fileName = `ARGON_X1_Headphones_${Math.round(studioState.explodePct)}pct.obj`;
+      triggerFileDownload(fileName, objLines.join('\n'));
+      showExportToast(`✓ EXPORTED ${fileName} (${totalVerts.toLocaleString()} Vertices • ${totalFaces.toLocaleString()} Triangles)`);
+    }
+
+    // 6.2 Export Valid ASCII .STL File for 3D Printing & Slicers
+    function exportASCIISTL() {
+      productRoot.updateMatrixWorld(true);
+      let stlLines = ['solid ARGON_X1_Headphones'];
+      let totalTriangles = 0;
+
+      const va = new THREE.Vector3();
+      const vb = new THREE.Vector3();
+      const vc = new THREE.Vector3();
+      const cb = new THREE.Vector3();
+      const ab = new THREE.Vector3();
+
+      productRoot.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const geom = child.geometry;
+        const posAttr = geom.attributes.position;
+        const indexAttr = geom.index;
+        if (!posAttr) return;
+
+        const writeTri = (ia, ib, ic) => {
+          va.fromBufferAttribute(posAttr, ia).applyMatrix4(child.matrixWorld);
+          vb.fromBufferAttribute(posAttr, ib).applyMatrix4(child.matrixWorld);
+          vc.fromBufferAttribute(posAttr, ic).applyMatrix4(child.matrixWorld);
+
+          cb.subVectors(vc, vb);
+          ab.subVectors(va, vb);
+          cb.cross(ab).normalize();
+
+          stlLines.push(`  facet normal ${cb.x.toFixed(5)} ${cb.y.toFixed(5)} ${cb.z.toFixed(5)}`);
+          stlLines.push('    outer loop');
+          stlLines.push(`      vertex ${va.x.toFixed(5)} ${va.y.toFixed(5)} ${va.z.toFixed(5)}`);
+          stlLines.push(`      vertex ${vb.x.toFixed(5)} ${vb.y.toFixed(5)} ${vb.z.toFixed(5)}`);
+          stlLines.push(`      vertex ${vc.x.toFixed(5)} ${vc.y.toFixed(5)} ${vc.z.toFixed(5)}`);
+          stlLines.push('    endloop');
+          stlLines.push('  endfacet');
+          totalTriangles++;
+        };
+
+        if (indexAttr) {
+          for (let i = 0; i < indexAttr.count; i += 3) {
+            writeTri(indexAttr.getX(i), indexAttr.getX(i + 1), indexAttr.getX(i + 2));
+          }
+        } else {
+          for (let i = 0; i < posAttr.count; i += 3) {
+            writeTri(i, i + 1, i + 2);
+          }
+        }
+      });
+
+      stlLines.push('endsolid ARGON_X1_Headphones');
+      const fileName = `ARGON_X1_Headphones_${Math.round(studioState.explodePct)}pct.stl`;
+      triggerFileDownload(fileName, stlLines.join('\n'));
+      showExportToast(`✓ EXPORTED ${fileName} (${totalTriangles.toLocaleString()} STL Facets)`);
+    }
+
+    // ============================================================================
+    // 7. PBR FINISHES, LIGHTING & CAMERA ORBIT HANDLERS
+    // ============================================================================
+    const SHELL_PRESETS = {
+      titanium: { name: 'Brushed Titanium', color: 0x94a3b8, metal: 0.86, rough: 0.24 },
+      carbon:   { name: 'Stealth Carbon',   color: 0x18202c, metal: 0.45, rough: 0.42 },
+      cyan:     { name: 'Cyber Cyan',       color: 0x00c8e8, metal: 0.82, rough: 0.22 },
+      gold:     { name: 'Champagne Gold',   color: 0xd4af37, metal: 0.90, rough: 0.20 },
+      crimson:  { name: 'Crimson Racing',   color: 0xb91c1c, metal: 0.80, rough: 0.25 }
+    };
+
+    const ACCENT_PRESETS = {
+      chrome:   { name: 'Polished Chrome',  color: 0xf1f5f9, metal: 0.96, rough: 0.10 },
+      gunmetal: { name: 'Satin Gunmetal',   color: 0x334155, metal: 0.88, rough: 0.25 },
+      gold24k:  { name: '24K Royal Gold',   color: 0xfbbf24, metal: 0.95, rough: 0.14 },
+      copper:   { name: 'Artisan Copper',   color: 0xea580c, metal: 0.92, rough: 0.18 }
+    };
+
+    const CUSHION_PRESETS = {
+      midnight:  { name: 'Midnight Leather', color: 0x111827, rough: 0.72 },
+      alcantara: { name: 'Grey Alcantara',   color: 0x334155, rough: 0.92 },
+      tan:       { name: 'Cognac Tan',       color: 0x853a16, rough: 0.68 }
+    };
+
+    document.querySelectorAll('#shell-swatches .pbr-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#shell-swatches .pbr-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = SHELL_PRESETS[btn.dataset.shell];
+        matShell.color.setHex(p.color);
+        matShell.metalness = p.metal;
+        matShell.roughness = p.rough;
+        document.getElementById('lbl-shell-finish').textContent = p.name;
+      });
+    });
+
+    document.querySelectorAll('#accent-swatches .pbr-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#accent-swatches .pbr-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = ACCENT_PRESETS[btn.dataset.accent];
+        matAccentMetal.color.setHex(p.color);
+        matAccentMetal.metalness = p.metal;
+        matAccentMetal.roughness = p.rough;
+        document.getElementById('lbl-accent-finish').textContent = p.name;
+      });
+    });
+
+    document.querySelectorAll('#cushion-swatches .pbr-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#cushion-swatches .pbr-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = CUSHION_PRESETS[btn.dataset.cushion];
+        matCushion.color.setHex(p.color);
+        matCushion.roughness = p.rough;
+        document.getElementById('lbl-cushion-finish').textContent = p.name;
+      });
+    });
+
+    // 3-Point Studio Lighting Sliders
+    document.getElementById('slider-key').addEventListener('input', (e) => {
+      keyLight.intensity = parseFloat(e.target.value);
+      document.getElementById('val-key').textContent = keyLight.intensity.toFixed(2);
+    });
+    document.getElementById('slider-fill').addEventListener('input', (e) => {
+      fillLight.intensity = parseFloat(e.target.value);
+      document.getElementById('val-fill').textContent = fillLight.intensity.toFixed(2);
+    });
+    document.getElementById('slider-rim').addEventListener('input', (e) => {
+      rimLight.intensity = parseFloat(e.target.value);
+      document.getElementById('val-rim').textContent = rimLight.intensity.toFixed(2);
+    });
+    document.getElementById('slider-temp').addEventListener('input', (e) => {
+      const k = parseInt(e.target.value);
+      document.getElementById('val-temp').textContent = `${k}K`;
+      document.getElementById('lbl-kelvin').textContent = `${k}K`;
+      const norm = (k - 3200) / (7500 - 3200);
+      const warm = new THREE.Color(0xffb46b);
+      const cool = new THREE.Color(0xdbeafe);
+      keyLight.color.copy(warm).lerp(cool, norm);
+    });
+
+    // Top Action Toggles
+    document.getElementById('btn-turntable').addEventListener('click', (e) => {
+      studioState.turntable = !studioState.turntable;
+      e.currentTarget.classList.toggle('active', studioState.turntable);
+      e.currentTarget.textContent = studioState.turntable ? '↻ TURNTABLE: ON' : '↻ TURNTABLE: OFF';
+    });
+
+    document.getElementById('btn-wireframe').addEventListener('click', (e) => {
+      studioState.wireframe = !studioState.wireframe;
+      e.currentTarget.classList.toggle('active', studioState.wireframe);
+      [matShell, matAccentMetal, matCushion, matDampingChamber, matBeryllium, matMagnetN52].forEach((m) => {
+        m.wireframe = studioState.wireframe;
+      });
+    });
+
+    document.getElementById('btn-xray').addEventListener('click', (e) => {
+      studioState.xray = !studioState.xray;
+      e.currentTarget.classList.toggle('active', studioState.xray);
+      [matShell, matGrille, matCushion, matDampingChamber].forEach((m) => {
+        m.transparent = studioState.xray;
+        m.opacity = studioState.xray ? 0.26 : 1.0;
+        m.needsUpdate = true;
+      });
+    });
+
+    document.getElementById('btn-callouts').addEventListener('click', (e) => {
+      studioState.showCallouts = !studioState.showCallouts;
+      e.currentTarget.classList.toggle('active', studioState.showCallouts);
+      e.currentTarget.textContent = studioState.showCallouts ? '⌖ CALLOUTS: ON' : '⌖ CALLOUTS: OFF';
+    });
+
+    document.getElementById('btn-export-obj').addEventListener('click', exportWavefrontOBJ);
+    document.getElementById('btn-export-stl').addEventListener('click', exportASCIISTL);
+
+    // Exploded View Slider & Presets
+    const explodeSlider = document.getElementById('explode-slider');
+    explodeSlider.addEventListener('input', (e) => {
+      studioState.autoPulseExplode = false;
+      document.getElementById('btn-animate-explode').classList.remove('active');
+      studioState.goalExplodePct = parseFloat(e.target.value);
+    });
+
+    document.querySelectorAll('.explode-ticks span').forEach((el) => {
+      el.addEventListener('click', () => {
+        studioState.autoPulseExplode = false;
+        document.getElementById('btn-animate-explode').classList.remove('active');
+        studioState.goalExplodePct = parseFloat(el.dataset.exp);
+        explodeSlider.value = studioState.goalExplodePct;
+      });
+    });
+
+    document.getElementById('btn-animate-explode').addEventListener('click', (e) => {
+      studioState.autoPulseExplode = !studioState.autoPulseExplode;
+      e.currentTarget.classList.toggle('active', studioState.autoPulseExplode);
+    });
+
+    // Camera Orbit Controller
+    const orbit = {
+      theta: 0.45,
+      phi: 1.35,
+      radius: 17.5,
+      goalTheta: 0.45,
+      goalPhi: 1.35,
+      goalRadius: 17.5,
+      isDragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) orbit.isDragging = true;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { orbit.isDragging = false; });
+    renderer.domElement.addEventListener('mousemove', (e) => {
+      if (!orbit.isDragging) return;
+      const dx = e.clientX - orbit.lastX;
+      const dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      orbit.goalTheta -= dx * 0.007;
+      orbit.goalPhi = Math.max(0.2, Math.min(Math.PI - 0.2, orbit.goalPhi - dy * 0.007));
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbit.goalRadius = Math.max(8, Math.min(34, orbit.goalRadius * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ============================================================================
+    // 8. MAIN STUDIO RENDER LOOP
+    // ============================================================================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      // Auto-pulse explosion if enabled
+      if (studioState.autoPulseExplode) {
+        studioState.goalExplodePct = (Math.sin(now * 0.0016) * 0.5 + 0.5) * 100;
+        explodeSlider.value = studioState.goalExplodePct;
+      }
+
+      // Smoothly damp exploded percentage
+      studioState.explodePct += (studioState.goalExplodePct - studioState.explodePct) * 0.12;
+      document.getElementById('explode-pct-readout').textContent = `${Math.round(studioState.explodePct)}%`;
+      updateExplodedPositions(studioState.explodePct);
+
+      // Turntable rotation
+      if (studioState.turntable && !orbit.isDragging) {
+        productRoot.rotation.y += dt * 0.32;
+      }
+
+      // Camera damping
+      orbit.theta += (orbit.goalTheta - orbit.theta) * 0.14;
+      orbit.phi += (orbit.goalPhi - orbit.phi) * 0.14;
+      orbit.radius += (orbit.goalRadius - orbit.radius) * 0.14;
+
+      camera.position.set(
+        orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+        orbit.radius * Math.cos(orbit.phi) + 0.6,
+        orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+      );
+      camera.lookAt(0, 0.4, 0);
+
+      updateCalloutsProjection();
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

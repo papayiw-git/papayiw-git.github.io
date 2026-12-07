@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  นกกระทุงสีน้ำตาลปั่นจักรยาน : SVG เขียนมือไฟล์เดียว ล้วนเป็นเวกเตอร์ ไม่พึ่งไฟล์ภายนอกและไม่มีโค้ดที่รันได้
+
+  การตัดสินใจที่โจทย์ไม่ได้ระบุชัด
+  1. ทิศทาง: จักรยานหันไปทางขวา ผู้ชมจึงเห็นด้านขวาของจักรยาน (ฝั่งโซ่) และด้านขวาของนก
+     ดังนั้น right-foot คือตีนข้างใกล้ (บันไดหน้า-ล่าง) ส่วน left-foot คือตีนข้างไกล (บันไดหลัง-บน)
+  2. การซ้อนชั้น: กลุ่ม #bicycle วาดก่อน #pelican เพื่อให้ id ไม่ปะปนกัน
+     ขาและปีกข้างไกลอยู่ใน #pelican แต่ถูกตัดด้วย clipPath แบบ evenodd ซ้อน 3 ชั้น
+     (ท่อบน/แฮนด์/เบาะ, ท่อนั่ง, ใบจาน) จึงหายไปตรงที่ชิ้นส่วนจักรยานบังอยู่ = อยู่หลังเฟรมจริง ๆ
+     ขาข้างใกล้วาดทับเฟรม ส่วนขาจานและบันไดข้างไกลวาดก่อนล้อ เฟรม และใบจานในกลุ่ม #bicycle
+     ใช้ clipPath แทน mask เพื่อไม่ต้องมีสีขาว/ดำของ mask ปนในจำนวนสี
+  3. เรขาคณิต: ล้อรัศมีเท่ากัน (ยาง r=74) ดุมหลัง (235,442) ดุมหน้า (545,442) พื้นที่ y=520
+     ล้อละ 16 ซี่ ลากจากดุม (r=7) ถึงขอบล้อ (r=65)
+     กะโหลก (382,452) ขาจานยาว 31 ทำมุม 40 และ 220 องศา บันได (405.7,471.9) กับ (358.3,432.1)
+     โซ่เป็นเส้นสัมผัสร่วมนอกที่คำนวณจริงระหว่างใบจาน r=25 กับเฟืองหลัง r=10
+  4. สี 10 สี: ฟ้า, ขาว, เหลืองอ่อน, เทาอมน้ำตาล, น้ำตาลเข้ม, หมึก, ส้ม, เขียวเป็ด, เขียวกก, ส้มอมชมพู
+     (ใช้ opacity ของสีเดิมเพื่อเงา/ความเร็ว ไม่เพิ่มสีใหม่) เส้นขอบหลักหนา 3 ทั้งภาพ
+  5. สีหน้า: คิ้วขมวดเอียงลง (ออกแรง) + มุมปากยิ้ม แก้มแดง และหยดเหงื่อ (สนุกแต่เหนื่อย)
+  6. การเคลื่อนไหว: เส้นความเร็ว ฝุ่นหลังล้อ และเส้นเบลอโค้งในล้อ ไม่มีแอนิเมชัน
+  7. Test hook: โจทย์นี้ห้ามมี script และไม่ได้กำหนดชื่อ hook ใดไว้ จึงไม่มี window.benchProbe /
+     window.benchControl (ทำไม่ได้โดยไม่ผิดกฎ) ให้ตรวจผ่านโครงสร้าง DOM แทน: ทุก id ที่โจทย์กำหนด
+     (bicycle, front-wheel, rear-wheel, frame, chain, pelican, bill, pouch, left-foot, right-foot) มีอยู่จริง
+  8. ขนาดจอ: ไม่กำหนด width/height ตายตัว ใช้ viewBox + preserveAspectRatio จึงย่อขยายพอดีทั้ง
+     1280x800 และ 390x844 โดยไม่เลื่อนแนวนอน
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc" preserveAspectRatio="xMidYMid meet">
+  <title id="title">นกกระทุงสีน้ำตาลปั่นจักรยาน</title>
+  <desc id="desc">นกกระทุงสีน้ำตาลหัวขาวกระหม่อมเหลืองอ่อน นั่งบนเบาะจักรยาน ตีนพังผืดสีส้มวางบนบันได ปลายปีกจับแฮนด์ ปั่นไปบนถนนริมกก</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#CFE7EC"/>
+      <stop offset="1" stop-color="#FFFDF6"/>
+    </linearGradient>
+
+    <!-- รูปทรงชิ้นส่วนที่ใช้ซ้ำด้วย <use> -->
+    <path id="frame-tubes" d="M235,442 L382,452 M382,452 L356,368 M356,368 L235,442 M356,368 L513,366 M382,452 L520,392 M356,368 L350,342"/>
+    <path id="head-tube" d="M512,360 L522,398"/>
+    <path id="fork-blade" d="M521,394 Q529,424 545,442"/>
+    <path id="cockpit" d="M512,362 L508,345 L521,341 M519,341 C507,335 494,331 476,331"/>
+    <path id="near-crank-arm" d="M382,452 L405.7,471.9"/>
+    <path id="saddle-shape" d="M324,336 Q344,326 374,333 Q379,339 368,342 L332,342 Q321,341 324,336 Z"/>
+
+    <!-- ซ่อนส่วนข้างไกลของนกที่อยู่หลังจักรยาน: clipPath แบบ evenodd = ทั้งภาพลบรูหนึ่งชุด
+         ซ้อนกลุ่ม 3 ชั้นเพื่อได้ "ทั้งภาพลบทุกรู" แม้รูจะซ้อนกัน (ไม่ใช้ mask จึงไม่มีสีขาว/ดำเพิ่มเข้ามา) -->
+    <clipPath id="hide-behind-top" clipPathUnits="userSpaceOnUse">
+      <!-- รู: ท่อบน, แฮนด์+ปลอก, เบาะ -->
+      <path clip-rule="evenodd" d="M0,0 H800 V600 H0 Z M380,361.2 L513,359.5 L513,372.5 L380,374.2 Z M462,325 L500,325 L500,338 L462,338 Z M324,336 Q344,326 374,333 Q379,339 368,342 L332,342 Q321,341 324,336 Z"/>
+    </clipPath>
+    <clipPath id="hide-behind-seat-tube" clipPathUnits="userSpaceOnUse">
+      <!-- รู: ท่อนั่ง (หนา 13 รวมขอบ) -->
+      <path clip-rule="evenodd" d="M0,0 H800 V600 H0 Z M390.1,456.3 L360.3,359.9 L347.9,363.7 L377.7,460.1 Z"/>
+    </clipPath>
+    <clipPath id="hide-behind-chainring" clipPathUnits="userSpaceOnUse">
+      <!-- รู: ใบจานรวมฟัน r=29 -->
+      <path clip-rule="evenodd" d="M0,0 H800 V600 H0 Z M353,452 A29,29 0 1 0 411,452 A29,29 0 1 0 353,452 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- ===================== ฉากหลัง ===================== -->
+  <g id="background">
+    <rect x="0" y="0" width="800" height="600" fill="url(#sky)"/>
+
+    <g id="clouds" fill="#FFFDF6">
+      <path d="M92,128 Q96,104 122,108 Q134,84 162,94 Q184,82 200,104 Q224,104 222,128 Z"/>
+      <path d="M560,92 Q563,74 584,77 Q594,58 616,66 Q634,56 646,74 Q666,74 664,92 Z"/>
+      <path d="M690,170 Q692,158 706,160 Q714,148 728,154 Q742,150 746,166 Q756,168 754,178 L690,178 Z" opacity="0.8"/>
+    </g>
+
+    <!-- พื้นถนนดินทราย -->
+    <rect x="0" y="520" width="800" height="80" fill="#F4DF8E"/>
+    <line x1="0" y1="520" x2="800" y2="520" stroke="#2E3640" stroke-width="3"/>
+    <g stroke="#8D7B69" stroke-width="3" stroke-linecap="round" opacity="0.55">
+      <line x1="40" y1="560" x2="90" y2="560"/>
+      <line x1="200" y1="560" x2="250" y2="560"/>
+      <line x1="360" y1="560" x2="410" y2="560"/>
+      <line x1="520" y1="560" x2="570" y2="560"/>
+      <line x1="680" y1="560" x2="730" y2="560"/>
+    </g>
+
+    <!-- ต้นกก -->
+    <g id="reeds" stroke-linecap="round">
+      <g stroke="#8DB36B" stroke-width="3" fill="none">
+        <path d="M706,522 Q702,470 712,420"/>
+        <path d="M724,522 Q726,460 718,402"/>
+        <path d="M742,522 Q746,474 760,436"/>
+        <path d="M760,522 Q770,488 790,462"/>
+        <path d="M690,522 Q680,490 664,470"/>
+        <path d="M30,522 Q26,480 36,446"/>
+        <path d="M48,522 Q52,472 44,430"/>
+        <path d="M64,522 Q74,492 90,474"/>
+        <path d="M16,522 Q8,500 -4,488"/>
+      </g>
+      <g fill="#8DB36B">
+        <path d="M698,522 Q700,486 684,452 Q704,480 708,522 Z"/>
+        <path d="M748,522 Q756,492 782,480 Q760,500 756,522 Z"/>
+        <path d="M38,522 Q40,488 22,462 Q46,486 46,522 Z"/>
+      </g>
+      <g fill="#594A3E" stroke="#2E3640" stroke-width="3">
+        <rect x="706.5" y="398" width="11" height="28" rx="5.5" transform="rotate(10 712 412)"/>
+        <rect x="712.5" y="380" width="11" height="28" rx="5.5" transform="rotate(-6 718 394)"/>
+        <rect x="38.5" y="408" width="11" height="28" rx="5.5" transform="rotate(-4 44 422)"/>
+      </g>
+    </g>
+
+    <!-- เงาใต้จักรยาน -->
+    <ellipse cx="392" cy="523" rx="200" ry="7" fill="#2E3640" opacity="0.14"/>
+  </g>
+
+  <!-- ===================== สัญญาณการเคลื่อนไหว ===================== -->
+  <g id="motion-lines" stroke-linecap="round" fill="none">
+    <g stroke="#FFFDF6" stroke-width="5">
+      <line x1="150" y1="250" x2="262" y2="250"/>
+      <line x1="112" y1="282" x2="238" y2="282"/>
+      <line x1="170" y1="314" x2="274" y2="314"/>
+    </g>
+    <g stroke="#2E3640" stroke-width="3" opacity="0.22">
+      <line x1="70" y1="392" x2="140" y2="392"/>
+      <line x1="40" y1="430" x2="132" y2="430"/>
+      <line x1="84" y1="468" x2="140" y2="468"/>
+    </g>
+    <!-- ฝุ่นที่ล้อหลังเตะขึ้นมา -->
+    <g fill="#FFFDF6" stroke="#8D7B69" stroke-width="3" opacity="0.85">
+      <circle cx="140" cy="510" r="9"/>
+      <circle cx="118" cy="504" r="6"/>
+      <circle cx="100" cy="512" r="4"/>
+    </g>
+  </g>
+
+  <!-- ===================== จักรยาน ===================== -->
+  <g id="bicycle" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- ขาจานและบันไดข้างไกล (อยู่หลังทุกอย่าง) -->
+    <g id="far-crank">
+      <line x1="382" y1="452" x2="358.3" y2="432.1" stroke="#2E3640" stroke-width="7"/>
+      <rect id="far-pedal" x="346.3" y="428.6" width="24" height="7" rx="2" fill="#594A3E" stroke="#2E3640" stroke-width="3"/>
+    </g>
+
+    <g id="rear-wheel">
+      <circle cx="235" cy="442" r="74" fill="none" stroke="#2E3640" stroke-width="9"/>
+      <circle cx="235" cy="442" r="67" fill="none" stroke="#8D7B69" stroke-width="3"/>
+      <g id="rear-spokes" stroke="#2E3640" stroke-width="1.5" opacity="0.85">
+        <line x1="242.0" y1="442.0" x2="300.0" y2="442.0"/>
+        <line x1="241.5" y1="444.7" x2="295.1" y2="466.9"/>
+        <line x1="239.9" y1="446.9" x2="281.0" y2="488.0"/>
+        <line x1="237.7" y1="448.5" x2="259.9" y2="502.1"/>
+        <line x1="235.0" y1="449.0" x2="235.0" y2="507.0"/>
+        <line x1="232.3" y1="448.5" x2="210.1" y2="502.1"/>
+        <line x1="230.1" y1="446.9" x2="189.0" y2="488.0"/>
+        <line x1="228.5" y1="444.7" x2="174.9" y2="466.9"/>
+        <line x1="228.0" y1="442.0" x2="170.0" y2="442.0"/>
+        <line x1="228.5" y1="439.3" x2="174.9" y2="417.1"/>
+        <line x1="230.1" y1="437.1" x2="189.0" y2="396.0"/>
+        <line x1="232.3" y1="435.5" x2="210.1" y2="381.9"/>
+        <line x1="235.0" y1="435.0" x2="235.0" y2="377.0"/>
+        <line x1="237.7" y1="435.5" x2="259.9" y2="381.9"/>
+        <line x1="239.9" y1="437.1" x2="281.0" y2="396.0"/>
+        <line x1="241.5" y1="439.3" x2="295.1" y2="417.1"/>
+      </g>
+      <!-- เบลอการหมุน -->
+      <path d="M187,410 A58,58 0 0 1 228,385" fill="none" stroke="#FFFDF6" stroke-width="4" opacity="0.7"/>
+      <path d="M282,474 A58,58 0 0 1 242,499" fill="none" stroke="#FFFDF6" stroke-width="4" opacity="0.7"/>
+      <circle id="rear-hub" cx="235" cy="442" r="7" fill="#FFFDF6" stroke="#2E3640" stroke-width="3"/>
+    </g>
+
+    <g id="front-wheel">
+      <circle cx="545" cy="442" r="74" fill="none" stroke="#2E3640" stroke-width="9"/>
+      <circle cx="545" cy="442" r="67" fill="none" stroke="#8D7B69" stroke-width="3"/>
+      <g id="front-spokes" stroke="#2E3640" stroke-width="1.5" opacity="0.85">
+        <line x1="551.9" y1="443.4" x2="608.8" y2="454.7"/>
+        <line x1="550.8" y1="445.9" x2="599.0" y2="478.1"/>
+        <line x1="548.9" y1="447.8" x2="581.1" y2="496.0"/>
+        <line x1="546.4" y1="448.9" x2="557.7" y2="505.8"/>
+        <line x1="543.6" y1="448.9" x2="532.3" y2="505.8"/>
+        <line x1="541.1" y1="447.8" x2="508.9" y2="496.0"/>
+        <line x1="539.2" y1="445.9" x2="491.0" y2="478.1"/>
+        <line x1="538.1" y1="443.4" x2="481.2" y2="454.7"/>
+        <line x1="538.1" y1="440.6" x2="481.2" y2="429.3"/>
+        <line x1="539.2" y1="438.1" x2="491.0" y2="405.9"/>
+        <line x1="541.1" y1="436.2" x2="508.9" y2="388.0"/>
+        <line x1="543.6" y1="435.1" x2="532.3" y2="378.2"/>
+        <line x1="546.4" y1="435.1" x2="557.7" y2="378.2"/>
+        <line x1="548.9" y1="436.2" x2="581.1" y2="388.0"/>
+        <line x1="550.8" y1="438.1" x2="599.0" y2="405.9"/>
+        <line x1="551.9" y1="440.6" x2="608.8" y2="429.3"/>
+      </g>
+      <path d="M497,410 A58,58 0 0 1 538,385" fill="none" stroke="#FFFDF6" stroke-width="4" opacity="0.7"/>
+      <path d="M592,474 A58,58 0 0 1 552,499" fill="none" stroke="#FFFDF6" stroke-width="4" opacity="0.7"/>
+      <circle id="front-hub" cx="545" cy="442" r="7" fill="#FFFDF6" stroke="#2E3640" stroke-width="3"/>
+    </g>
+
+    <!-- เฟืองหลัง (อยู่ฝั่งโซ่ ด้านนอกตะเกียบหลัง) -->
+    <g id="rear-cog">
+      <circle cx="235" cy="442" r="11" fill="none" stroke="#2E3640" stroke-width="4" stroke-dasharray="2.5 2" stroke-linecap="butt"/>
+      <circle cx="235" cy="442" r="8.5" fill="#8D7B69" stroke="#2E3640" stroke-width="2"/>
+      <circle cx="235" cy="442" r="3" fill="#FFFDF6"/>
+    </g>
+
+    <!-- เฟรมรูปเพชร: chain stay, ท่อนั่ง, seat stay, ท่อบน, ท่อล่าง + หลักอาน -->
+    <g id="frame" fill="none">
+      <use href="#frame-tubes" stroke="#2E3640" stroke-width="12"/>
+      <use href="#frame-tubes" stroke="#2F8F8A" stroke-width="6"/>
+      <g id="fork">
+        <use href="#fork-blade" stroke="#2E3640" stroke-width="10"/>
+        <use href="#fork-blade" stroke="#2F8F8A" stroke-width="4"/>
+      </g>
+      <g id="head-tube-part">
+        <use href="#head-tube" stroke="#2E3640" stroke-width="14"/>
+        <use href="#head-tube" stroke="#2F8F8A" stroke-width="8"/>
+      </g>
+      <!-- ข้อต่อ: กะโหลก, ข้อต่อท่อนั่ง, ดรอปเอาต์ -->
+      <circle cx="356" cy="368" r="5" fill="#2F8F8A" stroke="#2E3640" stroke-width="3"/>
+      <circle cx="382" cy="452" r="8" fill="#2F8F8A" stroke="#2E3640" stroke-width="3"/>
+    </g>
+
+    <!-- เบาะบนหลักอาน -->
+    <g id="saddle">
+      <use href="#saddle-shape" fill="#594A3E" stroke="#2E3640" stroke-width="3"/>
+    </g>
+
+    <!-- คอแฮนด์และแฮนด์ -->
+    <g id="handlebar" fill="none">
+      <use href="#cockpit" stroke="#2E3640" stroke-width="5"/>
+      <line id="grip" x1="470" y1="331" x2="486" y2="331" stroke="#594A3E" stroke-width="8"/>
+    </g>
+
+    <!-- ใบจาน -->
+    <g id="chainring">
+      <circle cx="382" cy="452" r="27" fill="none" stroke="#2E3640" stroke-width="4" stroke-dasharray="3 2.6" stroke-linecap="butt"/>
+      <circle cx="382" cy="452" r="24" fill="#FFFDF6" stroke="#2E3640" stroke-width="3"/>
+      <circle cx="382" cy="452" r="14" fill="none" stroke="#8D7B69" stroke-width="3"/>
+    </g>
+
+    <!-- โซ่: เส้นสัมผัสร่วมนอกระหว่างใบจาน (r=25) กับเฟืองหลัง (r=10) -->
+    <path id="chain" d="M381.1,427 L234.7,432 A10,10 0 0 0 233.3,451.9 L377.8,476.6 A25,25 0 1 0 381.1,427 Z" fill="none" stroke="#2E3640" stroke-width="3" stroke-dasharray="4 2" stroke-linecap="butt"/>
+
+    <!-- ขาจานและบันไดข้างใกล้ -->
+    <g id="near-crank">
+      <use href="#near-crank-arm" stroke="#2E3640" stroke-width="7"/>
+      <circle cx="382" cy="452" r="5" fill="#8D7B69" stroke="#2E3640" stroke-width="2"/>
+      <rect id="near-pedal" x="393.7" y="468.4" width="24" height="7" rx="2" fill="#594A3E" stroke="#2E3640" stroke-width="3"/>
+    </g>
+  </g>
+
+  <!-- ===================== นกกระทุง ===================== -->
+  <g id="pelican" stroke="#2E3640" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- ส่วนข้างไกล: ตัดส่วนที่อยู่หลังท่อเฟรม ใบจาน แฮนด์ ด้วย clipPath ซ้อน 3 ชั้น -->
+    <g id="far-side" clip-path="url(#hide-behind-top)">
+    <g clip-path="url(#hide-behind-seat-tube)">
+    <g clip-path="url(#hide-behind-chainring)">
+      <g id="far-leg">
+        <path d="M382,326 L417,385" fill="none" stroke-width="24"/>
+        <path d="M382,326 L417,385" fill="none" stroke="#594A3E" stroke-width="18"/>
+        <path d="M417,385 L361,424" fill="none" stroke-width="10"/>
+        <path d="M417,385 L361,424" fill="none" stroke="#EE8233" stroke-width="5"/>
+        <path d="M417,385 L361,424" fill="none" stroke="#594A3E" stroke-width="5" opacity="0.3"/>
+      </g>
+      <g id="left-foot">
+        <path d="M354,421 L378,423 Q386,422 390,427 Q385,428 382,429 Q387,431 386,434 Q374,435 352,434 Q346,428 354,421 Z" fill="#EE8233"/>
+        <path d="M354,421 L378,423 Q386,422 390,427 Q385,428 382,429 Q387,431 386,434 Q374,435 352,434 Q346,428 354,421 Z" fill="#594A3E" stroke="none" opacity="0.3"/>
+      </g>
+      <g id="far-wing">
+        <path d="M392,266 C420,252 452,268 470,292 C478,302 486,314 490,322 C496,326 494,334 486,334 C478,332 470,326 462,320 C440,312 412,300 392,266 Z" fill="#594A3E"/>
+      </g>
+    </g>
+    </g>
+    </g>
+
+    <!-- ขาข้างใกล้: วาดทับเฟรม (กลุ่ม bicycle อยู่ด้านล่าง) แต่โคนขาซ่อนใต้ขนลำตัว -->
+    <g id="near-leg">
+      <path d="M390,310 L414,394" fill="none" stroke-width="26"/>
+      <path d="M390,310 L414,394" fill="none" stroke="#8D7B69" stroke-width="20"/>
+      <path d="M414,394 L408,462" fill="none" stroke-width="10"/>
+      <path d="M414,394 L408,462" fill="none" stroke="#EE8233" stroke-width="5"/>
+    </g>
+    <g id="right-foot">
+      <path d="M401,459 L425,461 Q433,460 437,465 Q432,466 429,467 Q434,469 433,472 Q421,473 399,472 Q393,466 401,459 Z" fill="#EE8233"/>
+      <path d="M410,468 L428,467 M412,464 L428,465" fill="none" stroke="#594A3E" stroke-width="1.5" opacity="0.6"/>
+    </g>
+
+    <!-- หาง -->
+    <path id="tail" d="M314,296 L280,306 L286,316 L278,326 L318,320 Z" fill="#594A3E"/>
+
+    <!-- ลำตัว (นั่งบนเบาะ โน้มไปข้างหน้า) -->
+    <g id="body">
+      <path d="M306,304 C318,276 352,256 398,250 C420,248 436,256 440,272 C446,298 432,324 404,334 C380,342 352,341 334,336 C320,331 309,320 306,304 Z" fill="#8D7B69"/>
+      <g fill="none" stroke="#594A3E" stroke-width="3">
+        <path d="M330,296 q8,6 16,0 q8,6 16,0"/>
+        <path d="M342,316 q8,6 16,0 q8,6 16,0"/>
+      </g>
+    </g>
+
+    <!-- คอ: ขาวด้านหน้า แถบน้ำตาลเข้มที่ท้ายทอย -->
+    <g id="neck">
+      <path d="M404,256 C396,232 410,214 434,196 L462,200 C454,216 440,236 442,268 C430,268 414,264 404,256 Z" fill="#FFFDF6"/>
+      <path d="M407,248 C402,230 414,214 434,200" fill="none" stroke="#594A3E" stroke-width="7"/>
+    </g>
+
+    <!-- หัว -->
+    <g id="head">
+      <circle cx="456" cy="184" r="23" fill="#FFFDF6"/>
+      <path id="crown" d="M434.4,176.1 A23,23 0 0 1 467.5,164.1 Q452,168 434.4,176.1 Z" fill="#F4DF8E"/>
+      <!-- สีหน้า: คิ้วขมวด ตาเป็นประกาย แก้มแดง หยดเหงื่อ -->
+      <g id="face">
+        <ellipse cx="455" cy="196" rx="6" ry="3.5" fill="#E7A07A" stroke="none" opacity="0.75"/>
+        <path id="brow" d="M456,170 L470,176" fill="none" stroke-width="3.5"/>
+        <circle id="eye" cx="464" cy="182" r="4" fill="#2E3640" stroke="none"/>
+        <circle cx="465.5" cy="180.5" r="1.4" fill="#FFFDF6" stroke="none"/>
+        <path id="sweat" d="M430,160 Q424,170 428,174 Q434,176 434,168 Z" fill="#CFE7EC" stroke-width="2.5"/>
+        <path d="M418,180 l-8,-2 M420,190 l-8,2" fill="none" stroke-width="2.5" opacity="0.6"/>
+      </g>
+    </g>
+
+    <!-- ถุงใต้คาง -->
+    <path id="pouch" d="M472,200 C508,207 548,213 584,218 C574,240 544,254 512,252 C490,250 474,238 470,214 Z" fill="#E7A07A"/>
+    <path d="M492,236 C510,244 536,244 556,236" fill="none" stroke="#594A3E" stroke-width="2" opacity="0.5"/>
+
+    <!-- ปาก: ขากรรไกรบนยาว ปลายงุ้มลง -->
+    <g id="bill">
+      <path id="upper-mandible" d="M469,181 C502,185 548,195 590,208 C598,211 601,219 595,225 C592,221 589,218 584,217 C548,210 506,203 472,199 Z" fill="#F4DF8E"/>
+      <path id="hook" d="M590,208 C598,211 601,219 595,225 C592,221 589,218 584,216 C587,213 589,211 590,208 Z" fill="#EE8233"/>
+      <path id="gape-smile" d="M470,199 Q477,202 484,196" fill="none" stroke-width="3"/>
+      <path d="M492,191 C524,197 552,203 578,210" fill="none" stroke="#8D7B69" stroke-width="2"/>
+    </g>
+
+    <!-- ปีกข้างใกล้ ปลายขนกำแฮนด์ -->
+    <g id="near-wing">
+      <!-- ขนปลายปีก (primaries) วาดก่อนแผ่นปีก โคนจึงซ่อนใต้ปีก เหลือแต่ปลายที่ม้วนรอบปลอกแฮนด์ -->
+      <path id="wing-tip" d="M452,296 C464,306 474,316 481,322 C491,323 495,333 488,339 C481,344 471,341 467,335 C464,331 462,328 460,322 Z" fill="#594A3E"/>
+      <path d="M477,327 q7,3 5,10 M470,329 q6,3 5,9" fill="none" stroke="#2E3640" stroke-width="2"/>
+      <path d="M376,272 C394,250 432,256 452,280 C462,292 470,304 474,316 L462,326 C444,322 420,316 404,308 C388,300 374,290 376,272 Z" fill="#8D7B69"/>
+      <path d="M398,284 q14,4 22,14 M410,276 q16,4 26,16" fill="none" stroke="#594A3E" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

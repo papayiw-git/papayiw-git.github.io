@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp" sizes="32x32"><meta name="robots" content="noindex">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10 — Cyberpunk 2D Rigid-Body Physics & Procedural Web Audio Sandbox</title>
+<style>
+  :root {
+    --neon-cyan: #00f3ff;
+    --neon-pink: #ff007f;
+    --neon-lime: #00ff9d;
+    --neon-gold: #fcee09;
+    --neon-purple: #b829ff;
+    --glass-bg: rgba(10, 14, 26, 0.76);
+    --glass-border: rgba(0, 243, 255, 0.28);
+    --text-primary: #e2f1ff;
+    --text-dim: #7e9bc2;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #04060c;
+    color: var(--text-primary);
+    overflow: hidden;
+  }
+
+  #simCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* Glassmorphism Control Sidebar (Left) */
+  .control-panel {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    width: 320px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 16px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 32px rgba(0, 243, 255, 0.12), inset 0 0 16px rgba(0, 243, 255, 0.05);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+    padding-bottom: 8px;
+  }
+
+  .panel-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .shape-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+  }
+
+  button {
+    background: rgba(15, 23, 42, 0.85);
+    color: var(--text-primary);
+    border: 1px solid rgba(0, 243, 255, 0.25);
+    border-radius: 8px;
+    padding: 7px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  button:hover {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 12px rgba(0, 243, 255, 0.3);
+  }
+
+  button.active {
+    background: rgba(0, 243, 255, 0.2);
+    border-color: var(--neon-cyan);
+    color: var(--neon-cyan);
+    box-shadow: 0 0 14px rgba(0, 243, 255, 0.45);
+  }
+
+  button.pink-btn {
+    border-color: rgba(255, 0, 127, 0.4);
+  }
+
+  button.pink-btn.active, button.pink-btn:hover {
+    background: rgba(255, 0, 127, 0.22);
+    border-color: var(--neon-pink);
+    color: #ff85c1;
+    box-shadow: 0 0 14px rgba(255, 0, 127, 0.45);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .slider-val {
+    color: var(--neon-cyan);
+    font-family: 'Consolas', monospace;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--neon-cyan);
+    cursor: pointer;
+    height: 5px;
+  }
+
+  select {
+    width: 100%;
+    background: rgba(9, 14, 26, 0.92);
+    color: var(--neon-cyan);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Glassmorphism Telemetry HUD (Top Right) */
+  .telemetry-hud {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 350px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 32px rgba(0, 243, 255, 0.12);
+    z-index: 10;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .kpi-box {
+    background: rgba(6, 10, 20, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+
+  .kpi-title {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .kpi-num {
+    font-family: 'Consolas', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  #telemetryChart {
+    width: 100%;
+    height: 96px;
+    background: rgba(4, 7, 14, 0.85);
+    border: 1px solid rgba(0, 243, 255, 0.18);
+    border-radius: 8px;
+    display: block;
+  }
+
+  .legend-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-top: 6px;
+    color: var(--text-dim);
+  }
+
+  .audio-banner {
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: rgba(0, 255, 157, 0.12);
+    border: 1px solid rgba(0, 255, 157, 0.35);
+    color: var(--neon-lime);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+  <canvas id="simCanvas"></canvas>
+
+  <!-- Left Control Panel -->
+  <div class="control-panel">
+    <div class="panel-header">
+      <div class="panel-title">CYBERPUNK // PHYS-SYNTH</div>
+      <button id="btnAudioToggle" class="active" style="padding:4px 9px;font-size:11px;">&#9835; SYNTH ON</button>
+    </div>
+
+    <div>
+      <div class="section-label">1. Interactive Tool Mode</div>
+      <div class="tool-grid">
+        <button class="tool-btn active" data-tool="slingshot">&#8599; Slingshot</button>
+        <button class="tool-btn" data-tool="laser">&#9889; Laser Wall</button>
+        <button class="tool-btn" data-tool="vortex">&#10042; Gravity Well</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">2. Projectile Geometry (Slingshot)</div>
+      <div class="shape-grid">
+        <button class="shape-btn active" data-shape="random" title="Random">RND</button>
+        <button class="shape-btn" data-shape="0" title="Circle">&#9679;</button>
+        <button class="shape-btn" data-shape="3" title="Triangle">&#9650;</button>
+        <button class="shape-btn" data-shape="4" title="Square">&#9632;</button>
+        <button class="shape-btn" data-shape="5" title="Pentagon">&#11039;</button>
+        <button class="shape-btn" data-shape="6" title="Hexagon">&#11042;</button>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-header">
+        <span>Gravity Field</span>
+        <span class="slider-val" id="valGravity">1.00 g</span>
+      </div>
+      <input type="range" id="sliderGravity" min="-1.0" max="2.0" step="0.05" value="1.0">
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-header">
+        <span>Restitution (Bounciness)</span>
+        <span class="slider-val" id="valRestitution">0.82</span>
+      </div>
+      <input type="range" id="sliderRestitution" min="0.10" max="1.05" step="0.01" value="0.82">
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-header">
+        <span>Time Scale (Slow-Mo / Overdrive)</span>
+        <span class="slider-val" id="valTimeScale">1.00x</span>
+      </div>
+      <input type="range" id="sliderTimeScale" min="0.10" max="2.00" step="0.05" value="1.00">
+    </div>
+
+    <div>
+      <div class="section-label">Procedural Synth Musical Scale</div>
+      <select id="selectScale">
+        <option value="cyber_dorian">Cyberpunk Dorian (D E F G A B C)</option>
+        <option value="pentatonic_minor">Pentatonic Minor (C Eb F G Bb)</option>
+        <option value="hirajoshi">Japanese Hirajoshi (A B C E F)</option>
+        <option value="major">Major Ionian (C D E F G A B)</option>
+        <option value="chromatic">Chromatic 12-Tone</option>
+      </select>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-header">
+        <span>Master Synth Gain</span>
+        <span class="slider-val" id="valVolume">70%</span>
+      </div>
+      <input type="range" id="sliderVolume" min="0" max="100" step="1" value="70">
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <button id="btnSpawnBurst">&#10024; Neon Cascade</button>
+      <button id="btnVortexMode" class="pink-btn">Mode: ATTRACT</button>
+      <button id="btnClearWalls">Clear Laser Walls</button>
+      <button id="btnResetScene">Reset Sandbox</button>
+    </div>
+
+    <div class="audio-banner">
+      <span id="lastNoteReadout">Last Note: Ready (Click/Drag on Canvas)</span>
+    </div>
+  </div>
+
+  <!-- Top Right Glassmorphism Telemetry HUD -->
+  <div class="telemetry-hud">
+    <div class="panel-header" style="margin-bottom:10px;">
+      <div class="panel-title" style="font-size:14px;">REAL-TIME TELEMETRY HUD</div>
+      <span style="font-size:11px;color:var(--neon-lime);">SAT + IMPULSE ENGINE</span>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="kpi-title">Frame Rate</div>
+        <div class="kpi-num" id="hudFps" style="color:var(--neon-cyan)">60 FPS</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-title">Bodies + Sparks</div>
+        <div class="kpi-num" id="hudBodies" style="color:var(--neon-pink)">0 + 0</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-title">System Energy</div>
+        <div class="kpi-num" id="hudEnergy" style="color:var(--neon-gold)">0 kJ</div>
+      </div>
+    </div>
+
+    <canvas id="telemetryChart" width="318" height="96"></canvas>
+
+    <div class="legend-row">
+      <span style="color:var(--neon-cyan)">&#9644; FPS</span>
+      <span style="color:var(--neon-pink)">&#9644; Active Entities</span>
+      <span style="color:var(--neon-gold)">&#9644; Total Energy (Ek + Ep)</span>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const chartCanvas = document.getElementById('telemetryChart');
+  const chartCtx = chartCanvas.getContext('2d');
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Neon Palette
+  const NEON_COLORS = ['#00f3ff', '#ff007f', '#00ff9d', '#fcee09', '#b829ff', '#ff5500'];
+
+  // Physics Parameters
+  const BASE_GRAVITY = 520; // px/s^2 at 1.0g
+  let gravityG = 1.0;
+  let restitution = 0.82;
+  let timeScale = 1.0;
+  const airDrag = 0.00025;
+
+  // Interactive Tool State
+  let currentTool = 'slingshot'; // 'slingshot' | 'laser' | 'vortex'
+  let selectedSides = 'random';  // 'random' | 0 (circle) | 3 | 4 | 5 | 6
+  let vortexRepel = false;
+
+  const pointer = {
+    down: false,
+    startX: 0,
+    startY: 0,
+    x: 0,
+    y: 0
+  };
+
+  // Simulation Entities
+  let bodies = [];
+  let laserWalls = [];
+  let particles = [];
+
+  // =========================================================================
+  // PROCEDURAL WEB AUDIO API POLYPHONIC SYNTHESIZER
+  // =========================================================================
+  const SCALES = {
+    cyber_dorian: [0, 2, 3, 5, 7, 9, 10],     // D Dorian intervals
+    pentatonic_minor: [0, 3, 5, 7, 10],       // Minor Pentatonic
+    hirajoshi: [0, 2, 3, 7, 8],               // Japanese Hirajoshi
+    major: [0, 2, 4, 5, 7, 9, 11],            // Major scale
+    chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  };
+  const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  let audioCtx = null;
+  let masterGain = null;
+  let audioMuted = false;
+  let masterVolume = 0.70;
+  let currentScaleKey = 'cyber_dorian';
+  let lastSoundTime = 0;
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = masterVolume * 0.35;
+
+      // Subtle feedback delay for cyberpunk ambient space
+      const delay = audioCtx.createDelay();
+      delay.delayTime.value = 0.19;
+      const fb = audioCtx.createGain();
+      fb.gain.value = 0.28;
+      const delayFilter = audioCtx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 1800;
+
+      masterGain.connect(audioCtx.destination);
+      masterGain.connect(delay);
+      delay.connect(delayFilter);
+      delayFilter.connect(fb);
+      fb.connect(delay);
+      delayFilter.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function triggerCollisionSynth(radius, impulseMag, xPos, isLaserHit = false) {
+    if (audioMuted || masterVolume <= 0.001) return;
+    const nowMs = performance.now();
+    if (nowMs - lastSoundTime < 18) return; // Polyphony rate limiter
+    if (impulseMag < 25) return;
+
+    const ac = ensureAudioContext();
+    if (!ac) return;
+    lastSoundTime = nowMs;
+
+    const intervals = SCALES[currentScaleKey] || SCALES.cyber_dorian;
+    // Map inverse radius (smaller = higher pitch) to scale index
+    const sizeNorm = Math.max(0, Math.min(1, (48 - radius) / 34));
+    const totalSteps = intervals.length * 3;
+    const stepIdx = Math.floor(sizeNorm * (totalSteps - 1));
+    const octave = (isLaserHit ? 2 : 3) + Math.floor(stepIdx / intervals.length);
+    const semi = intervals[stepIdx % intervals.length];
+    const midi = octave * 12 + semi + 12;
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+
+    const vel = Math.max(0.06, Math.min(1.0, impulseMag / 650));
+    const t0 = ac.currentTime;
+
+    const osc = ac.createOscillator();
+    osc.type = isLaserHit ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(freq, t0);
+
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = isLaserHit ? 6.0 : 3.2;
+    filter.frequency.setValueAtTime(freq * (2.2 + vel * 5.0), t0);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 1.1), t0 + 0.28);
+
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(vel * 0.45, t0 + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0008, t0 + (isLaserHit ? 0.42 : 0.30));
+
+    const panner = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (panner) {
+      const panVal = Math.max(-0.95, Math.min(0.95, (xPos / Math.max(1, canvas.width)) * 2 - 1));
+      panner.pan.setValueAtTime(panVal, t0);
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(panner);
+      panner.connect(masterGain);
+    } else {
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(masterGain);
+    }
+
+    osc.start(t0);
+    osc.stop(t0 + (isLaserHit ? 0.44 : 0.32));
+
+    const noteName = NOTE_NAMES[midi % 12] + octave;
+    document.getElementById('lastNoteReadout').textContent =
+      `Synth: ${noteName} (${freq.toFixed(0)} Hz) | Vel: ${Math.round(vel * 100)}%`;
+  }
+
+  // =========================================================================
+  // 2D RIGID-BODY PHYSICS ENGINE (SAT + Impulse Resolution + Sparks)
+  // =========================================================================
+  class RigidBody {
+    constructor(x, y, radius, sides, vx = 0, vy = 0, color = null) {
+      this.x = x;
+      this.y = y;
+      this.vx = vx;
+      this.vy = vy;
+      this.radius = radius;
+      this.sides = sides; // 0 = circle, 3 = triangle, 4 = square, 5 = pentagon, 6 = hexagon
+      this.angle = Math.random() * Math.PI * 2;
+      this.omega = (Math.random() - 0.5) * 2.5;
+      this.mass = Math.PI * radius * radius * 0.01;
+      this.invMass = 1 / this.mass;
+      this.inertia = 0.5 * this.mass * radius * radius;
+      this.invInertia = 1 / this.inertia;
+      this.color = color || NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)];
+      this.flash = 0;
+    }
+
+    getVertices() {
+      if (this.sides < 3) return [];
+      const verts = [];
+      for (let i = 0; i < this.sides; i++) {
+        const theta = this.angle + (i * Math.PI * 2) / this.sides;
+        verts.push({
+          x: this.x + Math.cos(theta) * this.radius,
+          y: this.y + Math.sin(theta) * this.radius
+        });
+      }
+      return verts;
+    }
+  }
+
+  function spawnSparks(x, y, color, count = 12, speedScale = 1.0) {
+    if (particles.length > 420) return;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (40 + Math.random() * 190) * speedScale;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1.0,
+        decay: 1.4 + Math.random() * 1.4,
+        color,
+        size: 1.8 + Math.random() * 2.4
+      });
+    }
+  }
+
+  // Separating Axis Theorem (SAT) + Circle/Polygon Manifold Detector
+  function projectVertices(verts, ax, ay) {
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < verts.length; i++) {
+      const p = verts[i].x * ax + verts[i].y * ay;
+      if (p < min) min = p;
+      if (p > max) max = p;
+    }
+    return { min, max };
+  }
+
+  function detectCollision(A, B) {
+    // Broadphase bounding radius check
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    const distSq = dx * dx + dy * dy;
+    const radSum = A.radius + B.radius;
+    if (distSq >= radSum * radSum) return null;
+
+    // Case 1: Both Circles
+    if (A.sides < 3 && B.sides < 3) {
+      const dist = Math.sqrt(distSq) || 0.0001;
+      return {
+        nx: dx / dist,
+        ny: dy / dist,
+        depth: radSum - dist,
+        cx: A.x + (dx / dist) * A.radius,
+        cy: A.y + (dy / dist) * A.radius
+      };
+    }
+
+    // Case 2: Polygon vs Polygon or Circle vs Polygon via SAT
+    const vertsA = A.sides >= 3 ? A.getVertices() : null;
+    const vertsB = B.sides >= 3 ? B.getVertices() : null;
+    const axes = [];
+
+    if (vertsA) {
+      for (let i = 0; i < vertsA.length; i++) {
+        const p1 = vertsA[i];
+        const p2 = vertsA[(i + 1) % vertsA.length];
+        const ex = p2.x - p1.x, ey = p2.y - p1.y;
+        const len = Math.hypot(ex, ey) || 1;
+        axes.push({ x: -ey / len, y: ex / len });
+      }
+    }
+    if (vertsB) {
+      for (let i = 0; i < vertsB.length; i++) {
+        const p1 = vertsB[i];
+        const p2 = vertsB[(i + 1) % vertsB.length];
+        const ex = p2.x - p1.x, ey = p2.y - p1.y;
+        const len = Math.hypot(ex, ey) || 1;
+        axes.push({ x: -ey / len, y: ex / len });
+      }
+    }
+
+    // If one is a circle, add axis from circle center to closest polygon vertex
+    if (!vertsA && vertsB) {
+      let closest = vertsB[0], bestD = Infinity;
+      for (const v of vertsB) {
+        const d = (v.x - A.x) ** 2 + (v.y - A.y) ** 2;
+        if (d < bestD) { bestD = d; closest = v; }
+      }
+      const len = Math.hypot(closest.x - A.x, closest.y - A.y) || 1;
+      axes.push({ x: (closest.x - A.x) / len, y: (closest.y - A.y) / len });
+    } else if (vertsA && !vertsB) {
+      let closest = vertsA[0], bestD = Infinity;
+      for (const v of vertsA) {
+        const d = (v.x - B.x) ** 2 + (v.y - B.y) ** 2;
+        if (d < bestD) { bestD = d; closest = v; }
+      }
+      const len = Math.hypot(B.x - closest.x, B.y - closest.y) || 1;
+      axes.push({ x: (B.x - closest.x) / len, y: (B.y - closest.y) / len });
+    }
+
+    let minOverlap = Infinity;
+    let bestAxis = null;
+
+    for (const axis of axes) {
+      const projA = vertsA
+        ? projectVertices(vertsA, axis.x, axis.y)
+        : { min: (A.x * axis.x + A.y * axis.y) - A.radius, max: (A.x * axis.x + A.y * axis.y) + A.radius };
+      const projB = vertsB
+        ? projectVertices(vertsB, axis.x, axis.y)
+        : { min: (B.x * axis.x + B.y * axis.y) - B.radius, max: (B.x * axis.x + B.y * axis.y) + B.radius };
+
+      const overlap = Math.min(projA.max, projB.max) - Math.max(projA.min, projB.min);
+      if (overlap <= 0) return null; // Separating axis found!
+      if (overlap < minOverlap) {
+        minOverlap = overlap;
+        bestAxis = { x: axis.x, y: axis.y };
+      }
+    }
+
+    if (!bestAxis) return null;
+    if (dx * bestAxis.x + dy * bestAxis.y < 0) {
+      bestAxis.x = -bestAxis.x;
+      bestAxis.y = -bestAxis.y;
+    }
+
+    return {
+      nx: bestAxis.x,
+      ny: bestAxis.y,
+      depth: minOverlap,
+      cx: (A.x + B.x) * 0.5,
+      cy: (A.y + B.y) * 0.5
+    };
+  }
+
+  function resolveManifold(A, B, m) {
+    // Positional correction (prevent sinking)
+    const percent = 0.78;
+    const slop = 0.05;
+    const corrMag = Math.max(0, m.depth - slop) / (A.invMass + B.invMass) * percent;
+    A.x -= corrMag * A.invMass * m.nx;
+    A.y -= corrMag * A.invMass * m.ny;
+    B.x += corrMag * B.invMass * m.nx;
+    B.y += corrMag * B.invMass * m.ny;
+
+    // Relative velocity at contact
+    const rvx = B.vx - A.vx;
+    const rvy = B.vy - A.vy;
+    const velAlongNormal = rvx * m.nx + rvy * m.ny;
+    if (velAlongNormal > 0) return;
+
+    const j = -(1 + restitution) * velAlongNormal / (A.invMass + B.invMass);
+    const impX = j * m.nx;
+    const impY = j * m.ny;
+
+    A.vx -= impX * A.invMass;
+    A.vy -= impY * A.invMass;
+    B.vx += impX * B.invMass;
+    B.vy += impY * B.invMass;
+
+    // Tangential friction impulse for realistic polygon spin
+    const tx = -m.ny, ty = m.nx;
+    const vt = rvx * tx + rvy * ty;
+    const jt = -vt * 0.18 / (A.invMass + B.invMass);
+    A.omega -= (jt * A.radius) * A.invInertia * 0.35;
+    B.omega += (jt * B.radius) * B.invInertia * 0.35;
+
+    const relImpact = Math.abs(velAlongNormal);
+    if (relImpact > 45) {
+      A.flash = 1.0;
+      B.flash = 1.0;
+      spawnSparks(m.cx, m.cy, A.color, Math.min(14, Math.floor(relImpact / 45)), 0.85);
+      triggerCollisionSynth(Math.min(A.radius, B.radius), relImpact, m.cx, false);
+    }
+  }
+
+  // Static Laser Barrier Segment Collision
+  function collideBodyWithLaser(body, wall) {
+    const abx = wall.x2 - wall.x1;
+    const aby = wall.y2 - wall.y1;
+    const abLenSq = abx * abx + aby * aby;
+    if (abLenSq < 1) return;
+
+    const t = Math.max(0, Math.min(1, ((body.x - wall.x1) * abx + (body.y - wall.y1) * aby) / abLenSq));
+    const closestX = wall.x1 + t * abx;
+    const closestY = wall.y1 + t * aby;
+
+    const dx = body.x - closestX;
+    const dy = body.y - closestY;
+    const dist = Math.hypot(dx, dy);
+    const effRadius = body.radius * (body.sides >= 3 ? 0.9 : 1.0) + 3;
+
+    if (dist < effRadius) {
+      const nx = dist > 0.0001 ? dx / dist : -aby / Math.sqrt(abLenSq);
+      const ny = dist > 0.0001 ? dy / dist : abx / Math.sqrt(abLenSq);
+      const pen = effRadius - dist;
+      body.x += nx * pen;
+      body.y += ny * pen;
+
+      const vn = body.vx * nx + body.vy * ny;
+      if (vn < 0) {
+        body.vx -= (1 + restitution) * vn * nx;
+        body.vy -= (1 + restitution) * vn * ny;
+        body.omega += (nx * body.vy - ny * body.vx) * 0.012;
+        body.flash = 1.0;
+        wall.flash = 1.0;
+        const impact = Math.abs(vn);
+        if (impact > 35) {
+          spawnSparks(closestX, closestY, wall.color, 14, 1.1);
+          triggerCollisionSynth(body.radius * 1.25, impact * 1.2, closestX, true);
+        }
+      }
+    }
+  }
+
+  // Physics Step (Sub-stepped for rock-solid stability)
+  function stepPhysics(dt) {
+    const subSteps = 3;
+    const subDt = (dt * timeScale) / subSteps;
+    const gAcc = gravityG * BASE_GRAVITY;
+
+    for (let s = 0; s < subSteps; s++) {
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        b.vy += gAcc * subDt;
+
+        // Gravity Well / Vortex Tool Force
+        if (pointer.down && currentTool === 'vortex') {
+          const dx = pointer.x - b.x;
+          const dy = pointer.y - b.y;
+          const dist = Math.max(35, Math.hypot(dx, dy));
+          const dir = vortexRepel ? -1 : 1;
+          const pull = (dir * 95000) / (dist * 0.85);
+          b.vx += ((dx / dist) * pull - (dy / dist) * 140 * dir) * subDt;
+          b.vy += ((dy / dist) * pull + (dx / dist) * 140 * dir) * subDt;
+        }
+
+        // Air resistance
+        const damp = Math.max(0.95, 1 - airDrag);
+        b.vx *= damp;
+        b.vy *= damp;
+        b.omega *= 0.998;
+
+        b.x += b.vx * subDt;
+        b.y += b.vy * subDt;
+        b.angle += b.omega * subDt;
+
+        // Arena Boundary Bounces
+        const pad = b.radius;
+        if (b.x < pad) {
+          b.x = pad;
+          if (b.vx < 0) {
+            const imp = Math.abs(b.vx);
+            b.vx = -b.vx * restitution;
+            if (imp > 65) triggerCollisionSynth(b.radius, imp, b.x, false);
+          }
+        } else if (b.x > canvas.width - pad) {
+          b.x = canvas.width - pad;
+          if (b.vx > 0) {
+            const imp = Math.abs(b.vx);
+            b.vx = -b.vx * restitution;
+            if (imp > 65) triggerCollisionSynth(b.radius, imp, b.x, false);
+          }
+        }
+
+        if (b.y < pad) {
+          b.y = pad;
+          if (b.vy < 0) {
+            const imp = Math.abs(b.vy);
+            b.vy = -b.vy * restitution;
+            if (imp > 65) triggerCollisionSynth(b.radius, imp, b.x, false);
+          }
+        } else if (b.y > canvas.height - pad) {
+          b.y = canvas.height - pad;
+          if (b.vy > 0) {
+            const imp = Math.abs(b.vy);
+            b.vy = -b.vy * restitution;
+            b.vx *= 0.985;
+            if (imp > 75) {
+              spawnSparks(b.x, canvas.height - 4, b.color, 6, 0.6);
+              triggerCollisionSynth(b.radius, imp, b.x, false);
+            }
+          }
+        }
+
+        // Collide with static laser barrier segments
+        for (let w = 0; w < laserWalls.length; w++) {
+          collideBodyWithLaser(b, laserWalls[w]);
+        }
+      }
+
+      // Pairwise Rigid-Body Collisions
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const manifold = detectCollision(bodies[i], bodies[j]);
+          if (manifold) {
+            resolveManifold(bodies[i], bodies[j], manifold);
+          }
+        }
+      }
+    }
+
+    // Update Neon Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.vy += gAcc * 0.35 * dt * timeScale;
+      p.x += p.vx * dt * timeScale;
+      p.y += p.vy * dt * timeScale;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // INTERACTIVE POINTER TOOLS (Slingshot, Laser Wall, Gravity Well)
+  // =========================================================================
+  function getNextSides() {
+    if (selectedSides === 'random') {
+      const choices = [0, 3, 4, 5, 6];
+      return choices[Math.floor(Math.random() * choices.length)];
+    }
+    return parseInt(selectedSides, 10);
+  }
+
+  canvas.addEventListener('mousedown', (e) => {
+    ensureAudioContext();
+    pointer.down = true;
+    pointer.startX = e.clientX;
+    pointer.startY = e.clientY;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!pointer.down) return;
+    pointer.down = false;
+
+    if (currentTool === 'slingshot') {
+      const vx = (pointer.startX - pointer.x) * 4.5;
+      const vy = (pointer.startY - pointer.y) * 4.5;
+      const r = 18 + Math.random() * 18;
+      const body = new RigidBody(pointer.startX, pointer.startY, r, getNextSides(), vx, vy);
+      bodies.push(body);
+      spawnSparks(pointer.startX, pointer.startY, body.color, 10, 0.7);
+      triggerCollisionSynth(r, Math.hypot(vx, vy) * 0.6 + 120, pointer.startX, false);
+    } else if (currentTool === 'laser') {
+      const len = Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY);
+      if (len > 20) {
+        laserWalls.push({
+          x1: pointer.startX,
+          y1: pointer.startY,
+          x2: pointer.x,
+          y2: pointer.y,
+          color: '#ff007f',
+          flash: 1.0
+        });
+      }
+    }
+  });
+
+  // =========================================================================
+  // INITIAL DEMO SCENE & UI CONTROLS
+  // =========================================================================
+  function initSandboxDemo() {
+    bodies = [];
+    particles = [];
+    laserWalls = [
+      {
+        x1: canvas.width * 0.28,
+        y1: canvas.height * 0.58,
+        x2: canvas.width * 0.47,
+        y2: canvas.height * 0.68,
+        color: '#00f3ff',
+        flash: 0
+      },
+      {
+        x1: canvas.width * 0.55,
+        y1: canvas.height * 0.68,
+        x2: canvas.width * 0.76,
+        y2: canvas.height * 0.56,
+        color: '#ff007f',
+        flash: 0
+      }
+    ];
+
+    const shapes = [0, 3, 4, 5, 6];
+    for (let i = 0; i < 18; i++) {
+      const x = canvas.width * 0.30 + Math.random() * (canvas.width * 0.42);
+      const y = 70 + Math.random() * (canvas.height * 0.36);
+      const r = 16 + Math.random() * 18;
+      const sides = shapes[i % shapes.length];
+      const vx = (Math.random() - 0.5) * 260;
+      const vy = (Math.random() - 0.5) * 140;
+      bodies.push(new RigidBody(x, y, r, sides, vx, vy));
+    }
+  }
+
+  // Bind UI Buttons & Sliders
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTool = btn.dataset.tool;
+    });
+  });
+
+  document.querySelectorAll('.shape-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedSides = btn.dataset.shape;
+    });
+  });
+
+  const sliderGravity = document.getElementById('sliderGravity');
+  const valGravity = document.getElementById('valGravity');
+  sliderGravity.addEventListener('input', () => {
+    gravityG = parseFloat(sliderGravity.value);
+    valGravity.textContent = gravityG.toFixed(2) + ' g';
+  });
+
+  const sliderRestitution = document.getElementById('sliderRestitution');
+  const valRestitution = document.getElementById('valRestitution');
+  sliderRestitution.addEventListener('input', () => {
+    restitution = parseFloat(sliderRestitution.value);
+    valRestitution.textContent = restitution.toFixed(2);
+  });
+
+  const sliderTimeScale = document.getElementById('sliderTimeScale');
+  const valTimeScale = document.getElementById('valTimeScale');
+  sliderTimeScale.addEventListener('input', () => {
+    timeScale = parseFloat(sliderTimeScale.value);
+    valTimeScale.textContent = timeScale.toFixed(2) + 'x';
+  });
+
+  document.getElementById('selectScale').addEventListener('change', (e) => {
+    currentScaleKey = e.target.value;
+    ensureAudioContext();
+  });
+
+  const sliderVolume = document.getElementById('sliderVolume');
+  const valVolume = document.getElementById('valVolume');
+  sliderVolume.addEventListener('input', () => {
+    masterVolume = parseFloat(sliderVolume.value) / 100;
+    valVolume.textContent = Math.round(masterVolume * 100) + '%';
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(audioMuted ? 0 : masterVolume * 0.35, audioCtx.currentTime, 0.02);
+    }
+  });
+
+  const btnAudioToggle = document.getElementById('btnAudioToggle');
+  btnAudioToggle.addEventListener('click', () => {
+    ensureAudioContext();
+    audioMuted = !audioMuted;
+    btnAudioToggle.classList.toggle('active', !audioMuted);
+    btnAudioToggle.innerHTML = audioMuted ? '&#9835; MUTED' : '&#9835; SYNTH ON';
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(audioMuted ? 0 : masterVolume * 0.35, audioCtx.currentTime, 0.02);
+    }
+  });
+
+  document.getElementById('btnSpawnBurst').addEventListener('click', () => {
+    ensureAudioContext();
+    const shapes = [0, 3, 4, 5, 6];
+    for (let i = 0; i < 8; i++) {
+      const x = canvas.width * 0.35 + Math.random() * (canvas.width * 0.3);
+      const y = 60 + Math.random() * 80;
+      const r = 15 + Math.random() * 16;
+      bodies.push(new RigidBody(x, y, r, shapes[i % shapes.length], (Math.random() - 0.5) * 320, 60));
+    }
+  });
+
+  const btnVortexMode = document.getElementById('btnVortexMode');
+  btnVortexMode.addEventListener('click', () => {
+    vortexRepel = !vortexRepel;
+    btnVortexMode.textContent = vortexRepel ? 'Mode: REPEL' : 'Mode: ATTRACT';
+    btnVortexMode.classList.toggle('active', vortexRepel);
+  });
+
+  document.getElementById('btnClearWalls').addEventListener('click', () => {
+    laserWalls = [];
+  });
+
+  document.getElementById('btnResetScene').addEventListener('click', initSandboxDemo);
+
+  // =========================================================================
+  // TELEMETRY ROLLING LINE CHART & MAIN RENDER LOOP
+  // =========================================================================
+  const HISTORY_LEN = 120;
+  const histFps = new Array(HISTORY_LEN).fill(60);
+  const histEntities = new Array(HISTORY_LEN).fill(18);
+  const histEnergy = new Array(HISTORY_LEN).fill(50);
+
+  let lastFrameTime = performance.now();
+  let smoothFps = 60;
+  let frameCounter = 0;
+
+  function updateTelemetryHUD() {
+    let totalEnergy = 0;
+    const gAcc = Math.max(0, gravityG * BASE_GRAVITY);
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      const vSq = b.vx * b.vx + b.vy * b.vy;
+      const ek = 0.5 * b.mass * vSq + 0.5 * b.inertia * b.omega * b.omega;
+      const h = Math.max(0, canvas.height - b.radius - b.y);
+      const ep = b.mass * gAcc * h;
+      totalEnergy += (ek + ep) * 0.001; // scaled kJ
+    }
+
+    document.getElementById('hudFps').textContent = `${Math.round(smoothFps)} FPS`;
+    document.getElementById('hudBodies').textContent = `${bodies.length} + ${particles.length}`;
+    document.getElementById('hudEnergy').textContent = `${totalEnergy.toFixed(1)} kJ`;
+
+    if (frameCounter % 2 === 0) {
+      histFps.push(Math.min(120, smoothFps));
+      histFps.shift();
+      histEntities.push(bodies.length + particles.length);
+      histEntities.shift();
+      histEnergy.push(totalEnergy);
+      histEnergy.shift();
+
+      // Render Rolling Line Chart
+      const cw = chartCanvas.width;
+      const ch = chartCanvas.height;
+      chartCtx.clearRect(0, 0, cw, ch);
+
+      // Subtle grid
+      chartCtx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+      chartCtx.lineWidth = 1;
+      for (let y = 24; y < ch; y += 24) {
+        chartCtx.beginPath(); chartCtx.moveTo(0, y); chartCtx.lineTo(cw, y); chartCtx.stroke();
+      }
+
+      const drawSeries = (arr, maxVal, color) => {
+        chartCtx.beginPath();
+        chartCtx.strokeStyle = color;
+        chartCtx.lineWidth = 1.8;
+        for (let i = 0; i < HISTORY_LEN; i++) {
+          const x = (i / (HISTORY_LEN - 1)) * cw;
+          const norm = Math.max(0, Math.min(1, arr[i] / Math.max(1, maxVal)));
+          const y = ch - 6 - norm * (ch - 12);
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+      };
+
+      const maxEnt = Math.max(60, ...histEntities);
+      const maxEng = Math.max(100, ...histEnergy);
+      drawSeries(histFps, 90, '#00f3ff');
+      drawSeries(histEntities, maxEnt, '#ff007f');
+      drawSeries(histEnergy, maxEng, '#fcee09');
+    }
+  }
+
+  function renderScene(now) {
+    frameCounter++;
+    const rawDt = (now - lastFrameTime) / 1000;
+    lastFrameTime = now;
+    const dt = Math.min(0.033, Math.max(0.001, rawDt));
+    smoothFps = smoothFps * 0.92 + (1 / dt) * 0.08;
+
+    stepPhysics(dt);
+
+    // Cyberpunk Grid Background
+    ctx.fillStyle = '#04060c';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.045)';
+    ctx.lineWidth = 1;
+    const gridStep = 60;
+    for (let x = 0; x < canvas.width; x += gridStep) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += gridStep) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    // Draw Gravity Well / Vortex Visual Field
+    if (pointer.down && currentTool === 'vortex') {
+      ctx.save();
+      const grad = ctx.createRadialGradient(pointer.x, pointer.y, 8, pointer.x, pointer.y, 190);
+      const col = vortexRepel ? '255, 0, 127' : '0, 243, 255';
+      grad.addColorStop(0, `rgba(${col}, 0.42)`);
+      grad.addColorStop(0.5, `rgba(${col}, 0.12)`);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 190, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Static Laser Barriers
+    for (const w of laserWalls) {
+      w.flash = Math.max(0, (w.flash || 0) - dt * 3.5);
+      ctx.save();
+      ctx.strokeStyle = w.flash > 0.1 ? '#ffffff' : w.color;
+      ctx.shadowColor = w.color;
+      ctx.shadowBlur = 16 + w.flash * 18;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w.x1, w.y1);
+      ctx.lineTo(w.x2, w.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Active Tool Preview (Slingshot Predictive Trajectory Arc or Laser Line)
+    if (pointer.down && currentTool === 'slingshot') {
+      const vx = (pointer.startX - pointer.x) * 4.5;
+      const vy = (pointer.startY - pointer.y) * 4.5;
+      const gAcc = gravityG * BASE_GRAVITY;
+
+      // Slingshot band
+      ctx.save();
+      ctx.strokeStyle = '#ff007f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pointer.startX, pointer.startY);
+      ctx.lineTo(pointer.x, pointer.y);
+      ctx.stroke();
+
+      // Predictive Trajectory Parabola
+      ctx.fillStyle = '#00f3ff';
+      for (let i = 1; i <= 22; i++) {
+        const t = i * 0.045;
+        const px = pointer.startX + vx * t;
+        const py = pointer.startY + vy * t + 0.5 * gAcc * t * t;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1.5, 4.2 - i * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (pointer.down && currentTool === 'laser') {
+      ctx.save();
+      ctx.strokeStyle = '#00ff9d';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pointer.startX, pointer.startY);
+      ctx.lineTo(pointer.x, pointer.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Rigid Bodies
+    for (const b of bodies) {
+      b.flash = Math.max(0, b.flash - dt * 4.0);
+      ctx.save();
+      ctx.strokeStyle = b.flash > 0.15 ? '#ffffff' : b.color;
+      ctx.fillStyle = b.color + '26';
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 15 + b.flash * 16;
+      ctx.lineWidth = 2.6;
+
+      if (b.sides < 3) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Orientation spoke
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x + Math.cos(b.angle) * b.radius, b.y + Math.sin(b.angle) * b.radius);
+        ctx.stroke();
+      } else {
+        const verts = b.getVertices();
+        ctx.beginPath();
+        ctx.moveTo(verts[0].x, verts[0].y);
+        for (let i = 1; i < verts.length; i++) {
+          ctx.lineTo(verts[i].x, verts[i].y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Draw Neon Collision Sparks
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    updateTelemetryHUD();
+    requestAnimationFrame(renderScene);
+  }
+
+  initSandboxDemo();
+  requestAnimationFrame(renderScene);
+})();
+</script>
+</body>
+</html>
