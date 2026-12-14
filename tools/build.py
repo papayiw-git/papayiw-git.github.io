@@ -1,6 +1,6 @@
 """Build the PAPAYIW portfolio site.
 
-Usage: python tools/build.py <papayiw dir> <ai-bench dir> <openwebx-out dir>
+Usage: python tools/build.py <app-studio dir> <brand-assets dir> <ai-bench dir> <openwebx-out dir> [--shots]
 
 Writes into the repository root:
   /                         hub
@@ -18,12 +18,12 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = Path(sys.argv[1]).resolve()
-BENCH = Path(sys.argv[2]).resolve()
-OWX = Path(sys.argv[3]).resolve()
+SRC = Path(sys.argv[1]).resolve()          # a-perform/app-studio: projects/ and social-assets/
+BRAND = Path(sys.argv[2]).resolve()        # a-perform/social-content/papayiw/brand-assets
+BENCH = Path(sys.argv[3]).resolve()        # a-tools/ai-bench
+OWX = Path(sys.argv[4]).resolve()          # a-queue/openwebx/openwebx-out
 SOCIAL = SRC / "social-assets"
 PROJECTS = SRC / "projects"
-BRAND = SRC / "brand-assets" / "papayiw"
 SITE = "https://papayiw-git.github.io"
 GH = "https://github.com/papayiw-git"
 FAV32 = "https://papayiw.com/wp-content/uploads/2026/07/papayiw-favicon-ascii-60x60.webp"
@@ -141,16 +141,6 @@ def head(num, kicker, title_html, lead=""):
 # ---------------------------------------------------------------- bench
 BENCH_ITEMS = [
     # (suite, item, run path under runs/, file, slug)
-    ("v0", "L02", "v0/google/gemini-4-argon/legacy-2026-10/L02/th/1", "02_tourbillon_watch.html", "tourbillon-watch-svg"),
-    ("v0", "L03", "v0/google/gemini-4-argon/legacy-2026-10/L03/th/1", "03_solar_system_3d.html", "solar-system-threejs-shader"),
-    ("v0", "L04", "v0/google/gemini-4-argon/legacy-2026-10/L04/th/1", "04_web_synthesizer.html", "web-audio-synth-sequencer"),
-    ("v0", "L05", "v0/google/gemini-4-argon/legacy-2026-10/L05/th/1", "05_pathfinding_dashboard.html", "astar-dijkstra-explainer"),
-    ("v0", "L06", "v0/google/gemini-4-argon/legacy-2026-10/L06/th/1", "06_timeline_editor.html", "timeline-animation-editor"),
-    ("v0", "L07", "v0/google/gemini-4-argon/legacy-2026-10/L07/th/1", "07_cvrptw_result.html", "vehicle-routing-cvrptw"),
-    ("v0", "L10", "v0/google/gemini-4-argon/legacy-2026-10/L10/th/1", "10_ultimate_cyberpunk_sandbox.html", "cyberpunk-physics-audio-sandbox"),
-    ("v0", "L11", "v0/google/gemini-4-argon/legacy-2026-10/L11/th/1", "11_3d_rocket_launch.html", "rocket-launch-3d"),
-    ("v0", "L12", "v0/google/gemini-4-argon/legacy-2026-10/L12/th/1", "12_3d_house_architect.html", "house-architect-3d"),
-    ("v0", "L13", "v0/google/gemini-4-argon/legacy-2026-10/L13/th/1", "13_3d_product_design.html", "product-design-3d"),
     ("v1", "E01", "v1/anthropic/claude-opus-5-5/20261015-1815-high-claude-code-a83c/E01/th/2", "output.html", "v8-engine-cutaway"),
     ("v1", "C04", "v1/anthropic/claude-opus-5-5/20261015-1815-high-claude-code-a83c/C04/th/2", "output.svg", "pelican-riding-bicycle-svg"),
 ]
@@ -208,13 +198,18 @@ def build_bench(bench_root):
         shot = runs / rp / "shot.png"
         if shot.exists():
             webp(shot, ROOT / "bench" / slug / "cover.webp", 960, 80)
+        verdict = runs / rp / "verdict.json"
+        passed = total = 0
+        if verdict.exists():
+            mc = [c for c in json.loads(verdict.read_text(encoding="utf-8"))["checks"] if c.get("machine")]
+            total, passed = len(mc), sum(c.get("final") == "yes" for c in mc)
         title = re.sub(r"\s*\(.*?\)\s*$", "", it["title_th"]).strip()
         label = run.get("model_label", run["model"]).split(" (")[0]
         out.append(dict(slug=slug, id=iid, suite=v, title=title, title_en=it["title_en"],
                         track=TRACKS.get(it["track"], it["track"].upper()), model=label,
                         model_note="ชื่อโมเดลอ่านจากหัวไฟล์ ยังไม่ได้ยืนยัน" if "ยังไม่ยืนยัน" in run.get("model_label", "") else "",
                         summary=prompt_summary(suite / v / iid / "prompt.th.md"), live=live,
-                        date="ต.ค. 2026"))
+                        date="ต.ค. 2026", passed=passed, total=total))
     return out
 
 
@@ -251,10 +246,10 @@ def write_bench(items):
 <div class="idx"><span class="n">{b['id']}</span><small>BENCHMARK {b['suite'].upper()}</small></div>
 <div><span class="kick">{e(b['track'])}</span><h1>{e(b['title'])}</h1>
 <p class="lead">{e(b['title_en'])}</p>
-<dl class="facts"><div><dt>โมเดล</dt><dd>{e(b['model'])}</dd></div><div><dt>รอบทดสอบ</dt><dd>{e(b['date'])}</dd></div><div><dt>รหัสโจทย์</dt><dd class="n">{b['id']}</dd></div></dl>
+<dl class="facts"><div><dt>โมเดล</dt><dd>{e(b['model'])}</dd></div><div><dt>รอบทดสอบ</dt><dd>{e(b['date'])}</dd></div><div><dt>รหัสโจทย์</dt><dd class="n">{b['id']}</dd></div>{f'<div><dt>ตรวจอัตโนมัติ</dt><dd>ผ่าน <span class="n">{b["passed"]}/{b["total"]}</span> ข้อ</dd></div>' if b['total'] else ''}</dl>
 {note}</div>
 </section>
-{player_frame('live/' + b['live'], b['title'])}
+{player_frame('live/' + b['live'], b['title']) if b['live'].endswith('.html') else f'<figure class="slide art"><img src="live/{b["live"]}" alt="{e(b["title"])}: ภาพ SVG ที่โมเดลวาด"></figure>'}
 <p class="actions"><a class="btn" href="live/{b['live']}" target="_blank" rel="noopener">เปิดเต็มจอ</a></p>
 <section class="block brief"><h2><span class="kick">PROMPT</span> โจทย์ที่ให้โมเดลทำ</h2><p>{digits(e(b['summary']))}</p></section>
 <a class="next" href="../{nxt['slug']}/"><span class="kick">ชิ้นถัดไป</span><b>{e(nxt['title'])}</b></a>"""

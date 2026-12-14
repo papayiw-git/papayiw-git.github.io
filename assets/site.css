@@ -143,3 +143,5 @@ mark { background: var(--accent); color: var(--ink); padding: 0 .18em; box-decor
 .facts dd { margin: 2px 0 0; font-weight: 700; }
 .brief p { max-width: 72ch; font-size: 17px; background: var(--paper); border: 2px solid var(--ink); border-left: 14px solid var(--accent); padding: 16px 20px; margin: 0; }
 @media (max-width: 900px) { .stage, .stage.tall { aspect-ratio: 3 / 4; } }
+.slide.art { margin-top: 32px; max-width: 960px; }
+.slide.art img { width: 100%; }
