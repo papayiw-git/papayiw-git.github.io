@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://papayiwlab.github.io/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/v8-engine-cutaway/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/jelly-lock/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/house-plan-120/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/tcp-congestion-control/</loc></url>
-<url><loc>https://papayiwlab.github.io/bench/spreadsheet-engine/</loc></url>
-<url><loc>https://papayiwlab.github.io/motion/</loc></url>
-<url><loc>https://papayiwlab.github.io/motion/inside-a-turbofan/</loc></url>
-<url><loc>https://papayiwlab.github.io/motion/one-keystroke/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/parkpin/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/packwise/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/is-it-expired/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/waste-log/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/shiftnet/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/round-house/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/plant-id-care/</loc></url>
-<url><loc>https://papayiwlab.github.io/apps/leftover-paint/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<url><loc>https://papayiwlab.github.io/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/"/></url>
+<url><loc>https://papayiwlab.github.io/th/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/v8-engine-cutaway/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/v8-engine-cutaway/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/v8-engine-cutaway/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/v8-engine-cutaway/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/v8-engine-cutaway/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/v8-engine-cutaway/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/jelly-lock/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/jelly-lock/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/jelly-lock/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/jelly-lock/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/jelly-lock/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/jelly-lock/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/house-plan-120/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/house-plan-120/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/house-plan-120/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/house-plan-120/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/house-plan-120/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/house-plan-120/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/tcp-congestion-control/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/tcp-congestion-control/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/tcp-congestion-control/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/tcp-congestion-control/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/tcp-congestion-control/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/tcp-congestion-control/"/></url>
+<url><loc>https://papayiwlab.github.io/bench/spreadsheet-engine/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/spreadsheet-engine/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/spreadsheet-engine/"/></url>
+<url><loc>https://papayiwlab.github.io/th/bench/spreadsheet-engine/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/bench/spreadsheet-engine/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/bench/spreadsheet-engine/"/></url>
+<url><loc>https://papayiwlab.github.io/motion/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/"/></url>
+<url><loc>https://papayiwlab.github.io/th/motion/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/"/></url>
+<url><loc>https://papayiwlab.github.io/motion/inside-a-turbofan/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/inside-a-turbofan/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/inside-a-turbofan/"/></url>
+<url><loc>https://papayiwlab.github.io/th/motion/inside-a-turbofan/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/inside-a-turbofan/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/inside-a-turbofan/"/></url>
+<url><loc>https://papayiwlab.github.io/motion/one-keystroke/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/one-keystroke/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/one-keystroke/"/></url>
+<url><loc>https://papayiwlab.github.io/th/motion/one-keystroke/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/motion/one-keystroke/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/motion/one-keystroke/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/parkpin/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/parkpin/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/parkpin/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/parkpin/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/parkpin/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/parkpin/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/packwise/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/packwise/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/packwise/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/packwise/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/packwise/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/packwise/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/is-it-expired/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/is-it-expired/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/is-it-expired/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/is-it-expired/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/is-it-expired/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/is-it-expired/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/waste-log/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/waste-log/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/waste-log/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/waste-log/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/waste-log/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/waste-log/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/shiftnet/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/shiftnet/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/shiftnet/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/shiftnet/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/shiftnet/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/shiftnet/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/round-house/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/round-house/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/round-house/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/round-house/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/round-house/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/round-house/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/plant-id-care/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/plant-id-care/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/plant-id-care/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/plant-id-care/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/plant-id-care/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/plant-id-care/"/></url>
+<url><loc>https://papayiwlab.github.io/apps/leftover-paint/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/leftover-paint/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/leftover-paint/"/></url>
+<url><loc>https://papayiwlab.github.io/th/apps/leftover-paint/</loc><xhtml:link rel="alternate" hreflang="en" href="https://papayiwlab.github.io/apps/leftover-paint/"/><xhtml:link rel="alternate" hreflang="th" href="https://papayiwlab.github.io/th/apps/leftover-paint/"/></url>
 </urlset>

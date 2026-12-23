@@ -2,7 +2,7 @@
 :root {
   --page: #EAE9E5; --paper: #FFFFFF; --grid: #CFCEC9; --ink: #111111;
   --muted: #585752; --accent: #D4F700; --accent-soft: #F6FFD9;
-  --sans: 'Google Sans', system-ui, sans-serif;
+  --sans: 'Google Sans', 'Noto Sans Thai', system-ui, sans-serif;
   --mono: 'Google Sans Code', ui-monospace, monospace;
   --gut: clamp(16px, 4vw, 48px);
 }
@@ -158,3 +158,22 @@ mark { background: var(--accent); color: var(--ink); padding: 0 .18em; box-decor
 @media (max-width: 560px) { .card .by { margin: auto 10px 10px; font-size: 11px; } }
 @media (min-width: 901px) { .grid.five { grid-template-columns: repeat(6, 1fr); } .grid.five .card { grid-column: span 2; } .grid.five .card:nth-child(-n+2) { grid-column: span 3; } }
 @media (max-width: 900px) { .grid.five { grid-template-columns: 1fr 1fr; } .grid.five .card:first-child { grid-column: 1 / -1; } }
+
+/* language switch and link to PlatPrompt */
+.top .menu { margin-left: auto; }
+.menu .out { background: none; border-color: transparent; }
+.langs { display: flex; align-items: center; color: var(--muted); font: 700 13px/1 var(--mono); }
+.langs a { display: grid; place-items: center; min-width: 40px; min-height: 40px; text-decoration: none; color: var(--muted); }
+.langs a[lang=th] { font-family: var(--sans); }
+.langs a:hover { text-decoration: underline; }
+.langs a[aria-current] { color: var(--ink); box-shadow: inset 0 -4px var(--accent); }
+:lang(th) .lead, :lang(th) .brief p { line-height: 1.8; }
+:lang(th) .hero h1 { font-size: clamp(28px, 3.7vw, 48px); line-height: 1.4; }
+:lang(th) .facts dt { font-family: var(--sans); }
+@media (max-width: 720px) {
+  .top .wrap { row-gap: 6px; padding-top: 10px; padding-bottom: 10px; }
+  .top .menu { order: 3; width: 100%; margin: 0; gap: 5px; }
+  .menu a { font-size: 13px; padding: 5px 6px; }
+}
+:lang(th) mark { white-space: nowrap; }
+@media (max-width: 420px) { .top .menu { gap: 3px; } .menu a { font-size: 12px; padding: 5px; letter-spacing: -.01em; } }
