@@ -156,7 +156,7 @@ def card(sec, p, up=""):
 
 
 def grid(sec, items, up=""):
-    return f'<div class="grid{" two" if len(items) == 2 else ""}">' + "".join(card(sec, p, up) for p in items) + "</div>"
+    return f'<div class="grid{ {2: " two", 5: " five"}.get(len(items), "") }">' + "".join(card(sec, p, up) for p in items) + "</div>"
 
 
 def write_section(sec):

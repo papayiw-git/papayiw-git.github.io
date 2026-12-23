@@ -156,3 +156,5 @@ mark { background: var(--accent); color: var(--ink); padding: 0 .18em; box-decor
 @media (max-width: 560px) { .grid.two { grid-template-columns: 1fr; } }
 .card .by { margin: auto 14px 14px; font: 700 12px/1.3 var(--mono); }
 @media (max-width: 560px) { .card .by { margin: auto 10px 10px; font-size: 11px; } }
+@media (min-width: 901px) { .grid.five { grid-template-columns: repeat(6, 1fr); } .grid.five .card { grid-column: span 2; } .grid.five .card:nth-child(-n+2) { grid-column: span 3; } }
+@media (max-width: 900px) { .grid.five { grid-template-columns: 1fr 1fr; } .grid.five .card:first-child { grid-column: 1 / -1; } }
