@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoundHouse: chores, room by room</title>
+<meta name="description" content="A cut-away house where rooms go dark when their chores are late. Tick a chore and the light comes back on.">
+<meta name="robots" content="noindex">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#1a2736;--night-2:#223244;--night-3:#30445a;--rule:#3a4f65;--text:#f3eee2;--soft:#b9c4cd;--lamp:#f3c667;--late:#ff9d80;--tag:#f4eedd;--ink:#1c2835;--brick:#b5452b;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--night);color:var(--text);font:400 16px/1.4 Karla,"Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+h1,h2,h3,p,ul{margin:0;padding:0;font-weight:inherit}ul{list-style:none}
+h1,h2,.brand,dialog h2{font-family:"Averia Serif Libre",Georgia,serif;font-weight:700}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:100vh}
+.view{position:sticky;top:0;height:100vh;overflow:hidden;background:#24364b;container-type:size;display:flex;align-items:flex-end;justify-content:center}
+.brand{position:absolute;left:24px;top:15px;font-size:25px;line-height:1.1;z-index:3;color:#fff}
+.brand small{display:block;font:500 14.5px/1.35 Karla,sans-serif;color:#d3dce3;margin-top:4px;max-width:172px}
+.stage{position:relative;width:min(100cqw,calc(100cqh*1.2667));aspect-ratio:760/600;flex:none}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+
+/* rooms: light, dark and dust */
+.shade,.glow,.web,.weeds,.tuft,.bulb{transition:opacity .9s ease,fill .6s}
+.shade{fill:#0d1828;opacity:0}
+.web,.weeds{opacity:0}.dark{opacity:0;transition:opacity .9s}
+[data-level="1"] .glow{opacity:.55}
+[data-level="1"] .shade{opacity:.1}
+[data-level="2"] .glow,[data-level="3"] .glow{opacity:0}
+[data-level="2"] .shade{opacity:.5}
+[data-level="3"] .shade{opacity:.68}
+[data-level="2"] .bulb,[data-level="3"] .bulb{fill:#56636c}
+[data-level="2"] .web{opacity:.45}[data-level="3"] .web{opacity:.85}
+[data-level="2"] .weeds.a,[data-level="3"] .weeds{opacity:1}
+
+.rm{position:absolute;display:block;text-align:left;border-radius:2px}
+.rm:hover,.rm[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--lamp)}
+.rm:focus-visible{outline-offset:-1px;outline-width:4px;outline-color:#fff}
+.tag{position:absolute;left:5px;top:6px;max-width:calc(100% - 10px);background:var(--tag);color:var(--ink);padding:3px 8px 4px;border-radius:2px;line-height:1.16;font-size:clamp(11.5px,1.82cqw,18px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.tag b,.tag span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag b{font-weight:700}
+.tag .short,.rm[data-id=hall] .full{display:none}.rm[data-id=hall] .short{display:block}
+.l1 .tag{background:var(--lamp)}
+.l2 .tag,.l3 .tag{background:var(--brick);color:#fff}
+.rm[data-id=attic] .tag{left:50%;transform:translateX(-50%);text-align:center}
+
+/* panel */
+.panel{background:var(--night);padding:0 24px 26px;border-left:1px solid #0f1a27;display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--rule);height:56px;flex:none}
+.tabs button{font-weight:700;color:var(--soft);border-bottom:3px solid transparent;border-top:3px solid transparent}
+.tabs button[aria-current=page]{color:var(--text);border-bottom-color:var(--lamp)}
+.tabs button:hover{color:var(--text)}
+.tabs .end{margin-left:auto;font-weight:500;font-size:14.5px}
+.who{padding:14px 0 0}
+.who .lab{display:flex;justify-content:space-between;align-items:center;font-size:14.5px;color:var(--soft)}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.people button{min-height:38px;padding:0 13px;border:1px solid var(--rule);border-radius:3px;font-weight:700;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.people button:hover{border-color:var(--soft)}
+.people button[aria-checked=true]{background:var(--lamp);color:var(--ink);border-color:var(--lamp)}
+.head{padding:20px 0 4px}
+.head h1{font-size:28px;line-height:1.12;overflow-wrap:anywhere}
+.head p{color:var(--soft);margin-top:5px}
+.txt{font-weight:700;color:var(--lamp);min-height:32px;text-align:left}
+.txt:hover{text-decoration:underline;text-underline-offset:3px}
+h2.sec{font-size:18px;margin:18px 0 2px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--night-3);min-height:58px}
+.tick{width:44px;height:52px;display:grid;place-items:center start}
+.tick i{width:27px;height:27px;border:2px solid var(--soft);border-radius:4px;display:grid;place-items:center;transition:background .15s}
+.tick:hover i{border-color:var(--lamp);background:var(--night-3)}
+.tick svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.tick[aria-pressed=true] i{background:var(--lamp);border-color:var(--lamp)}.tick[aria-pressed=true] svg{opacity:1}
+.nm{display:block;font-weight:700;overflow-wrap:anywhere;text-align:left;line-height:1.25}
+button.nm:hover{text-decoration:underline;text-underline-offset:3px}
+.mt{font-size:14.5px;color:var(--soft);line-height:1.3;margin-top:1px}
+.mt em{font-style:normal;color:var(--late);font-weight:700}.mt .now{color:var(--lamp);font-weight:700}
+.ic{width:42px;height:44px;display:grid;place-items:center;color:var(--soft);border-radius:4px}
+.ic:hover{background:var(--night-3);color:var(--text)}
+.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn{min-height:46px;padding:0 18px;border-radius:4px;font-weight:700;border:1px solid var(--soft)}
+.btn:hover{background:var(--night-3)}
+.btn.main{background:var(--lamp);border-color:var(--lamp);color:var(--ink)}.btn.main:hover{background:#ffd98a}
+.wide{width:100%;margin-top:18px}
+.empty{padding:16px 0;color:var(--soft)}
+.tally{margin-top:14px}
+.tally button{display:grid;grid-template-columns:82px 1fr 34px;gap:10px;align-items:center;width:100%;min-height:40px;padding:0 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:3px;text-align:left}
+.tally button:hover{background:var(--night-2)}.tally button[aria-pressed=true]{background:var(--night-3)}
+.tally b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tally .n{text-align:right;font-weight:700}
+.tally i{display:block;height:14px;border-radius:1px}
+.logrow{display:grid;grid-template-columns:minmax(0,1fr) 104px 42px;gap:6px;align-items:center;border-bottom:1px solid var(--night-3);padding:6px 0}
+select,input{background:var(--night-2);border:1px solid #7d8f9f;border-radius:4px;min-height:44px;padding:0 10px;width:100%;min-width:0}
+.logrow select{min-height:38px;border-color:var(--rule);font-size:15px;padding:0 6px}
+.foot{margin-top:auto;padding-top:26px}
+.foot button{color:var(--soft);font-size:14.5px;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.foot button:hover{color:var(--text)}
+
+dialog{border:0;border-radius:6px;background:var(--night);color:var(--text);padding:22px 24px 24px;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 0 0 1px var(--rule),0 24px 60px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(9,16,26,.66)}
+dialog h2{font-size:23px;margin-bottom:14px}
+dialog label{display:block;font-weight:700;margin:13px 0 5px;font-size:15px}
+.err{color:var(--late);font-weight:700;font-size:14.5px;margin-top:5px}
+.two{display:grid;grid-template-columns:88px 1fr;gap:8px}
+.note{color:var(--soft);font-size:14.5px;margin-top:5px}
+.dact{display:flex;gap:10px;margin-top:22px}.dact .btn.main{flex:1}
+.prow{display:grid;grid-template-columns:1fr 44px;gap:6px;margin-bottom:8px}
+[aria-invalid=true]{border-color:var(--late);box-shadow:0 0 0 1px var(--late)}
+.toast{position:fixed;right:404px;bottom:24px;z-index:30;background:var(--tag);color:var(--ink);border-radius:4px;padding:2px 6px 2px 16px;display:flex;align-items:center;gap:8px;font-weight:500;max-width:calc(100vw - 32px);box-shadow:0 8px 26px rgba(0,0,0,.45)}
+.toast button{color:#8c321c;font-weight:700;min-height:44px;padding:0 12px}
+.toast button:focus-visible{outline-color:#8c321c;outline-offset:-4px}
+
+@media (max-width:860px){
+  .app{display:block;min-height:0}
+  .view{position:relative;height:calc(100vw*.7895 + 42px);max-height:none;container-type:inline-size}
+  .stage{width:100%}
+  .brand{left:16px;top:10px;font-size:22px}.brand small{font-size:13px;max-width:122px;line-height:1.25}
+  .tag .full{display:none}.tag .short{display:block}
+  .tag{left:2px;top:2px;padding:2px 4px 3px;font-size:11.5px;letter-spacing:-.01em;line-height:1.1;max-width:calc(100% - 4px)}
+  .panel{border:0;padding:0 16px 86px}
+  .tabs{height:52px}
+  .people button{min-height:44px}.txt{min-height:44px}
+  .head{padding-top:14px}.who .lab{min-height:44px}.who{padding-top:4px}.people{margin-top:0}
+  .tally button{min-height:44px}.logrow select{min-height:44px}.ic{width:44px}
+  .hist .view{display:none}
+  input,select{font-size:16px}.logrow select{font-size:16px}
+  .toast{left:16px;right:auto;bottom:14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <section class="view" aria-label="The house">
+    <div class="brand">RoundHouse<small>Rooms go dark when their chores are late.</small></div>
+    <div class="stage" id="stage"></div>
+  </section>
+  <main class="panel">
+    <nav class="tabs" aria-label="Views"><button type="button" data-tab="rounds">Rounds</button><button type="button" data-tab="history">History</button><button type="button" class="end" id="add">Add a chore</button></nav>
+    <div id="body"></div>
+    <div class="foot"><button type="button" id="reset">Reset sample data</button></div>
+  </main>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'roundhouse.v1', $ = id => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const icon = d => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return s.firstChild; };
+const PEN = 'M4 20l1-4L16.500 4.500l3 3L8 19z M14 7l3 3', BIN = 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5.500M13.500 11v5.500', TICK = 'M5 12.500l5 5L19.500 7';
+
+/* ---------- the drawing ---------- */
+const PLAN = [ // id, name, x, y, w, h of the tappable room
+  ['attic', 'Attic', 200, 84, 188, 100], ['bedroom', 'Bedroom', 52, 194, 236, 138], ['bath', 'Bath', 296, 194, 112, 138], ['study', 'Study', 416, 194, 120, 138],
+  ['living', 'Living room', 52, 344, 196, 138], ['hall', 'Hall', 256, 344, 92, 138], ['kitchen', 'Kitchen', 356, 344, 180, 138], ['laundry', 'Laundry', 52, 500, 296, 88], ['garden', 'Garden', 560, 336, 192, 154]];
+const r = (x, y, w, hh, f, o = '') => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${f}" ${o}/>`;
+const p = (d, f, o = '') => `<path d="${d}" fill="${f}" ${o}/>`;
+const l = (d, c, w = 2, o = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${o}/>`;
+const c = (x, y, q, f, o = '') => `<circle cx="${x}" cy="${y}" r="${q}" fill="${f}" ${o}/>`;
+const many = (n, f) => [...Array(n)].map((_, i) => f(i)).join('');
+const N = '#24364a', CR = '#f0e4ca', BR = '#ab4a35', OC = '#d69a3c', GR = '#4b7159', WD = '#7b4d33', WD2 = '#5f3a27', ST = '#98a6a8';
+const lamp = (x, y, len) => l(`M${x} ${y}v${len}`, '#2b3440', 1.6) + p(`M${x - 11} ${y + len + 9}q2-10 11-10t11 10z`, N) + `<ellipse class="bulb" cx="${x}" cy="${y + len + 10}" rx="6" ry="3.4" fill="#ffe9a8"/>`;
+const web = (x, y, s) => `<g class="web" transform="translate(${x} ${y}) scale(${s} 1)">${l('M0 0L-30 5M0 0L-23 19M0 0L-5 29M-10 1.700Q-9 7-7.700 6.300Q-4 8-1.700 9.700M-20 3.400Q-17 11-15.300 12.600Q-8 15-3.400 19.500M-28 4.700Q-24 14-21.500 17.700Q-12 21-4.800 27', '#dfe6e8', 1)}</g>`;
+const dust = (x, y) => `<g class="web">${p(`M${x} ${y}q3-6 8-4q4-5 9-1q6-1 7 5z`, '#a9b0ae')}${p(`M${x + 34} ${y}q2-4 6-3q5-3 8 3z`, '#8f9997')}</g>`;
+function room(id, x, y, w, hh, wall, floor, art, lx, len) {
+  return `<g data-room="${id}">${r(x, y, w, hh, wall)}${art[0] || ''}<ellipse class="glow" cx="${lx}" cy="${y + len + 10}" rx="${Math.min(w * .75, 120)}" ry="${hh * .95}" fill="url(#gl)" clip-path="url(#k-${id})"/>${r(x, y + hh - 6, w, 6, floor)}${art[1]}${lamp(lx, y, len)}${r(x, y, w, hh, '', 'class="shade"').replace('fill=""', '')}${web(x + w, y, 1)}${dust(x + w * .42, y + hh - 6)}</g>`;
+}
+function house() {
+  const books = (x, y, n, s) => many(n, i => r(x + i * 5.2, y - 14 - (i * 7 + s) % 5, 4.4, 14 + (i * 7 + s) % 5, [BR, CR, N, OC, GR][(i * 3 + s) % 5]));
+  const bed = [many(15, i => r(60 + i * 16, 194, 1.5, 138, '#7d9a94')),
+    r(172, 212, 44, 48, CR) + r(176, 216, 36, 40, '#3c5571') + p('M176 246q10-8 18-3t18-4v17h-36z', '#2f4459') + l('M194 216v40M176 236h36', CR, 2.5) + p('M168 209h52v4h-52z', WD) + p('M170 212q8 22 1 46h-5v-46zM218 212q-8 22-1 46h5v-46z', BR) +
+    r(62, 274, 7, 52, WD2) + r(66, 304, 118, 14, WD) + r(70, 318, 5, 8, WD2) + r(174, 318, 5, 8, WD2) + p('M69 292h112q5 0 5 6v8H69z', CR) + p('M98 289h82q7 0 7 9v14H98z', BR) + l('M118 290v22M138 290v22M158 290v22M99 301h87', '#cf7a5e', 1.4) + p('M72 293q0-9 9-9h12q7 0 7 9z', '#fff8e6') +
+    r(196, 300, 24, 26, WD) + l('M199 311h18', WD2, 1.5) + r(205, 292, 9, 8, OC) + p('M207 292q-6-8 1-13q1 7 2 13zM210 292q6-6 8-10q-1 8-6 10z', GR) +
+    r(232, 236, 48, 90, WD) + r(235, 240, 20, 82, '#8f5d3f') + r(257, 240, 20, 82, '#8f5d3f') + c(252.500, 282, 1.600, OC) + c(259.500, 282, 1.600, OC) + r(238, 226, 30, 10, CR) + l('M238 231h30', BR, 1.500)];
+  const bath = [many(6, i => r(296, 206 + i * 18, 112, 1, '#dfe9e4')) + many(7, i => r(304 + i * 17, 270, 1, 56, '#dfe9e4')) + r(296, 266, 112, 4, '#5e837f'),
+    l('M312 302v-44q0-5 5-5h6', '#e8eded', 2.500) + p('M318 253h12l3 5h-18z', '#e8eded') + p('M301 296h72v4q-2 22-14 22h-44q-12 0-14-22z', '#fbf6ea') + r(299, 294, 76, 4.500, '#fff') + l('M314 322l-3 4M360 322l3 4', OC, 3) + p('M336 296q2-8 8-5q5-6 9 0q7-2 7 5z', '#fff') +
+    r(383, 238, 19, 26, OC) + r(385, 240, 15, 22, '#d8e7e6') + p('M379 288h27v5q-2 7-9 7h-9q-7 0-9-7z', '#fbf6ea') + r(389, 300, 7, 26, '#e6e0d0') + l('M392.500 287v-6h5', '#7b8b90', 2)];
+  const study = [many(5, i => l(`M${424 + i * 26} 194v138`, '#b97c4e', 1)),
+    r(496, 252, 36, 74, WD2) + many(3, i => r(499, 256 + i * 24, 30, 20, '#432a1e')) + books(500, 276, 4, 3) + books(500, 300, 5, 2) + r(502, 312, 18, 12, OC) +
+    r(424, 292, 64, 5, WD) + r(427, 297, 4, 29, WD2) + r(481, 297, 4, 29, WD2) + r(466, 297, 15, 14, '#8f5d3f') + r(434, 268, 28, 19, N) + r(436, 270, 24, 15, '#86a4ae') + r(446, 287, 4, 5, N) + r(441, 290, 14, 2.200, N) +
+    l('M478 291v-13l-8-8', BR, 2.500) + p('M464 272l9-6l3 7l-8 4z', BR) + l('M448 326v-10M440 326l8-4l8 4', N, 2.500) + r(438, 308, 21, 5, GR, 'rx="2"') + r(435, 292, 4, 19, GR, 'rx="2"')];
+  const living = [many(9, i => many(4, j => c(66 + i * 22 + (j % 2) * 11, 360 + j * 28, 1.900, '#e2b965'))),
+    `<g transform="translate(-32 22)">${r(150, 372, 26, 32, WD) + r(153, 375, 20, 26, CR) + p('M153 395l7-9l5 5l4-6l4 6v10h-20z', GR) + c(167, 381, 2.500, BR)}</g>` +
+    p('M188 482v-66h52v66z', '#8d5b48') + many(5, i => l(`M188 ${427 + i * 11}h52`, '#75483a', 1)) + r(183, 409, 62, 8, WD) + p('M199 476v-26q0-12 15-12t15 12v26z', '#1b1a20') + `<g class="glow">${p('M206 476q-2-12 6-20q0 7 4 9q2-4 1-8q8 8 5 19z', '#f0953f')}${p('M210 476q0-8 4-11q5 5 4 11z', '#ffd978')}</g>` + l('M203 475h22', WD2, 4) + r(191, 397, 8, 12, CR) + p('M214 409v-9l4-5l4 5v9z', N) + r(229, 400, 10, 9, OC) +
+    p('M70 446q0-13 11-13h56q11 0 11 13v16H70z', GR) + p('M62 452q0-6 6-6t6 6v8h70v-8q0-6 6-6t6 6v22H62z', '#5d8469') + l('M109 436v24', '#3b5a47', 1.500) + r(66, 474, 5, 4, WD2) + r(147, 474, 5, 4, WD2) + p('M80 459l3-15l14 3l-3 13z', OC) + p('M54 476h122v3H54z', BR) + p('M54 479h122v2H54z', CR)];
+  const hall = [r(256, 440, 92, 42, '#94503f') + r(256, 438, 92, 3, '#7a3f32') + many(6, i => l(`M${264 + i * 16} 444v32`, '#7f4336', 1)),
+    r(302, 398, 38, 80, WD2) + r(305, 401, 32, 77, GR) + r(309, 406, 24, 22, '#4a6580') + l('M321 406v22M309 417h24', GR, 2) + r(309, 434, 10, 36, '#3e5f4b') + r(323, 434, 10, 36, '#3e5f4b') + c(332, 446, 2, OC) +
+    r(262, 402, 34, 4, WD) + l('M269 406v4M280 406v4M291 406v4', OC, 2) + p('M263 412q6-5 12 0l2 34h-16z', N) + p('M276 411h8l1 22q-5 6-10 0z', OC) + l('M291 409v36', '#2b3440', 1.600) + p('M287 418h8l-2 24h-4z', '#7e98a4') + p('M260 478v-6h5l7 3v3zM275 478v-6h5l7 3v3z', '#3a2a24') + r(298, 476, 46, 3, OC)];
+  const kitchen = [r(356, 402, 180, 40, '#f3ead2') + many(18, i => l(`M${361 + i * 10} 402v40`, '#dccba4', .8)) + many(4, i => l(`M356 ${402 + i * 10}h180`, '#dccba4', .8)),
+    r(446, 392, 40, 3.500, WD) + r(449, 382, 6, 10, BR) + r(457, 380, 6, 12, CR) + r(465, 384, 6, 8, OC) + c(479, 386, 5.500, '#8fb0b4') + c(479, 386, 3, '#cfe0df') +
+    r(364, 440, 122, 5, CR) + r(366, 445, 118, 33, '#3f6170') + l('M396 446v31M455 446v31', '#2f4b58', 1.500) + r(397, 446, 57, 32, '#d9dcd6') + r(403, 455, 45, 17, '#2c3841', 'rx="2"') + c(407, 450.500, 1.700, N) + c(415, 450.500, 1.700, N) + c(436, 450.500, 1.700, N) + c(444, 450.500, 1.700, N) + l('M385 451h7M460 451h7', OC, 2) +
+    p('M401 440v-12h20v12z', BR) + r(399, 426, 24, 3, '#8a3828') + l('M399 432h-4M423 432h4', '#8a3828', 2.500) + p('M432 440v-7h16v7z', '#7b8a90') + l('M448 435l9-3', '#5a686e', 2.500) + l('M374 440v-14q0-5 5-5t5 5', '#a4b0b3', 2.400) +
+    r(494, 398, 34, 80, '#e9e6da', 'rx="3"') + l('M494 424h34', '#bdbfb6', 1.500) + l('M500 408v9M500 431v15', '#7b8a90', 2.400) + r(511, 429, 9, 11, OC) + r(513, 404, 8, 8, '#8fb0b4')];
+  const laundry = [many(4, i => l(`M52 ${520 + i * 18}h296`, '#6c7d7c', 1)) + many(20, i => l(`M${62 + (i % 5) * 62 + (Math.floor(i / 5) % 2) * 30} ${502 + Math.floor(i / 5) * 18}v18`, '#6c7d7c', 1)),
+    r(226, 542, 38, 40, '#eef0ea', 'rx="2"') + r(267, 542, 38, 40, '#dfe3dd', 'rx="2"') + l('M226 551h38M267 551h38', '#a9b4b1', 1.200) + c(245, 566, 11, '#7f929a') + c(245, 566, 8, '#334b5b') + p('M238 568q4-4 7 0t7 0q-1 6-7 6t-7-6z', '#a9c6cd') + c(286, 566, 11, '#a9b4b1') + c(286, 566, 8, '#4d5b61') + c(259, 546.500, 1.500, BR) + c(300, 546.500, 1.500, OC) + r(272, 532, 11, 10, OC) + r(286, 529, 8, 13, '#7e98a4') +
+    l('M168 517q55 7 126 0', '#d7d9cf', 1.300) + p('M178 518h17l4 6l-4 2v15h-17v-15l-4-2z', BR) + p('M206 520h13v18l-5 6h-8l4-8z', CR) + p('M229 520h7v11l4 3h-9z', N) + p('M243 520h7v11l4 3h-9z', N) + 
+    p('M158 562h42l-4 20h-34z', OC) + l('M160 568h38M161 574h36M170 562v20M179 562v20M188 562v20', '#a77325', 1.100) + p('M161 562q4-9 13-6q8-7 14 1q8-3 10 5z', '#c9d3d0') + r(318, 540, 24, 42, '#5a6c70', 'rx="3"') + r(322, 534, 4, 8, '#8d5b48') + r(334, 534, 4, 8, '#8d5b48') + c(330, 554, 4, CR)];
+  const clip = PLAN.filter(q => q[0] !== 'attic' && q[0] !== 'garden').map(([id, , x, y, w, hh]) => `<clipPath id="k-${id}">${r(x, y, w, hh, '#000')}</clipPath>`).join('');
+  const tuft = (x, y, s, f) => p(`M${x} ${y}q${-5 * s}-${12 * s} ${-9 * s}-${19 * s}q${8 * s} ${6 * s} ${9 * s} ${13 * s}q0-${16 * s} ${3 * s}-${27 * s}q${5 * s} ${13 * s} ${2 * s} ${28 * s}q${4 * s}-${9 * s} ${11 * s}-${13 * s}q${-6 * s} ${8 * s} ${-9 * s} ${18 * s}z`, f);
+  const sil = p('M-700 490V452l40-14 36 14v-22l30-20 30 20v26h60v-34l34-26 34 26v30h70v-20l44-24 40 24v14l50 6v-30l36-30 36 30v26l60 4h160V490zM548 490v-52h46v-22l34-28 34 28v18h34v-36l40-32 40 32v40h60v-24l40-26 40 26v30h500v86z', '#2f4559');
+  return `<svg viewBox="0 0 760 600" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24364b"/><stop offset=".55" stop-color="#46607a"/><stop offset=".82" stop-color="#8e8f97"/><stop offset="1" stop-color="#d0a084"/></linearGradient>
+  <radialGradient id="gl"><stop offset="0" stop-color="#ffe7a0" stop-opacity=".78"/><stop offset=".5" stop-color="#ffd67a" stop-opacity=".3"/><stop offset="1" stop-color="#ffd67a" stop-opacity="0"/></radialGradient>
+  <clipPath id="ka"><path d="M294 46L506 184H82z"/></clipPath>${clip}</defs>
+  ${r(-1200, -900, 3200, 920, '#24364b')}${r(-1200, 0, 3200, 492, 'url(#sky)')}
+  ${[[-60, 90], [24, 118], [140, 40], [470, 22], [560, 96], [650, 34], [722, 150], [604, 190], [-150, 40], [840, 80], [420, -30], [700, -40], [560, -70]].map(([x, y], i) => c(x, y, i % 3 ? 1.300 : 2, '#e9e4d2')).join('')}
+  ${p('M664 74a25 25 0 1 0 22 36a21 21 0 0 1-22-36z', '#f4e6bd')}
+  ${sil}${[[-622, 442], [-540, 440], [622, 416], [736, 424], [870, 432], [-300, 440]].map(([x, y]) => r(x, y, 7, 10, '#e2b45f')).join('')}
+  ${r(-1200, 490, 3200, 900, '#3b2f2d')}${r(-1200, 486, 3200, 9, '#41604a')}
+  ${[[400, 528, 15, 8], [452, 560, 22, 11], [520, 520, 10, 6], [610, 548, 20, 10], [700, 576, 16, 8], [662, 520, 8, 5], [560, 582, 11, 6], [18, 540, 12, 7], [-40, 570, 20, 9], [820, 540, 18, 9]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#54443f"/>`).join('')}
+  ${l('M712 494q-4 22-20 32M712 494q3 24 0 40M712 494q8 18 26 26', '#5b463a', 3)}
+  <!-- house shell -->
+  ${r(396, 40, 34, 92, '#7f4636')}${r(391, 34, 44, 9, '#5d3227')}${l('M404 58h18M400 72h22M404 86h20', '#6a3a2d', 1.500)}
+  ${l('M413 26q-9-12 2-22t0-24', '#8fa0ad', 5, 'opacity=".5"')}
+  ${p('M42 186H546V494H42z', '#8a4b39')}${many(22, i => r(i % 2 ? 42 : 44, 192 + i * 13.500, 6, 1, '#6f3b2d') + r(i % 2 ? 541 : 539, 192 + i * 13.500, 6, 1, '#6f3b2d'))}
+  ${r(42, 494, 314, 102, '#6d6a66')}
+  ${p('M294 18L14 196h26L294 34L548 196h26z', '#2a3441')}${p('M294 32L36 196H552z', '#53402f')}
+  <g data-room="attic">${p('M294 44L510 184H78z', '#a37a55')}${many(12, i => l(`M${98 + i * 36} 184V40`, '#916a49', 1.200, 'clip-path="url(#ka)"'))}<ellipse class="glow" cx="294" cy="84" rx="150" ry="100" fill="url(#gl)" clip-path="url(#ka)"/>
+   ${r(78, 180, 432, 5, WD2, 'clip-path="url(#ka)"')}
+   ${r(146, 156, 46, 24, WD)}${p('M146 158q0-12 10-12h26q10 0 10 12z', '#8f5d3f')}${l('M146 159h46M156 147v33M182 147v33', OC, 2)}${r(166, 157, 6, 7, OC)}
+   ${r(376, 150, 34, 30, '#c79a62')}${r(390, 150, 6, 30, '#b1834d')}${r(382, 132, 25, 18, '#d3aa74')}${r(392, 132, 5, 18, '#b98c56')}${r(414, 162, 27, 18, '#c79a62')}
+   ${r(206, 164, 40, 16, GR, 'rx="2"')}${l('M220 164v-4h12v4M214 164v16M238 164v16', '#2f4b3b', 2)}
+   ${p('M328 180v-9q0-5 5-5h18q5 0 5 5v9z', BR)}${l('M330 173h24', CR, 1.500)}${l('M342 166v-14', WD2, 2)}${p('M335 153q7-9 14 0z', OC)}
+   ${lamp(294, 48, 12)}${p('M294 44L510 184H78z', '', 'class="shade"').replace('fill=""', '')}<g transform="translate(200 40)">${web(230, 92, 1)}</g>${dust(258, 180)}</g>
+  ${room('bedroom', 52, 194, 236, 138, '#8aa8a1', WD, bed, 152, 10)}
+  ${room('bath', 296, 194, 112, 138, '#b7ccc6', '#5e7f7d', bath, 372, 10)}
+  ${room('study', 416, 194, 120, 138, '#c4885a', WD, study, 518, 6)}
+  ${room('living', 52, 344, 196, 138, '#d8a950', WD, living, 214, 8)}
+  ${room('hall', 256, 344, 92, 138, '#b86c57', '#8b5b41', hall, 324, 12)}
+  ${room('kitchen', 356, 344, 180, 138, '#e2cb98', '#8b5b41', kitchen, 511, 12)}
+  ${room('laundry', 52, 500, 296, 88, '#839391', '#5b6867', laundry, 312, 4)}
+  ${r(42, 332, 504, 12, '#53402f')}${r(288, 190, 8, 142, '#53402f')}${r(408, 190, 8, 142, '#53402f')}${r(248, 344, 8, 140, '#53402f')}${r(348, 344, 8, 140, '#53402f')}${r(42, 184, 504, 10, '#53402f')}${r(42, 482, 504, 10, '#53402f')}
+  ${r(42, 588, 314, 8, '#54524f')}
+  <!-- garden -->
+  <g data-room="garden">
+   ${many(12, i => p(`M${560 + i * 17} 486v-36l6-6l6 6v36z`, '#7c8b86'))}${r(556, 458, 208, 4, '#66756f')}${r(556, 474, 208, 4, '#66756f')}
+   ${p('M704 488q5-30 2-62l10-2q-2 34 6 64z', WD2)}${l('M710 440q-10-10-17-14M713 432q10-6 14-14', WD2, 4)}
+   ${p('M676 420q-16-20 4-34q2-24 28-22q24-10 34 12q20 8 11 28q2 20-20 19q-14 10-27 1q-20 8-30-4z', '#4f7259')}${p('M690 402q-8-14 7-20q6-14 22-9q-14 8-12 20q-9 0-17 9z', '#648a6a')}${[[694, 410], [724, 384], [736, 406], [708, 398]].map(([x, y]) => c(x, y, 3.600, BR)).join('')}
+   ${p('M572 488v-10h74v10z', WD)}${many(5, i => p(`M${580 + i * 14.500} 479q-7-4-7-10q7 1 7 7q0-7 6-9q2 6-6 12z`, i % 2 ? '#7da06e' : '#5d8a63'))}
+   ${l('M560 488v-52q0-6 6-6h3', '#2a3441', 2.600)}${r(565, 432, 9, 12, '#2a3441')}<rect class="bulb" x="567" y="434" width="5" height="8" fill="#ffe9a8"/><circle class="glow" cx="570" cy="440" r="46" fill="url(#gl)"/>
+   ${p('M656 488v-15h17v15z', '#7e98a4')}${l('M673 478l9-7M656 476q-7 3 0 9', '#7e98a4', 2.500)}
+   <g class="weeds a">${tuft(592, 488, .9, '#8a9a57')}${tuft(634, 488, 1, '#76894c')}${tuft(690, 488, .8, '#8a9a57')}${tuft(738, 488, .9, '#76894c')}</g>
+   <g class="weeds">${tuft(612, 489, 1.500, '#9aa861')}${tuft(662, 489, 1.300, '#8a9a57')}${tuft(722, 489, 1.500, '#9aa861')}${tuft(750, 489, 1.200, '#76894c')}</g>
+  </g></svg>`;
+}
+
+/* ---------- dates: plain local YYYY-MM-DD strings ---------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date());
+const plus = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const gap = (a, b) => Math.round((Date.UTC(...b.split('-').map((v, i) => i === 1 ? v - 1 : +v)) - Date.UTC(...a.split('-').map((v, i) => i === 1 ? v - 1 : +v))) / 864e5);
+function after(s, n, unit) {
+  if (unit !== 'month') return plus(s, unit === 'week' ? n * 7 : n);
+  const d = parse(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return iso(d);
+}
+const nice = (s, o) => parse(s).toLocaleDateString('en-US', o || { month: 'short', day: 'numeric' });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const every = q => q.n === 1 ? `Every ${q.unit}` : `Every ${q.n} ${q.unit}s`;
+
+/* ---------- sample and storage ---------- */
+function sample() {
+  const t = today(), chores = [], log = [];
+  let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  [['attic', 'Vacuum the attic stairs', 2, 'week', 5], ['attic', 'Check the roof for leaks', 3, 'month', 40],
+   ['bedroom', 'Change the sheets', 2, 'week', 9], ['bedroom', 'Vacuum the bedroom', 1, 'week', 4], ['bedroom', 'Dust the wardrobe', 3, 'week', 11],
+   ['bath', 'Scrub the tub', 1, 'week', 16], ['bath', 'Clean the basin and mirror', 4, 'day', 6], ['bath', 'Wash the towels', 1, 'week', 3],
+   ['study', 'Empty the paper bin', 1, 'week', 7], ['study', 'Dust the desk and shelves', 10, 'day', 3],
+   ['living', 'Vacuum the rug', 4, 'day', 2], ['living', 'Sweep out the fireplace', 1, 'week', 3], ['living', 'Wash the windows', 2, 'month', 21],
+   ['hall', 'Sweep the entrance', 3, 'day', 5], ['hall', 'Sort the mail', 1, 'week', 4],
+   ['kitchen', 'Run the dishwasher', 1, 'day', 0], ['kitchen', 'Wipe the counters', 1, 'day', 1], ['kitchen', 'Take out the compost', 2, 'day', 2], ['kitchen', 'Mop the floor', 1, 'week', 4], ['kitchen', 'Clear out the fridge', 2, 'week', 12],
+   ['laundry', 'Wash the darks', 4, 'day', 1], ['laundry', 'Clean the dryer filter', 2, 'week', 6],
+   ['garden', 'Weed the vegetable bed', 1, 'week', 10], ['garden', 'Water the pots', 3, 'day', 1], ['garden', 'Sweep the path', 1, 'week', 5]]
+  .forEach(([room, name, n, unit, ago], i) => {
+    const id = 'c' + i, step = n * { day: 1, week: 7, month: 30 }[unit];
+    chores.push({ id, room, name, n, unit, start: plus(t, -ago) });
+    for (let a = ago, k = 0; a <= 44; a += step + (step > 2 ? Math.floor(rnd() * 3) : rnd() > .8 ? 1 : 0), k++) { const q = rnd(); log.push({ id: `l${i}-${k}`, chore: id, name, room, who: q < .44 ? 'p0' : q < .76 ? 'p1' : 'p2', date: plus(t, -a) }); }
+  });
+  return { v: 1, rooms: Object.fromEntries(PLAN.map(q => [q[0], q[1]])), people: [{ id: 'p0', name: 'Nora' }, { id: 'p1', name: 'Felix' }, { id: 'p2', name: 'June' }], me: 'p0', chores, log };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1 && Array.isArray(s.chores) && Array.isArray(s.log) && Array.isArray(s.people) && s.people.some(q => !q.gone) && s.rooms) {
+      if (!s.people.some(q => q.id === s.me && !q.gone)) s.me = s.people.find(q => !q.gone).id;
+      return s;
+    }
+  } catch (e) { /* storage blocked or damaged: use the sample */ }
+  return sample();
+}
+let S = load(), tab = 'rounds', open = null, only = null, limit = 40, back = null, toastT, day = today();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* the app still works for this visit */ } };
+const snap = () => JSON.stringify(S), uid = q => q + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const who = id => (S.people.find(q => q.id === id) || { name: 'Someone' }).name;
+const COLORS = ['#f3c667', '#8fc3b6', '#e58f73', '#a9bbdc', '#c7c98a', '#d3a6b4'];
+const color = id => COLORS[Math.max(0, S.people.findIndex(q => q.id === id)) % COLORS.length];
+function toast(msg, before) {
+  clearTimeout(toastT); back = before || null;
+  $('toast').replaceChildren(h('span', { style: 'padding:9px 10px 9px 0' }, msg), before ? h('button', { type: 'button', onclick: undo }, 'Undo') : '');
+  $('toast').hidden = false; toastT = setTimeout(() => { $('toast').hidden = true; }, before ? 9000 : 3500);
+}
+function undo() { if (!back) return; S = JSON.parse(back); back = null; save(); render(); toast('Undone'); }
+
+/* ---------- when is a chore due ---------- */
+function lastOf(q) { let b = null; for (const e of S.log) if (e.chore === q.id && (!b || e.date >= b.date)) b = e; return b; }
+function state(q) {
+  const t = today(), e = lastOf(q), last = e ? e.date : q.done || null, due = last ? after(last, q.n, q.unit) : q.created || q.start || t, late = gap(due, t);
+  const text = late > 0 ? `${plural(late, 'day')} late` : late === 0 ? 'Due today' : late === -1 ? 'Due tomorrow' : late > -14 ? `Due in ${-late} days` : `Due ${nice(due)}`;
+  return { q, e, last, due, late, text, today: !!e && e.date === t, ratio: late / (q.n * { day: 1, week: 7, month: 30 }[q.unit]) };
+}
+function roomState(id) {
+  const a = S.chores.filter(q => q.room === id).map(state), top = a.reduce((b, s) => !b || s.late > b.late ? s : b, null);
+  if (!top) return { level: 0, text: 'No chores', short: 'Empty' };
+  if (top.late < 0) return { level: 0, text: 'All done', short: 'Done' };
+  return { level: top.late === 0 ? 1 : a.some(s => s.late > 0 && s.ratio >= .75) ? 3 : 2, text: top.text, short: top.late ? top.late + 'd late' : 'Today' };
+}
+const byDue = (a, b) => b.late - a.late || a.q.name.localeCompare(b.q.name);
+
+/* ---------- actions ---------- */
+function toggle(id) {
+  const before = snap(), q = S.chores.find(x => x.id === id), s = state(q), t = today();
+  if (s.today) S.log = S.log.filter(e => !(e.chore === id && e.date === t));
+  else S.log.push({ id: uid('l'), chore: id, name: q.name, room: q.room, who: S.me, date: t });
+  save(); render(); toast(s.today ? `${q.name}: tick removed` : `${q.name}: done by ${who(S.me)}`, before);
+  const b = document.querySelector(`[data-tick="${id}"]`); if (b) b.focus({ preventScroll: true });
+}
+function openRoom(id) { tab = 'rounds'; open = open === id ? null : id; render(); }
+function closeRoom() { const id = open; open = null; render(); scrollTo(0, 0); const b = document.querySelector(`.rm[data-id="${id}"]`); if (b) b.focus({ preventScroll: true }); }
+
+/* ---------- dialogs ---------- */
+function show(title, ...kids) { const d = $('dlg'); d.replaceChildren(h('h2', { id: 'dlgT' }, title), ...kids.filter(Boolean)); if (!d.open) d.showModal(); }
+const shut = () => $('dlg').close();
+function choreForm(q, room) {
+  const name = h('input', { id: 'c-name', maxlength: 60, value: q ? q.name : '', 'aria-describedby': 'x-name', autocomplete: 'off' });
+  const rm = h('select', { id: 'c-room' }, PLAN.map(([id]) => h('option', { value: id }, S.rooms[id]))); rm.value = q ? q.room : room || 'kitchen';
+  const n = h('input', { id: 'c-n', inputmode: 'numeric', maxlength: 3, value: q ? q.n : 1, 'aria-label': 'Repeat every, number', 'aria-describedby': 'x-n' });
+  const unit = h('select', { id: 'c-unit', 'aria-label': 'Repeat every, unit' }, [['day', 'days'], ['week', 'weeks'], ['month', 'months']].map(([v, k]) => h('option', { value: v }, k))); unit.value = q ? q.unit : 'week';
+  const last = q ? null : h('input', { id: 'c-last', type: 'date', max: today(), 'aria-describedby': 'x-last' });
+  const errs = {}; for (const k of ['name', 'n', 'last']) errs[k] = h('p', { class: 'err', id: 'x-' + k, hidden: true });
+  const fail = (k, el, m) => { errs[k].hidden = !m; errs[k].textContent = m || ''; m ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'); return m ? el : null; };
+  const st = q && state(q);
+  show(q ? 'Edit chore' : 'Add a chore', h('form', { novalidate: true, onsubmit: ev => {
+    ev.preventDefault();
+    const v = name.value.trim(), k = /^\d+$/.test(n.value.trim()) ? +n.value : 0;
+    const bad = [fail('name', name, v ? '' : 'Give the chore a name'), fail('n', n, k >= 1 && k <= 365 ? '' : 'Use a whole number from 1 to 365'), last && fail('last', last, last.validity.badInput ? 'That date is not complete' : last.value > today() ? 'This date is in the future' : '')].filter(Boolean);
+    if (bad.length) return bad[0].focus();
+    const before = snap();
+    if (q) { Object.assign(S.chores.find(x => x.id === q.id), { name: v, room: rm.value, n: k, unit: unit.value }); S.log.forEach(e => { if (e.chore === q.id) { e.name = v; e.room = rm.value; } }); }
+    else S.chores.push({ id: uid('c'), room: rm.value, name: v, n: k, unit: unit.value, created: today(), done: last.value || null });
+    save(); shut(); tab = 'rounds'; open = rm.value; render(); toast(q ? `${v} updated` : `${v} added to ${S.rooms[rm.value]}`, before);
+  } },
+    h('label', { for: 'c-name' }, 'What needs doing'), name, errs.name, h('label', { for: 'c-room' }, 'Room'), rm,
+    h('label', { for: 'c-n' }, 'Repeat every'), h('div', { class: 'two' }, n, unit), errs.n,
+    last ? [h('label', { for: 'c-last' }, 'Last done (optional)'), last, errs.last, h('p', { class: 'note' }, 'Leave empty to make it due today.')] : h('p', { class: 'note', style: 'margin-top:14px' }, st.last ? `Last done ${nice(st.last)}${st.e ? ' by ' + who(st.e.who) : ''}. ${st.text}.` : 'Not done yet.'),
+    h('div', { class: 'dact' }, h('button', { type: 'submit', class: 'btn main' }, q ? 'Save changes' : 'Add chore'), q && h('button', { type: 'button', class: 'btn', onclick: () => {
+      const before = snap(); S.chores = S.chores.filter(x => x.id !== q.id); save(); shut(); render(); toast(`${q.name} deleted`, before);
+    } }, 'Delete'), h('button', { type: 'button', class: 'btn', onclick: shut }, 'Cancel'))));
+  if (!q) name.focus();
+}
+function roomForm(id) {
+  const i = h('input', { id: 'r-name', maxlength: 18, value: S.rooms[id], autocomplete: 'off', 'aria-describedby': 'x-r' }), e = h('p', { class: 'err', id: 'x-r', hidden: true }, 'Give the room a name');
+  show('Rename room', h('form', { novalidate: true, onsubmit: ev => { ev.preventDefault(); const v = i.value.trim(); if (!v) { e.hidden = false; i.setAttribute('aria-invalid', 'true'); i.focus(); return; } const b = snap(); S.rooms[id] = v; save(); shut(); render(); toast(`Renamed to ${v}`, b); } },
+    h('label', { for: 'r-name' }, 'Room name'), i, e, h('div', { class: 'dact' }, h('button', { type: 'submit', class: 'btn main' }, 'Save name'), h('button', { type: 'button', class: 'btn', onclick: shut }, 'Cancel'))));
+  i.select();
+}
+function peopleForm() {
+  let rows = S.people.filter(q => !q.gone).map(q => ({ ...q }));
+  const list = h('div'), e = h('p', { class: 'err', role: 'alert', hidden: true });
+  const draw = () => list.replaceChildren(...rows.map((q, i) => h('div', { class: 'prow' }, h('input', { value: q.name, maxlength: 20, 'aria-label': `Person ${i + 1}`, autocomplete: 'off', oninput: ev => { q.name = ev.target.value; } }), h('button', { type: 'button', class: 'ic', 'aria-label': `Remove ${q.name || 'person ' + (i + 1)}`, onclick: () => { if (rows.length < 2) { e.textContent = 'Keep at least one person'; e.hidden = false; return; } rows.splice(i, 1); draw(); } }, icon(BIN)))));
+  draw();
+  show('Who lives here', h('form', { novalidate: true, onsubmit: ev => {
+    ev.preventDefault();
+    const names = rows.map(q => q.name.trim()), low = names.map(x => x.toLowerCase());
+    const m = names.some(x => !x) ? 'Every person needs a name' : new Set(low).size < low.length ? 'Two people have the same name' : '';
+    if (m) { e.textContent = m; e.hidden = false; return; }
+    const b = snap(), old = S.people;
+    S.people = old.map(q => { const k = rows.find(x => x.id === q.id); return k ? { ...q, name: k.name.trim() } : { ...q, gone: true }; }).concat(rows.filter(q => !old.some(x => x.id === q.id)).map(q => ({ id: q.id, name: q.name.trim() })));
+    if (!rows.some(q => q.id === S.me)) S.me = rows[0].id;
+    save(); shut(); render(); toast('Household updated', b);
+  } }, list, h('button', { type: 'button', class: 'txt', onclick: () => { if (rows.length >= 8) { e.textContent = 'Eight people is the most this list holds'; e.hidden = false; return; } rows.push({ id: uid('p'), name: '' }); draw(); list.lastChild.firstChild.focus(); } }, 'Add a person'), e,
+    h('p', { class: 'note' }, 'Past chores keep the name of anyone you remove.'),
+    h('div', { class: 'dact' }, h('button', { type: 'submit', class: 'btn main' }, 'Save'), h('button', { type: 'button', class: 'btn', onclick: shut }, 'Cancel'))));
+}
+
+/* ---------- drawing the panel ---------- */
+function item(s, inRoom) {
+  const q = s.q, cls = s.late > 0 ? 'em' : 'span';
+  const meta = s.today ? [`Done today by ${who(s.e.who)}`] : [h(cls, { class: s.late === 0 ? 'now' : null }, s.text)];
+  meta.push(inRoom ? `, ${every(q).toLowerCase()}` : `, ${S.rooms[q.room]}`);
+  return h('li', { class: 'item' }, h('button', { type: 'button', class: 'tick', 'data-tick': q.id, 'aria-pressed': String(s.today), 'aria-label': `${q.name}, done today`, onclick: () => toggle(q.id) }, h('i', {}, icon(TICK))),
+    h('div', {}, inRoom ? h('span', { class: 'nm' }, q.name) : h('button', { type: 'button', class: 'nm', onclick: () => { open = q.room; render(); scrollTo(0, 0); const f = document.querySelector('.head h1'); if (f) f.focus({ preventScroll: true }); } }, q.name), h('p', { class: 'mt' }, meta)),
+    inRoom && h('button', { type: 'button', class: 'ic', title: 'Edit', 'aria-label': `Edit ${q.name}`, onclick: () => choreForm(q) }, icon(PEN)));
+}
+const section = (t, a, inRoom) => a.length ? [h('h2', { class: 'sec' }, t), h('ul', {}, a.map(s => item(s, inRoom)))] : [];
+const picker = () => h('div', { class: 'who' }, h('div', { class: 'lab' }, h('span', { id: 'wl' }, 'Ticking chores off as'), h('button', { type: 'button', class: 'txt', onclick: peopleForm }, 'Edit people')),
+  h('div', { class: 'people', role: 'radiogroup', 'aria-labelledby': 'wl', onkeydown: ev => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key]; if (!d) return; ev.preventDefault(); const a = S.people.filter(q => !q.gone), i = a.findIndex(q => q.id === S.me); S.me = a[(i + d + a.length) % a.length].id; save(); render(); document.querySelector('.people [aria-checked=true]').focus(); } },
+    S.people.filter(q => !q.gone).map(q => h('button', { type: 'button', role: 'radio', 'aria-checked': String(q.id === S.me), tabindex: q.id === S.me ? 0 : -1, onclick: () => { S.me = q.id; save(); render(); document.querySelector('.people [aria-checked=true]').focus({ preventScroll: true }); } }, q.name))));
+function rounds() {
+  const a = S.chores.map(state).sort(byDue), late = a.filter(s => s.late > 0), now = a.filter(s => s.late === 0), done = a.filter(s => s.today && s.late < 0), next = a.filter(s => s.late < 0 && s.late >= -3 && !s.today);
+  const n = late.length + now.length, date = nice(today(), { weekday: 'long', month: 'long', day: 'numeric' });
+  return [picker(), h('div', { class: 'head' }, h('h1', { tabindex: -1 }, !a.length ? 'No chores yet' : n ? `${plural(n, 'chore')} waiting` : 'Every light is on'),
+    h('p', {}, `${date}. ` + (!a.length ? 'Tap a room to add its first chore.' : n ? [late.length && `${late.length} late`, now.length && `${now.length} for today`].filter(Boolean).join(', ') + '.' : 'Nothing else is due today.'))),
+    ...section('Late', late), ...section('Today', now), ...section('Done today', done), ...section('In the next three days', next)];
+}
+function roomView(id) {
+  const a = S.chores.filter(q => q.room === id).map(state).sort(byDue), rec = S.log.filter(e => e.room === id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 4);
+  return [h('div', { class: 'head' }, h('button', { type: 'button', class: 'txt', onclick: closeRoom }, 'Back to all rooms'), h('div', { style: 'display:flex;align-items:center;gap:6px' }, h('h1', { tabindex: -1 }, S.rooms[id]), h('button', { type: 'button', class: 'ic', title: 'Rename', 'aria-label': `Rename ${S.rooms[id]}`, onclick: () => roomForm(id) }, icon(PEN)))),
+    a.length ? h('ul', {}, a.map(s => item(s, true))) : h('p', { class: 'empty' }, 'Nothing to do in here yet. Add the first chore and choose how often it comes round.'),
+    h('button', { type: 'button', class: 'btn main wide', onclick: () => choreForm(null, id) }, 'Add a chore here'), a.length ? picker() : null,
+    rec.length ? h('h2', { class: 'sec' }, 'Lately in this room') : null, rec.length ? h('ul', {}, rec.map(e => h('li', { class: 'mt', style: 'padding:5px 0' }, `${when(e.date)}: ${e.name}, ${who(e.who)}`))) : null];
+}
+const when = d => { const k = gap(d, today()); return k === 0 ? 'Today' : k === 1 ? 'Yesterday' : nice(d, { weekday: 'short', month: 'short', day: 'numeric' }); };
+function history() {
+  const from = plus(today(), -29), cnt = S.people.map(q => ({ q, n: S.log.filter(e => e.who === q.id && e.date >= from).length })).filter(x => !x.q.gone || x.n).sort((a, b) => b.n - a.n), max = Math.max(1, ...cnt.map(x => x.n)), all = cnt.reduce((a, x) => a + x.n, 0);
+  if (only && !cnt.some(x => x.q.id === only)) only = null;
+  const list = S.log.filter(e => !only || e.who === only).map((e, i) => [e, i]).sort((a, b) => b[0].date.localeCompare(a[0].date) || b[1] - a[1]).map(x => x[0]), out = [];
+  let d = null, ul;
+  for (const e of list.slice(0, limit)) {
+    if (e.date !== d) { d = e.date; ul = h('ul'); out.push(h('h2', { class: 'sec' }, when(d)), ul); }
+    const sel = h('select', { 'aria-label': `Who did ${e.name}, ${when(e.date)}`, onchange: ev => { const b = snap(), v = ev.target.value; S.log.find(x => x.id === e.id).who = v; save(); render(); toast(`${e.name}: now by ${who(v)}`, b); } }, S.people.filter(q => !q.gone || q.id === e.who).map(q => h('option', { value: q.id }, q.name))); sel.value = e.who;
+    ul.append(h('li', { class: 'logrow' }, h('div', {}, h('span', { class: 'nm' }, e.name), h('p', { class: 'mt' }, S.rooms[e.room])), sel, h('button', { type: 'button', class: 'ic', title: 'Remove', 'aria-label': `Remove ${e.name}, ${when(e.date)}`, onclick: () => { const b = snap(); S.log = S.log.filter(x => x.id !== e.id); save(); render(); toast(`${e.name} removed from history`, b); const u = document.querySelector('#toast button'); if (u) u.focus({ preventScroll: true }); } }, icon(BIN))));
+  }
+  return [h('div', { class: 'head' }, h('h1', { tabindex: -1 }, 'Who did what'), h('p', {}, `${plural(all, 'chore')} done in the last 30 days. Pick a name to see only theirs.`)),
+    h('div', { class: 'tally' }, cnt.map(x => h('button', { type: 'button', 'aria-pressed': String(only === x.q.id), 'data-p': x.q.id, 'aria-label': `${x.q.name}, ${plural(x.n, 'chore')}`, onclick: () => { only = only === x.q.id ? null : x.q.id; limit = 40; render(); document.querySelector(`[data-p="${x.q.id}"]`).focus({ preventScroll: true }); } }, h('b', {}, x.q.name), h('i', { style: `width:${Math.max(1, x.n / max * 100)}%;background:${color(x.q.id)}` }), h('span', { class: 'n' }, x.n)))),
+    list.length ? out : h('p', { class: 'empty' }, only ? `Nothing in the history for ${who(only)}.` : 'No history yet. Tick a chore and it will be written down here.'),
+    list.length > limit ? h('button', { type: 'button', class: 'btn wide', onclick: () => { limit += 40; render(); } }, 'Show older') : null];
+}
+function render() {
+  $('app').classList.toggle('hist', tab === 'history');
+  document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  for (const [id] of PLAN) {
+    const s = roomState(id), b = document.querySelector(`.rm[data-id="${id}"]`);
+    document.querySelector(`[data-room="${id}"]`).dataset.level = s.level;
+    b.className = 'rm l' + s.level; b.setAttribute('aria-pressed', String(open === id && tab === 'rounds'));
+    b.setAttribute('aria-label', `${S.rooms[id]}: ${s.text}`);
+    b.firstChild.replaceChildren(h('b', {}, S.rooms[id]), h('span', { class: 'full' }, s.text), h('span', { class: 'short' }, s.short));
+  }
+  $('body').replaceChildren(...(tab === 'history' ? history() : open ? roomView(open) : rounds()).flat().filter(Boolean));
+}
+
+$('stage').innerHTML = house();
+$('stage').append(...PLAN.map(([id, , x, y, w, hh]) => h('button', { type: 'button', class: 'rm', 'data-id': id, style: `left:${x / 7.6}%;top:${y / 6}%;width:${w / 7.6}%;height:${hh / 6}%`, onclick: () => openRoom(id) }, h('span', { class: 'tag' }))));
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; open = null; limit = 40; render(); scrollTo(0, 0); });
+$('add').onclick = () => choreForm(null, open);
+$('reset').onclick = () => { const b = snap(); S = sample(); open = null; only = null; save(); render(); scrollTo(0, 0); toast('Sample data restored', b); };
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) { const q = $('dlg').getBoundingClientRect(); if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) shut(); } });
+addEventListener('keydown', e => {
+  if ($('dlg').open) return;
+  if (e.key === 'Escape' && open) closeRoom();
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && back) { e.preventDefault(); undo(); }
+});
+const rollover = () => { if (!document.hidden && day !== today()) { day = today(); if (!$('dlg').open) render(); } };
+document.addEventListener('visibilitychange', rollover); setInterval(rollover, 60000);
+render();
+})();
+</script>
+</body>
+</html>

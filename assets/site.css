@@ -2,7 +2,7 @@
 :root {
   --page: #EAE9E5; --paper: #FFFFFF; --grid: #CFCEC9; --ink: #111111;
   --muted: #585752; --accent: #D4F700; --accent-soft: #F6FFD9;
-  --sans: 'Google Sans', 'Noto Sans Thai', system-ui, sans-serif;
+  --sans: 'Google Sans', system-ui, sans-serif;
   --mono: 'Google Sans Code', ui-monospace, monospace;
   --gut: clamp(16px, 4vw, 48px);
 }
@@ -145,3 +145,14 @@ mark { background: var(--accent); color: var(--ink); padding: 0 .18em; box-decor
 @media (max-width: 900px) { .stage, .stage.tall { aspect-ratio: 3 / 4; } }
 .slide.art { margin-top: 32px; max-width: 960px; }
 .slide.art img { width: 100%; }
+
+/* channel links */
+.social { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.social a { text-decoration: none; font-weight: 700; background: var(--paper); border: 2px solid var(--ink); padding: 7px 14px; line-height: 1.35; }
+.social a:hover { background: var(--accent); }
+.social small { display: block; font: 700 11px/1.3 var(--mono); color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.grid.two { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 560px) { .grid.two { grid-template-columns: 1fr; } }
+.card .by { margin: auto 14px 14px; font: 700 12px/1.3 var(--mono); }
+@media (max-width: 560px) { .card .by { margin: auto 10px 10px; font-size: 11px; } }

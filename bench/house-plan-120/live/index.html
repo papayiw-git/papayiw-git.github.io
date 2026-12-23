@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<!--
+House Plan 120: a single-storey house, 10.00 x 12.00 m
+
+Decisions where the brief was not explicit
+1. MODEL (rooms, walls, openings, furniture) is the single source of data. The plan, schedule, elevations, A3 sheet, 3D view and
+   benchProbe all read from it. Room and wall areas are computed separately, then every cell is checked to confirm that each point
+   inside the outline is either a room or a wall, never both and never neither.
+2. doorsTo uses room names, as the brief describes, because several bedrooms and bathrooms share a type.
+   doorsToTypes adds the matching types. Destinations are derived from actual door positions, not typed in.
+3. The wet rooms (kitchen, laundry, two bathrooms) line the west side, which groups the plumbing and shields the other rooms
+   from the afternoon sun.
+4. There is a real door between the living room and the hall, so the bedrooms can be air-conditioned as a separate zone.
+5. The laundry yard is roofed and sits inside the external walls. A louvred opening on the west side ventilates it, and its door
+   opens outwards to clear the washing machine.
+6. The master bedroom is L-shaped. The upper part is a dressing area next to the ensuite and counts as the same room.
+7. The 1:100 scale is exact when printed on A3 at 100% (1 SVG unit = 1 mm on paper). On screen, use the scale bar.
+8. The 3D view leaves the roof off so the layout can be seen. The elevations likewise show 2.80 m walls without the roof.
+9. Print view hides all controls. The exit buttons fade out and come back on mouse move, tap or Tab (Esc to exit).
+-->
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House Plan 120 | Concept design for a 120 m² single-storey house</title>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<style>
+:root{--ink:#17232e;--soft:#56646f;--line:#c9d1d6;--desk:#dde3e6;--paper:#fff;--dim:#1d5b8f;--mark:#ffe169;--markline:#a87400;
+ --font:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font:15px/1.5 var(--font);color:var(--ink);background:var(--desk);overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1d73c4;outline-offset:2px}
+#app{height:100vh;height:100dvh;min-height:640px;display:grid;grid-template:56px minmax(0,1fr)/minmax(0,1fr) 384px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:0 20px;background:var(--ink);color:#fff}
+h1{font-size:18px;line-height:1.3;margin:0;font-weight:700}
+header p{margin:0;color:#bccad4;font-size:14px}
+.modes{margin-left:auto;display:flex;gap:8px}
+.modes button{height:38px;padding:0 16px;border:1px solid #6d808e;background:transparent;border-radius:4px;font-weight:600;white-space:nowrap}
+.modes button:hover{background:#2b3c4a}
+.modes button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:var(--ink)}
+#stage{position:relative;min-width:0;min-height:0;padding:14px}
+#planBox,#three{position:absolute;inset:14px;background:var(--paper);box-shadow:0 1px 3px #17232e40;overflow:hidden}
+#planBox>svg{display:block;width:100%;height:100%}
+#planBox.zoomed{cursor:grab}#planBox.zoomed>svg{touch-action:none}
+#planBox>svg{touch-action:pan-y}
+.tools{position:absolute;display:flex;gap:4px;z-index:2}
+.tools button{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:#fffffff2;font-size:14px}
+.tools button:hover{border-color:var(--ink)}
+#zoomTools{left:22px;top:22px;flex-direction:column}
+#camTools{left:22px;top:22px;flex-wrap:wrap;right:22px}
+#three canvas{display:block;touch-action:none}
+#msg3d{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#eaf0f3}
+#hint3d{position:absolute;left:22px;bottom:20px;margin:0;font-size:13px;color:var(--ink);background:#ffffffd9;padding:2px 8px;border-radius:3px;pointer-events:none}
+aside{background:#fff;border-left:1px solid var(--line);padding:16px 18px;overflow:auto;min-height:0}
+h2{font-size:16px;margin:0 0 6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-weight:600;font-size:13px;color:var(--soft);text-align:left;padding:4px 6px;border-bottom:1.5px solid var(--ink)}
+td{padding:5px 6px;border-bottom:1px solid #e4e9ec;font-size:14.5px}
+.n{text-align:right;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:focus-visible{outline-offset:-3px}
+tbody tr.on td{background:var(--mark)}
+td small{color:var(--soft);font-size:12.5px;white-space:nowrap}
+tr.on td small{color:#4a4322}
+tfoot td{font-weight:600}
+tfoot tr:last-child td{border-top:1.5px solid var(--ink);border-bottom:3px double var(--ink);font-size:16px;font-weight:700}
+#check{font-size:13px;color:var(--soft);margin:8px 0 14px}
+#info{border-top:1px solid var(--line);padding-top:12px;min-height:132px}
+#info h2{margin:0}#info p{margin:2px 0;font-size:14px}
+#info dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:6px 0 0;font-size:14px}
+#info dt{color:var(--soft)}#info dd{margin:0}
+/* drawing */
+svg text{font-family:var(--font);fill:var(--ink)}
+.room{fill:#fff;cursor:pointer;transition:fill .12s}
+.room.wet{fill:#f1f6f8}
+.room.on{fill:var(--mark)}
+.poche{fill:var(--ink);stroke:var(--ink);stroke-width:.12}
+.thin{fill:none;stroke:var(--ink);stroke-width:.18}
+.win{fill:#fff;stroke:var(--ink);stroke-width:.2}
+.leaf{fill:#fff;stroke:var(--ink);stroke-width:.28}
+.arc{fill:none;stroke:var(--ink);stroke-width:.16}
+.furn{fill:none;stroke:#7b8993;stroke-width:.15}
+.dim{stroke:var(--dim);stroke-width:.16;fill:none}.tick{stroke:var(--dim);stroke-width:.42}
+.ext{stroke:var(--dim);stroke-width:.1}
+svg text.dt{fill:var(--dim)}
+.halo{paint-order:stroke;stroke:#fff;stroke-width:1.1px;stroke-linejoin:round}
+.on-l{stroke:var(--mark)}
+.tag{fill:#fff;stroke:var(--ink);stroke-width:.16}
+.np{pointer-events:none}
+/* print view */
+#sheetView{position:fixed;inset:0;background:var(--desk);z-index:10;overflow:auto;display:flex;padding:16px}
+#sheet{margin:auto;background:#fff;width:min(100%,calc((100vh - 32px)*420/297));aspect-ratio:420/297;flex:none;box-shadow:0 2px 10px #17232e40}
+#sheetView.big #sheet{width:1500px}
+#sheet svg{display:block;width:100%;height:100%}
+#sheet .room{fill:#fff;cursor:default}
+#sheetExit{position:fixed;right:20px;top:20px;display:flex;gap:4px;transition:opacity .5s;z-index:11}
+#sheetExit button{height:40px;padding:0 14px;background:var(--ink);color:#fff;border:1px solid #fff;border-radius:4px}
+#sheetExit.idle:not(:focus-within){opacity:0}
+body.print #app{display:none}
+@page{size:420mm 297mm;margin:0}
+@media print{
+ html,body{background:#fff;height:auto}
+ #app,#sheetExit{display:none!important}
+ #sheetView,#sheetView[hidden]{display:block!important;position:static;padding:0;background:#fff;overflow:visible}
+ #sheet,#sheetView.big #sheet{width:420mm;height:296.8mm;box-shadow:none;margin:0;aspect-ratio:auto}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (max-width:860px){
+ #app{height:auto;display:block}
+ header{position:sticky;top:0;z-index:5;padding:8px 12px;gap:10px;min-height:56px}
+ header p{display:none}h1{font-size:16px}
+ .modes{gap:6px}.modes button{height:42px;padding:0 12px}
+ #stage{padding:8px}
+ #planBox,#three{position:relative;inset:auto}
+ #planBox>svg{height:auto}
+ #three{height:min(68vh,560px)}
+ #camTools{left:14px;right:14px;top:14px}#zoomTools{position:static;flex-direction:row;justify-content:flex-end;padding-top:8px}
+ #hint3d{left:14px;bottom:14px}
+ .tools button{min-width:40px;height:40px}
+ aside{border:0;border-top:1px solid var(--line);overflow:visible;padding:16px 12px 28px}
+ td{padding:8px 5px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <h1>House Plan 120</h1><p>Single-storey house, 3 bedrooms, 2 bathrooms, within a 10.00 × 12.00 m footprint</p>
+  <div class="modes"><button id="btn3d" type="button" aria-pressed="false">3D</button><button id="btnPrint" type="button" aria-pressed="false">Print view</button></div>
+ </header>
+ <main id="stage">
+  <div id="planBox"></div>
+  <div class="tools" id="zoomTools"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit">Fit</button></div>
+  <div id="three" hidden><div id="msg3d" role="status">Raising walls from the plan…</div></div>
+  <div class="tools" id="camTools" hidden><button type="button" data-cam="iso">Overview</button><button type="button" data-cam="north">Front (north)</button><button type="button" data-cam="west">Laundry yard (west)</button><button type="button" data-cam="top">Top</button></div>
+  <p id="hint3d" hidden>Drag to orbit. Scroll or pinch to zoom.</p>
+ </main>
+ <aside>
+  <h2>Area schedule</h2>
+  <table id="sched"><thead><tr><th>Room</th><th class="n">Internal size (m)</th><th class="n">m²</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+  <p id="check"></p>
+  <section id="info" aria-live="polite"></section>
+ </aside>
+</div>
+<div id="sheetView" hidden><div id="sheet"></div>
+ <div id="sheetExit"><button type="button" id="doPrint">Print</button><button type="button" id="sheetZoom">Enlarge</button><button type="button" id="closeSheet">Back to plan</button></div></div>
+
+<script>
+'use strict';
+/* ============ 1) Single data model, in metres. Origin at the outer top-left corner, x = east, y = south ============ */
+const MODEL={
+ project:'Single-storey house, 120 m²',place:'Bangkok',drawing:'Ground Floor Plan',status:'Concept Design',date:'23 December 2026',scale:100,sheet:'A-01',
+ outline:{w:10,h:12},wallH:2.8,
+ // label = centre of the room label; dims = [axis, rect index, line position, text position] inside the room (values come from rects)
+ rooms:[
+  {id:'living',name:'Living / Dining',type:'living',rects:[[3.5,.2,6.3,4.8]],label:[7.9,4.35]},
+  {id:'kitchen',name:'Kitchen',type:'kitchen',wet:1,rects:[[.2,.2,3.2,2.9]],label:[1.65,1.75]},
+  {id:'laundry',name:'Laundry Yard',type:'laundry',wet:1,rects:[[.2,3.2,3.2,1.8]],label:[1.55,3.55],ls:.74,dims:[['x',0,4.27]]},
+  {id:'hall',name:'Hall',type:'hall',rects:[[2.8,5.1,2.1,1.1],[4.9,5.1,1.1,3.7]],label:[4.2,5.42],ls:.8,dims:[['x',0,6.09],['y',0,3.5],['x',1,6.45],['y',1,5.45]]},
+  {id:'bath',name:'Bathroom',type:'bathroom',wet:1,rects:[[.2,5.1,2.5,1.7]],label:[1.06,5.42],ls:.8,dims:[['x',0,5.94,.68]]},
+  {id:'ensuite',name:'Ensuite',type:'bathroom',wet:1,rects:[[.2,6.9,2.5,1.8]],label:[1.06,8.22],ls:.8,dims:[['x',0,7.88]]},
+  {id:'master',name:'Master Bedroom',type:'master',rects:[[2.8,6.3,2,2.5],[.2,8.8,4.6,3]],label:[3.32,10.2],ls:.76,dims:[['x',0,7.2],['y',0,3.75]]},
+  {id:'bed2',name:'Bedroom 2',type:'bedroom',rects:[[6.1,5.1,3.7,3.7]],label:[8.1,7.72],dims:[['x',0,7.32]]},
+  {id:'bed3',name:'Bedroom 3',type:'bedroom',rects:[[4.9,8.9,4.9,2.9]],label:[6.55,10.35]}
+ ],
+ walls:[ // [x,y,w,h], never overlapping
+  {id:'N',ext:1,r:[0,0,10,.2]},{id:'S',ext:1,r:[0,11.8,10,.2]},{id:'W',ext:1,r:[0,.2,.2,11.6]},{id:'E',ext:1,r:[9.8,.2,.2,11.6]},
+  {id:'v34',r:[3.4,.2,.1,4.8]},{id:'h31',r:[.2,3.1,3.2,.1]},{id:'h50',r:[.2,5,9.6,.1]},{id:'v27',r:[2.7,5.1,.1,3.7]},
+  {id:'h68',r:[.2,6.8,2.5,.1]},{id:'h87',r:[.2,8.7,2.5,.1]},{id:'h62',r:[2.8,6.2,2.1,.1]},{id:'v48',r:[4.8,6.3,.1,5.5]},
+  {id:'v60',r:[6,5.1,.1,3.7]},{id:'h88',r:[4.9,8.8,4.9,.1]}
+ ],
+ // at = start along the wall, hinge a/b = hinge at the start/end of the opening, swing = opening direction (+ south/east, - north/west)
+ openings:[
+  {k:'door',tag:'D1',wall:'N',at:3.7,w:1,sill:0,h:2.1,hinge:'a',swing:1},
+  {k:'door',tag:'D2',wall:'v34',at:1.4,w:.9,sill:0,h:2.1,hinge:'b',swing:-1},
+  {k:'door',tag:'D3',wall:'h31',at:2.5,w:.8,sill:0,h:2.1,hinge:'b',swing:1},
+  {k:'door',tag:'D3',wall:'W',at:3.4,w:.8,sill:0,h:2.1,hinge:'a',swing:-1},
+  {k:'door',tag:'D2',wall:'h50',at:5,w:.9,sill:0,h:2.1,hinge:'b',swing:1},
+  {k:'door',tag:'D3',wall:'v27',at:5.25,w:.8,sill:0,h:2.1,hinge:'a',swing:-1},
+  {k:'door',tag:'D3',wall:'v27',at:7.8,w:.8,sill:0,h:2.1,hinge:'b',swing:-1},
+  {k:'door',tag:'D2',wall:'v48',at:7.75,w:.9,sill:0,h:2.1,hinge:'b',swing:-1},
+  {k:'door',tag:'D2',wall:'v60',at:7.75,w:.9,sill:0,h:2.1,hinge:'b',swing:1},
+  {k:'door',tag:'D2',wall:'h88',at:5,w:.9,sill:0,h:2.1,hinge:'a',swing:1},
+  {k:'window',tag:'W1',wall:'N',at:5.3,w:1.8,sill:.6,h:1.5},{k:'window',tag:'W1',wall:'N',at:7.6,w:1.8,sill:.6,h:1.5},
+  {k:'window',tag:'W2',wall:'S',at:2.4,w:1.8,sill:.9,h:1.2},{k:'window',tag:'W2',wall:'S',at:6.6,w:1.8,sill:.9,h:1.2},
+  {k:'window',tag:'W2',wall:'E',at:6,w:1.8,sill:.9,h:1.2},{k:'window',tag:'W3',wall:'E',at:3.6,w:1.2,sill:.9,h:1.2},
+  {k:'window',tag:'W4',wall:'N',at:1,w:1.2,sill:1.1,h:1},{k:'window',tag:'W5',wall:'W',at:4.35,w:.6,sill:.6,h:1.5,louvre:1},
+  {k:'window',tag:'W6',wall:'W',at:6.05,w:.6,sill:1.6,h:.5},{k:'window',tag:'W6',wall:'W',at:7.05,w:.6,sill:1.6,h:.5}
+ ],
+ use:{D1:'Front door, solid timber',D2:'Hinged door, 0.90',D3:'Bathroom / laundry door',W1:'Living room window',W2:'Bedroom window',W3:'Sitting area window',W4:'Kitchen window',W5:'Laundry yard louvre',W6:'Bathroom window, high level'},
+ // [type, x,y,w,h, direction the front faces]
+ furniture:[
+  ['sofa',6.15,1.2,.9,2.3,'E'],['rug',7.2,1.05,1.9,2.6,'E'],['coffee',7.6,1.75,.6,1.2,'E'],['tv',9.4,1.35,.4,2,'W'],
+  ['table',3.95,2.85,1.5,.85,'S'],['chair',4.1,2.42,.45,.45,'S'],['chair',4.85,2.42,.45,.45,'S'],['chair',4.1,3.68,.45,.45,'N'],['chair',4.85,3.68,.45,.45,'N'],
+  ['counter',.2,.2,2.5,.6,'S'],['ksink',1.2,.2,.8,.6,'S'],['counter',.2,.8,.6,1.7,'E'],['hob',.2,1.45,.6,.65,'E'],['fridge',2.72,.2,.66,.68,'S'],
+  ['counter',.2,4.45,1,.55,'N'],['ksink',.3,4.45,.7,.55,'N'],['washer',1.3,4.4,.6,.6,'N'],['washer',1.95,4.4,.6,.6,'N'],
+  ['shower',.2,6,1,.8,'N'],['wc',1.4,6.12,.4,.68,'N'],['basin',2.02,6.36,.6,.44,'N'],
+  ['shower',.2,6.9,1,.85,'S'],['wc',1.4,6.9,.4,.68,'S'],['basin',2.02,6.9,.6,.44,'S'],
+  ['wardrobe',2.8,6.3,2,.6,'S'],['bed',.2,9.4,2,1.8,'E'],['night',.2,8.9,.42,.45,'E'],['night',.2,11.25,.42,.45,'E'],['tv',4.45,9.6,.35,1.4,'W'],
+  ['bed',7.4,5.1,1.5,2,'S'],['night',6.92,5.1,.44,.42,'S'],['night',8.94,5.1,.44,.42,'S'],['wardrobe',6.1,5.5,.6,1.8,'E'],['desk',7.6,8.25,1.2,.55,'N'],['chair',7.98,7.98,.42,.42,'S'],
+  ['bed',7.8,9.65,2,1.5,'W'],['night',9.38,9.18,.42,.44,'W'],['night',9.38,11.18,.42,.44,'W'],['wardrobe',6.15,8.9,1.55,.6,'S'],['desk',5.1,11.25,1.2,.55,'N'],['chair',5.48,10.95,.42,.42,'S']
+ ]
+};
+
+/* ============ 2) Geometry ============ */
+const uniq=a=>[...new Set(a.map(v=>+v.toFixed(4)))].sort((a,b)=>a-b);
+const inR=(r,x,y)=>x>r[0]&&x<r[0]+r[2]&&y>r[1]&&y<r[1]+r[3];
+function unionArea(rs){ // split into cells along the edges so overlaps are not counted twice
+ const X=uniq(rs.flatMap(r=>[r[0],r[0]+r[2]])),Y=uniq(rs.flatMap(r=>[r[1],r[1]+r[3]]));let s=0;
+ for(let i=1;i<X.length;i++)for(let j=1;j<Y.length;j++){const x=(X[i]+X[i-1])/2,y=(Y[j]+Y[j-1])/2;if(rs.some(r=>inR(r,x,y)))s+=(X[i]-X[i-1])*(Y[j]-Y[j-1]);}
+ return s;
+}
+const r2=v=>Math.round(v*100+1e-7)/100, f2=v=>v.toFixed(2);
+const wallOf=id=>MODEL.walls.find(w=>w.id===id), horiz=w=>w.r[2]>w.r[3];
+const roomAt=(x,y)=>MODEL.rooms.find(r=>r.rects.some(q=>inR(q,x,y)))||null;
+for(const o of MODEL.openings){
+ const w=wallOf(o.wall),[x,y,W,H]=w.r;o.hz=horiz(w);o.ext=!!w.ext;
+ o.r=o.hz?[o.at,y,o.w,H]:[x,o.at,W,o.w];
+ const m=o.at+o.w/2,e=.06;
+ o.sides=o.hz?[roomAt(m,y-e),roomAt(m,y+H+e)]:[roomAt(x-e,m),roomAt(x+W+e,m)];
+}
+for(const r of MODEL.rooms){
+ r.area=unionArea(r.rects);
+ r.windows=MODEL.openings.filter(o=>o.k==='window'&&o.ext&&o.sides.includes(r));
+ r.doors=MODEL.openings.filter(o=>o.k==='door'&&o.sides.includes(r));
+ r.to=r.doors.map(o=>o.sides[0]===r?o.sides[1]:o.sides[0]);
+}
+const wallArea=unionArea(MODEL.walls.map(w=>w.r)),extArea=unionArea(MODEL.walls.filter(w=>w.ext).map(w=>w.r));
+const roomsArea=MODEL.rooms.reduce((s,r)=>s+r.area,0);
+const SCHED={rooms:r2(roomsArea),walls:r2(wallArea),total:r2(roomsArea+wallArea)};
+const tiled=(()=>{ // every cell inside the outline must belong to exactly one room or one wall
+ const all=[...MODEL.walls.map(w=>w.r),...MODEL.rooms.flatMap(r=>r.rects)],X=uniq([0,MODEL.outline.w,...all.flatMap(r=>[r[0],r[0]+r[2]])]),Y=uniq([0,MODEL.outline.h,...all.flatMap(r=>[r[1],r[1]+r[3]])]);
+ for(let i=1;i<X.length;i++)for(let j=1;j<Y.length;j++)if(all.filter(r=>inR(r,(X[i]+X[i-1])/2,(Y[j]+Y[j-1])/2)).length!==1)return false;
+ return X[0]===0&&Y[0]===0&&X.at(-1)===MODEL.outline.w&&Y.at(-1)===MODEL.outline.h;
+})();
+// Split walls at openings, for the poché in plan
+function pieces(w){
+ const h=horiz(w),[x,y,W,H]=w.r,s=h?x:y,e=s+(h?W:H),out=[];let p=s;
+ const mk=(a,b)=>h?[a,y,b-a,H]:[x,a,W,b-a];
+ for(const o of MODEL.openings.filter(o=>o.wall===w.id).sort((a,b)=>a.at-b.at)){if(o.at>p+1e-6)out.push({r:mk(p,o.at)});out.push({r:mk(o.at,o.at+o.w),o});p=o.at+o.w;}
+ if(e>p+1e-6)out.push({r:mk(p,e)});return out;
+}
+// Furniture in local coordinates: u across, v from back to front. Used for both 2D linework and 3D solids  [shape,u,v,du,dv,z0,z1,colour,view-only]
+const PARTS={
+ bed:(a,b)=>[['r',0,0,a,b,0,.3,'wood'],['r',0,0,a,.08,.3,1,'wood'],['r',.03,.1,a-.06,b-.13,.3,.5,'white','3'],['r',.12,.16,a/2-.18,.38,.5,.62,'white'],['r',a/2+.06,.16,a/2-.18,.38,.5,.62,'white'],['r',.02,.72,a-.04,b-.74,.5,.55,'fabric']],
+ night:(a,b)=>[['r',0,0,a,b,0,.5,'wood'],['e',a/2-.11,b/2-.11,.22,.22,.5,.8,'lamp']],
+ wardrobe:(a,b)=>{const p=[['r',0,0,a,b,0,2.2,'cab'],['r',.05,b/2-.015,a-.1,.03,0,0,'x','2']];for(let i=1;i<a*7;i++)p.push(['r',i/7,b/2-.18,.02,.36,0,0,'x','2']);for(let i=1;i<=Math.round(a/.5);i++)if(i*.5<a-.1)p.push(['r',i*.5-.006,b,.012,.008,.06,2.15,'dark','3']);return p;},
+ sofa:(a,b)=>[['r',0,0,a,b,.08,.4,'fabric'],['r',0,0,a,.22,.4,.82,'fabric'],['r',0,.22,.18,b-.22,.4,.6,'fabric'],['r',a-.18,.22,.18,b-.22,.4,.6,'fabric'],['r',.2,.24,a/2-.21,b-.26,.4,.5,'fabric2'],['r',a/2+.01,.24,a/2-.21,b-.26,.4,.5,'fabric2']],
+ rug:(a,b)=>[['r',0,0,a,b,.005,.02,'rug']],
+ coffee:(a,b)=>[['r',0,0,a,b,.32,.38,'wood'],['r',.1,.1,a-.2,b-.2,0,.32,'dark','3']],
+ tv:(a,b)=>[['r',0,0,a,b,0,.42,'wood'],['r',a*.18,.08,a*.64,.05,.55,1.2,'dark']],
+ table:(a,b)=>[['r',0,0,a,b,.7,.75,'wood'],...[[.08,.08],[a-.14,.08],[.08,b-.14],[a-.14,b-.14]].map(([u,v])=>['r',u,v,.06,.06,0,.7,'wood','3'])],
+ desk:(a,b)=>[['r',0,0,a,b,.7,.75,'wood'],['r',0,0,.04,b,0,.7,'wood','3'],['r',a-.04,0,.04,b,0,.7,'wood','3'],['r',a*.3,.12,a*.4,.05,.75,1.1,'dark']],
+ chair:(a,b)=>[['r',0,.04,a,b-.04,.4,.46,'fabric2'],['r',0,0,a,.05,.4,.85,'wood'],...[[.03,.05],[a-.07,.05],[.03,b-.06],[a-.07,b-.06]].map(([u,v])=>['r',u,v,.04,.04,0,.4,'wood','3'])],
+ counter:(a,b)=>[['r',0,0,a,b,0,.84,'cab'],['r',0,0,a,b,.84,.88,'stone','3']],
+ ksink:(a,b)=>[['r',.08,.12,a*.48,b-.22,.88,.895,'steel'],['r',a*.6,.12,a*.32,b-.22,.88,.89,'steel'],['r',a*.3,.05,.03,.12,.88,1.15,'steel']],
+ hob:(a,b)=>[['r',.02,.06,a-.04,b-.12,.88,.9,'dark'],['e',.07,.16,.22,.22,.9,.92,'steel'],['e',a-.29,.16,.22,.22,.9,.92,'steel']],
+ fridge:(a,b)=>[['r',0,0,a,b,0,1.8,'steel'],['r',0,b-.06,a,.0,0,0,'x','2'],['r',.06,b,.03,.03,.6,1.5,'dark','3']],
+ washer:(a,b)=>[['r',0,0,a,b,0,.88,'white'],['e',.1,.12,a-.2,b-.2,.88,.9,'steel']],
+ shower:(a,b)=>[['r',0,0,a,b,0,.03,'tile'],['r',a-.02,0,.02,b,.03,1.9,'glass'],['e',a/2-.05,b/2-.05,.1,.1,.03,.04,'dark'],['e',.12,.08,.2,.2,2,2.03,'steel']],
+ wc:(a,b)=>[['r',0,0,a,.2,0,.8,'white'],['e',.02,.18,a-.04,b-.18,0,.42,'white'],['e',.08,.26,a-.16,b-.33,.42,.44,'steel']],
+ basin:(a,b)=>[['r',0,0,a,b,.45,.82,'cab'],['e',.1,.1,a-.2,b-.16,.82,.87,'white'],['r',a/2-.015,.02,.03,.1,.82,1,'steel']]
+};
+function furnParts(f){
+ const [t,x,y,w,h,d]=f,side=d==='E'||d==='W',a=side?h:w,b=side?w:h;
+ return PARTS[t](a,b).map(([k,u,v,du,dv,z0,z1,c,only])=>({k,z0,z1,c,only,r:d==='S'?[x+u,y+v,du,dv]:d==='N'?[x+w-u-du,y+h-v-dv,du,dv]:d==='E'?[x+v,y+h-u-du,dv,du]:[x+w-v-dv,y+u,dv,du]}));
+}
+
+window.benchProbe=()=>({units:'m',outline:{...MODEL.outline},
+ rooms:MODEL.rooms.map(r=>({name:r.name,type:r.type,rects:r.rects.map(q=>[...q]),area:r2(r.area),windows:r.windows.length,doorsTo:r.to.map(t=>t?t.name:'outside'),doorsToTypes:r.to.map(t=>t?t.type:'outside')})),
+ schedule:{...SCHED},view:{is3d:S.is3d,print:S.print,highlighted:S.on?S.on.name:null}});
+
+/* ============ 3) Drafting: 1 unit = 1 mm on paper at 1:100 ============ */
+const K=1000/MODEL.scale, n=v=>+v.toFixed(3);
+const rect=(r,c,x='')=>`<rect class="${c}" x="${n(r[0]*K)}" y="${n(r[1]*K)}" width="${n(r[2]*K)}" height="${n(r[3]*K)}" ${x}/>`;
+const line=(a,b,c,d,k)=>`<path class="${k}" d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}"/>`;
+const text=(x,y,s,z,o={})=>`<text x="${n(x)}" y="${n(y)}" font-size="${n(z)}" text-anchor="${o.a||'middle'}" class="${o.c||''}" ${o.b?`font-weight="${o.b}"`:''} ${o.rot?`transform="rotate(-90 ${n(x)} ${n(y)})"`:''} ${o.x||''}>${s}</text>`;
+function dim(ax,a,b,at,z,over,tp=.5){ // dimension line in metres; the value is the true b-a
+ const A=a*K,B=b*K,P=at*K,m=A+(B-A)*tp,v=f2(b-a);let s='';
+ if(ax==='x')s=line(A-1,P,B+1,P,'dim')+line(A-.8,P+.8,A+.8,P-.8,'tick')+line(B-.8,P+.8,B+.8,P-.8,'tick')+text(m,P-.7,v,z,{c:'dt halo'});
+ else s=line(P,A-1,P,B+1,'dim')+line(P-.8,A+.8,P+.8,A-.8,'tick')+line(P-.8,B+.8,P+.8,B-.8,'tick')+text(P-.7,m,v,z,{c:'dt halo',rot:1});
+ return over?`<g font-weight="700">${s}</g>`:s;
+}
+function planG(ts=1,ds=1){
+ const {w:OW,h:OH}=MODEL.outline;let s='';
+ // Room floors (hover and tap targets)
+ for(const r of MODEL.rooms)s+=`<path class="room${r.wet?' wet':''}" data-room="${r.id}" d="${r.rects.map(q=>`M${n(q[0]*K)} ${n(q[1]*K)}h${n(q[2]*K)}v${n(q[3]*K)}h${n(-q[2]*K)}z`).join('')}"><title>${r.name} ${f2(r.area)} m²</title></path>`;
+ s+='<g class="np">';
+ s+=MODEL.furniture.map(f=>furnParts(f).filter(p=>p.only!=='3').map(p=>p.k==='r'?rect(p.r,'furn'):`<ellipse class="furn" cx="${n((p.r[0]+p.r[2]/2)*K)}" cy="${n((p.r[1]+p.r[3]/2)*K)}" rx="${n(p.r[2]/2*K)}" ry="${n(p.r[3]/2*K)}"/>`).join('')).join('');
+ // Front step and landing at the service door
+ for(const o of MODEL.openings.filter(o=>o.k==='door'&&o.sides.includes(null)))s+=o.hz?rect([o.at-.2,-.45,o.w+.4,.45],'thin'):rect([-.45,o.at-.1,.45,o.w+.2],'thin');
+ // Solid walls and openings
+ for(const w of MODEL.walls)for(const p of pieces(w)){
+  if(!p.o)s+=rect(p.r,'poche');
+  else if(p.o.k==='window'){const [x,y,W,H]=p.r;s+=rect(p.r,'win');for(const t of [.38,.62])s+=p.o.hz?line(x*K,(y+H*t)*K,(x+W)*K,(y+H*t)*K,'thin'):line((x+W*t)*K,y*K,(x+W*t)*K,(y+H)*K,'thin');}
+ }
+ for(const o of MODEL.openings.filter(o=>o.k==='door')){
+  const [x,y,W,H]=o.r,L=o.w,T=.045,g=o.swing,hp=o.hinge==='a'?o.at:o.at+L,fr=o.hinge==='a'?o.at+L:o.at,face=o.hz?(g>0?y+H:y):(g>0?x+W:x),tip=face+g*L;
+  const lo=Math.min(face,tip),t0=o.hinge==='a'?hp:hp-T,cw=(o.hinge==='a')===(g>0)?0:1;
+  if(o.hz)s+=rect([t0,lo,T,L],'leaf')+`<path class="arc" d="M${n(fr*K)} ${n(face*K)}A${n(L*K)} ${n(L*K)} 0 0 ${1-cw} ${n(hp*K)} ${n(tip*K)}"/>`;
+  else s+=rect([lo,t0,L,T],'leaf')+`<path class="arc" d="M${n(face*K)} ${n(fr*K)}A${n(L*K)} ${n(L*K)} 0 0 ${cw} ${n(tip*K)} ${n(hp*K)}"/>`;
+  s+=o.hz?line(o.at*K,face*K,(o.at+L)*K,face*K,'ext'):line(face*K,o.at*K,face*K,(o.at+L)*K,'ext');
+ }
+ // Internal room dimensions
+ for(const r of MODEL.rooms)for(const [ax,i,at,tp] of r.dims||[]){const q=r.rects[i];s+=ax==='x'?dim('x',q[0],q[0]+q[2],at,2.1*ds,0,tp):dim('y',q[1],q[1]+q[3],at,2.1*ds,0,tp);}
+ // Perimeter dimensions, read from the rooms that meet each external wall
+ const all=MODEL.rooms.flatMap(r=>r.rects),near=(a,b)=>Math.abs(a-b)<1e-6,sides={N:q=>near(q[1],.2),S:q=>near(q[1]+q[3],OH-.2),W:q=>near(q[0],.2),E:q=>near(q[0]+q[2],OW-.2)},at={N:-.98,S:OH+.84,W:-1.12,E:OW+.96};
+ for(const k in sides)for(const q of all.filter(sides[k])){
+  const hz=k==='N'||k==='S',a=hz?q[0]:q[1],b=a+(hz?q[2]:q[3]),wall=k==='N'||k==='W'?-.08:(hz?OH:OW)+.08;
+  for(const e of [a,b])s+=hz?line(e*K,wall*K,e*K,at[k]*K,'ext'):line(wall*K,e*K,at[k]*K,e*K,'ext');
+  s+=dim(hz?'x':'y',a,b,at[k],2.4*ds);
+ }
+ for(const e of [0,OW])s+=line(e*K,-.8,e*K,-17,'ext');for(const e of [0,OH])s+=line(-.8,e*K,-18,e*K,'ext');
+ s+=dim('x',0,OW,-1.6,2.9*ds,1)+dim('y',0,OH,-1.72,2.9*ds,1);
+ // Opening marks
+ for(const o of MODEL.openings){
+  const [x,y,W,H]=o.r,cx=x+W/2,cy=y+H/2;let d;
+  if(o.k==='window')d=(o.wall==='N'||o.wall==='W')?-.36:.36;else d=-o.swing*(.16+(o.ext?.12:.08))*1.15;
+  const px=(o.hz?cx:cx+d)*K,py=(o.hz?cy+d:cy)*K;
+  s+=(o.k==='door'?`<circle class="tag" cx="${n(px)}" cy="${n(py)}" r="1.75"/>`:`<path class="tag" d="M${n(px-2)} ${n(py)}l1-1.7h2l1 1.7-1 1.7h-2z"/>`)+text(px,py+.62,o.tag,1.75,{b:600});
+ }
+ s+=text(50.5,-5.6,'Main entrance',2.3*ds,{a:'start'})+`<path d="M49.4 -6.4h-7.4v2.2" class="thin"/><path d="M42 -2.7l-.8-1.7h1.6z" fill="#17232e" transform="translate(0 -.3)"/>`;
+ // Room labels
+ for(const r of MODEL.rooms){const [x,y]=r.label,z=3.3*ts*(r.ls||1);s+=`<g data-label="${r.id}">`+text(x*K,y*K,r.name,z,{b:700,c:'halo'})+text(x*K,y*K+z*1.22,f2(r.area)+' m²',z*.9,{c:'halo'})+'</g>';}
+ return s+'</g>';
+}
+const north=(x,y,k=1)=>`<g class="np" transform="translate(${x} ${y}) scale(${k})"><circle r="6" class="thin"/><path d="M0 -8.5L3.4 5 0 2.6z" fill="#17232e"/><path d="M0 -8.5L-3.4 5 0 2.6z" class="win"/>${text(0,-9.8,'N',4,{b:700})}</g>`;
+function scaleBar(x,y,z){let s=`<g class="np" transform="translate(${x} ${y})">`;for(let i=0;i<5;i++)s+=`<rect x="${i*K}" y="0" width="${K}" height="1.6" class="${i%2?'win':'poche'}"/>`+text(i*K,-1,i,z);return s+text(5*K,-1,'5 m',z)+text(5*K+4,1.8,`Scale 1:${MODEL.scale}`,z*1.15,{a:'start',b:700})+'</g>';}
+function titleV(x,y,w,h){ // vertical title block
+ const c=x+3;let s=`<g class="np"><rect x="${x}" y="${y}" width="${w}" height="${h}" class="thin" style="stroke-width:.45"/>`;
+ s+=north(x+w/2,y+19);let q=y+h-88;
+ s+=text(c,y+36,'Legend',2.6,{a:'start',b:700});
+ [['Ext. wall 0.20',`<rect width="8" height="2" class="poche"/>`],['Int. wall 0.10',`<rect y=".5" width="8" height="1" class="poche"/>`],['Window (W)',`<rect width="8" height="2" class="win"/><path class="thin" d="M0 .76h8M0 1.24h8"/>`],['Door (D)',`<path class="leaf" d="M1 2v-4.4h.4V2z"/><path class="arc" d="M1.2 -2.4A4.4 4.4 0 0 1 5.6 2"/>`]].forEach(([t,g],i)=>s+=`<g transform="translate(${c} ${y+39.5+i*6})">${g}</g>`+text(c+10,y+41.4+i*6,t,2.4,{a:'start'}));const row=(l,v,z,dy,b)=>{s+=line(x,q,x+w,q,'thin')+text(c,q+4,l,2.1,{a:'start',c:'lab'})+[].concat(v).map((t,i)=>text(c,q+4+z*1.35*(i+1),t,z,{a:'start',b})).join('');q+=dy;};
+ row('Project',['Single-storey','house, 120 m²'],3,18,700);row('Location',MODEL.place,2.6,10.5);row('Drawing',MODEL.drawing,2.9,11,700);row('Scale (A3)',`1:${MODEL.scale}`,3.6,11.5,700);row('Date',MODEL.date,2.6,10.5);row('Sheet',MODEL.sheet,4.6,13.5,700);
+ s+=`<rect x="${x}" y="${q}" width="${w}" height="${y+h-q}" class="poche"/>`+text(x+w/2,q+(y+h-q)/2+1.2,MODEL.status,3.8,{b:700,x:'style="fill:#fff"'});
+ return s+'</g>';
+}
+function titleH(x,y,w){
+ const z=3.1;let s=`<g class="np"><rect x="${x}" y="${y}" width="${w}" height="29" class="thin" style="stroke-width:.45"/>`+line(x,y+14,x+w,y+14,'thin')+line(x+w*.68,y,x+w*.68,y+14,'thin')+line(x+w*.27,y+14,x+w*.27,y+29,'thin')+line(x+w*.62,y+14,x+w*.62,y+29,'thin');
+ const cell=(cx,cy,l,v,b)=>text(cx+2,cy+4.6,l,2.8,{a:'start'})+text(cx+2,cy+10.6,v,z*1.15,{a:'start',b});
+ s+=cell(x,y,'Project',MODEL.project,700)+cell(x+w*.68,y,'Drawing',MODEL.drawing,700)+cell(x,y+14,'Scale (A3)',`1:${MODEL.scale}`,700)+cell(x+w*.27,y+14,'Date',MODEL.date);
+ return s+`<rect x="${x+w*.62}" y="${y+14}" width="${w*.38}" height="15" class="poche"/>`+text(x+w*.81,y+22.9,MODEL.status,4.6,{b:700,x:'style="fill:#fff"'})+'</g>';
+}
+function elevation(side,x,y){ // elevation built from the same openings
+ const w=wallOf(side),hz=side==='N'||side==='S',L=hz?MODEL.outline.w:MODEL.outline.h,H=MODEL.wallH,flip=side==='N'||side==='E',nm={N:'North',S:'South',E:'East',W:'West'}[side];
+ let s=`<g transform="translate(${x} ${y})">`+rect([0,0,L,H],'win','style="stroke-width:.35"')+line(-6,H*K,L*K+6,H*K,'thin');
+ for(const o of MODEL.openings.filter(o=>o.wall===w.id)){
+  const u=flip?L-o.at-o.w:o.at,t=H-o.sill-o.h;s+=rect([u,t,o.w,o.h],'win')+rect([u+.06,t+.06,o.w-.12,o.h-(o.k==='door'?.06:.12)],'thin');
+  if(o.louvre)for(let i=1;i<10;i++)s+=line((u+.06)*K,(t+o.h*i/10)*K,(u+o.w-.06)*K,(t+o.h*i/10)*K,'thin');
+  else if(o.k==='window'&&o.w>1)s+=line((u+o.w/2)*K,(t+.06)*K,(u+o.w/2)*K,(t+o.h-.06)*K,'thin');
+  s+=text((u+o.w/2)*K,(t-.08)*K,o.tag,1.8);
+ }
+ s+=dim('y',0,H,-.35,2.1);
+ return s+text(0,H*K+5,`${nm} Elevation 1:${MODEL.scale}`,3.1,{a:'start',b:700})+'</g>';
+}
+function svgTable(x,y,cols,rows,rh=5.2){ // cols: [width, align]
+ const W=cols.reduce((s,c)=>s+c[0],0);let s='';
+ rows.forEach((r,i)=>{const yy=y+i*rh,b=i===0||r.b;let cx=x;r.c.forEach((t,j)=>{const [w,a]=cols[j];s+=text(a==='end'?cx+w-1:cx+1,yy+rh*.7,t,2.6,{a:a||'start',b:b?700:0});cx+=w;});s+=line(x,yy+rh,x+W,yy+rh,i===0||r.b?'thin':'furn');});
+ return s+line(x,y,x+W,y,'thin');
+}
+const sizes=r=>r.rects.map(q=>`${f2(q[2])}×${f2(q[3])}`).join(' + ');
+function sheetSVG(){
+ const px=36,py=46,T=[],types=[...new Set(MODEL.openings.map(o=>o.tag))];
+ T.push({c:['Room','Internal size (m)','m²']},...MODEL.rooms.map(r=>({c:[r.name,sizes(r),f2(r.area)]})),{b:1,c:['Total room area','',f2(SCHED.rooms)]},{c:['Wall area','Ext. 0.20 / int. 0.10',f2(SCHED.walls)]},{b:1,c:['Total','',f2(SCHED.total)]});
+ const O=[{c:['Mark','Description','W × H','Qty']},...types.map(t=>{const a=MODEL.openings.filter(o=>o.tag===t);return {c:[t,MODEL.use[t],`${f2(a[0].w)}×${f2(a[0].h)}`,a.length]};})];
+ const notes=['Notes','1. Room dimensions are in metres, between internal wall faces.','2. Wall area is included in the 120 m² total.',`3. Walls are ${f2(MODEL.wallH)} m high. Elevations omit the roof.`,'4. For client discussion only. Not for construction.'];
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" role="img" aria-label="House plan on an A3 sheet"><rect x="7" y="7" width="406" height="283" class="thin" style="stroke-width:.6"/>
+ ${text(px-24,20,`Ground Floor Plan 1:${MODEL.scale}`,4.6,{a:'start',b:700})}<g transform="translate(${px} ${py})">${planG()}${scaleBar(0,138,2.5)}</g>
+ ${notes.map((t,i)=>text(px-24,216+i*6,t,i?2.9:3.4,{a:'start',b:i?0:700})).join('')}
+ ${text(px-24,257,'North is up. The living room gets north light.',2.9,{a:'start'})+text(px-24,263,'The kitchen, laundry and bathrooms on the west side block the afternoon sun.',2.9,{a:'start'})}
+ ${text(166,20,'Area Schedule',3.6,{a:'start',b:700})}${svgTable(166,23,[[34],[42],[16,'end']],T)}
+ ${text(268,20,'Door and Window Schedule',3.6,{a:'start',b:700})}${svgTable(268,23,[[10],[38],[20],[14,'end']],O)}
+ ${['N','S','E','W'].map((k,i)=>elevation(k,174,106+i*44)).join('')}
+ ${titleV(362,7,51,283)}</svg>`;
+}
+
+/* ============ 4) Screen ============ */
+const $=q=>document.querySelector(q),S={is3d:false,print:false,on:null,pin:null},mq=matchMedia('(max-width:860px)'),box=$('#planBox');
+let base,view;
+function drawPlan(){
+ const m=mq.matches;base=m?[-24,-23,136,195]:[-26,-23,180,166];
+ box.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plan of a single-storey house, 10.00 x 12.00 metres, scale 1:100">${planG(m?1.16:1,m?1.3:1.06)}${scaleBar(0,136,m?3.2:2.6)}${m?north(103,-10,.68)+titleH(-22,141,132):titleV(116,-20,36,160)}</svg>`;
+ view=[...base];if(m)box.firstChild.style.aspectRatio=base[2]+'/'+base[3];setView();paint();
+}
+function setView(){const z=base[2]/view[2];if(z<=1.001)view=[...base];else{view[0]=Math.max(base[0],Math.min(base[0]+base[2]-view[2],view[0]));view[1]=Math.max(base[1],Math.min(base[1]+base[3]-view[3],view[1]));}
+ box.firstChild.setAttribute('viewBox',view.map(n).join(' '));box.classList.toggle('zoomed',z>1.001);}
+function zoom(k,cx,cy){const svg=box.firstChild,m=svg.getScreenCTM().inverse(),b=box.getBoundingClientRect(),p=new DOMPoint(cx??b.left+b.width/2,cy??b.top+b.height/2).matrixTransform(m);
+ const w=Math.max(base[2]/6,Math.min(base[2],view[2]/k)),q=w/view[2];view=[p.x-(p.x-view[0])*q,p.y-(p.y-view[1])*q,w,view[3]*q];setView();}
+$('#zoomTools').onclick=e=>{const z=e.target.dataset.z;if(z==='fit'){view=[...base];setView();}else if(z)zoom(z==='in'?1.5:1/1.5);};
+box.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey&&mq.matches)return;e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);},{passive:false});
+const pts=new Map();let moved=0;
+box.addEventListener('pointerdown',e=>{if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY]);});
+addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(pts.size===2){const o=[...pts].find(([i])=>i!==e.pointerId)[1],d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);if(d0>0&&d1>0)zoom(d1/d0,(e.clientX+o[0])/2,(e.clientY+o[1])/2);moved=99;}
+ else{moved+=Math.hypot(dx,dy);const k=1/box.firstChild.getScreenCTM().a;view[0]-=dx*k;view[1]-=dy*k;setView();}
+ pts.set(e.pointerId,[e.clientX,e.clientY]);});
+for(const t of ['pointerup','pointercancel'])addEventListener(t,e=>pts.delete(e.pointerId));
+
+const byId=id=>MODEL.rooms.find(r=>r.id===id)||null;
+function paint(){
+ const id=S.on&&S.on.id;
+ document.querySelectorAll('#planBox .room').forEach(e=>e.classList.toggle('on',e.dataset.room===id));
+ document.querySelectorAll('#sched tbody tr').forEach(e=>{e.classList.toggle('on',e.dataset.room===id);e.setAttribute('aria-selected',e.dataset.room===id);});
+ const r=S.on;$('#info').innerHTML=r?`<h2>${r.name}</h2><dl><dt>Net area</dt><dd>${f2(r.area)} m²</dd><dt>Windows</dt><dd>${r.windows.length?r.windows.map(o=>`${o.tag} (${f2(o.w)}×${f2(o.h)})`).join(', '):'None'}</dd><dt>Doors to</dt><dd>${r.to.map(t=>t?t.name:'Outside').join(', ')}</dd></dl>`
+  :`<h2>Select a room</h2><p>Hover over or tap a room in the plan or the table to see its windows and doors.</p>`;
+ if(V)V.highlight(id);
+}
+function hot(r){r=r||S.pin;if(r!==S.on){S.on=r;paint();}}
+function pin(r){S.pin=S.pin===r?null:r;S.on=S.pin;paint();}
+box.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')hot(byId(e.target.dataset?.room));});
+box.addEventListener('pointerleave',()=>hot(null));
+box.addEventListener('click',e=>{if(moved<6)pin(byId(e.target.dataset?.room));});
+const tb=$('#sched tbody');
+tb.innerHTML=MODEL.rooms.map(r=>`<tr data-room="${r.id}" tabindex="0"><td>${r.name}</td><td class="n"><small>${r.rects.map(q=>`${f2(q[2])} × ${f2(q[3])}`).join('<br>')}</small></td><td class="n">${f2(r.area)}</td></tr>`).join('');
+$('#sched tfoot').innerHTML=`<tr><td colspan="2">Total room area</td><td class="n">${f2(SCHED.rooms)}</td></tr><tr><td colspan="2">Wall area <small>(ext. ${f2(extArea)} + int. ${f2(wallArea-extArea)})</small></td><td class="n">${f2(SCHED.walls)}</td></tr><tr><td colspan="2">Total</td><td class="n">${f2(SCHED.total)}</td></tr>`;
+$('#check').textContent=tiled&&Math.abs(SCHED.total-MODEL.outline.w*MODEL.outline.h)<.005?`Matches the ${f2(MODEL.outline.w)} × ${f2(MODEL.outline.h)} m outline, with no gaps or overlaps.`:'The plan geometry does not match the outline. The drawing needs correcting.';
+const rowOf=e=>byId(e.target.closest('tr')?.dataset.room);
+tb.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')hot(rowOf(e));});tb.addEventListener('pointerleave',()=>hot(null));
+tb.addEventListener('click',e=>pin(rowOf(e)));tb.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))hot(rowOf(e));});tb.addEventListener('focusout',()=>hot(null));
+tb.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pin(rowOf(e));}});
+
+/* Print view */
+let idle;const chip=$('#sheetExit'),wake=()=>{if(!S.print)return;chip.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>chip.classList.add('idle'),2500);};
+function setPrint(v){S.print=v;document.body.classList.toggle('print',v);$('#sheetView').hidden=!v;$('#btnPrint').setAttribute('aria-pressed',v);if(v)wake();else{$('#sheetView').classList.remove('big');$('#sheetZoom').textContent='Enlarge';if(S.is3d&&V)V.resize();$('#btnPrint').focus({preventScroll:true});}}
+$('#btnPrint').onclick=()=>setPrint(!S.print);$('#closeSheet').onclick=()=>setPrint(false);$('#doPrint').onclick=()=>print();
+$('#sheetZoom').onclick=()=>{$('#sheetZoom').textContent=$('#sheetView').classList.toggle('big')?'Whole sheet':'Enlarge';};
+for(const t of ['pointermove','pointerdown','keydown'])addEventListener(t,wake);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.print)setPrint(false);});
+
+/* ============ 5) 3D from the same model ============ */
+let V=null,loading=null;
+async function set3D(v){
+ S.is3d=v;$('#btn3d').setAttribute('aria-pressed',v);box.hidden=v;$('#zoomTools').hidden=v;$('#three').hidden=!v;
+ $('#camTools').hidden=$('#hint3d').hidden=!(v&&V);
+ if(!v){if(V)V.stop();return;}
+ if(!V){const msg=$('#msg3d');msg.hidden=false;msg.textContent='Raising walls from the plan…';
+  try{loading=loading||Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]);const [T,O]=await loading;if(!V)V=build3D(T,O.OrbitControls);msg.hidden=true;}
+  catch(err){loading=null;console.warn('3D unavailable:',err.message);msg.textContent='The 3D view could not be opened. It needs an internet connection to load three.js and a browser that supports WebGL. Press 3D again to return to the plan.';return;}
+  if(!S.is3d)return;}
+ $('#camTools').hidden=$('#hint3d').hidden=false;V.start();paint();
+}
+$('#btn3d').onclick=()=>set3D(!S.is3d);
+$('#camTools').onclick=e=>{if(e.target.dataset.cam&&V)V.cam(e.target.dataset.cam);};
+
+function build3D(T,Orbit){
+ const host=$('#three'),{w:OW,h:OH}=MODEL.outline,H=MODEL.wallH,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;host.prepend(R.domElement);
+ R.domElement.setAttribute('aria-label','3D model of the house');
+ const sc=new T.Scene();sc.background=new T.Color('#dbe7ee');sc.fog=new T.Fog('#dbe7ee',60,120);
+ const cam=new T.PerspectiveCamera(38,1,.1,200),ctl=new Orbit(cam,R.domElement);ctl.enableDamping=!still;ctl.maxPolarAngle=1.5;ctl.minDistance=5;ctl.maxDistance=62;
+ sc.add(new T.HemisphereLight('#eef6ff','#a5ab95',1.7));
+ const sun=new T.DirectionalLight('#fff0d8',2.9);sun.position.set(-9,17,11);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:45});sun.shadow.bias=-.0004;sun.shadow.normalBias=.025;sc.add(sun);
+ const house=new T.Group();house.position.set(-OW/2,0,-OH/2);sc.add(house); // x = east, z = south
+ const mat=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.8,...o});
+ const M={wall:mat('#f6f4ee'),cap:mat('#25333f',{roughness:1}),wood:mat('#a97f57'),cab:mat('#d9d3c6'),white:mat('#fafafa',{roughness:.5}),fabric:mat('#66808c',{roughness:1}),fabric2:mat('#8aa0a9',{roughness:1}),rug:mat('#c7d0cc',{roughness:1}),dark:mat('#2a3238',{roughness:.45}),steel:mat('#b9c2c7',{roughness:.35,metalness:.4}),stone:mat('#55616a',{roughness:.4}),tile:mat('#c4d3da'),lamp:mat('#fff3cf',{emissive:'#ffdf95',emissiveIntensity:.35}),door:mat('#96683f'),frame:mat('#35424c',{roughness:.5}),glass:new T.MeshStandardMaterial({color:'#a5cfe0',transparent:true,opacity:.35,roughness:.08,metalness:.1,depthWrite:false})};
+ const unit=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(.5,.5,1,28);
+ const put=(g,r,z0,z1,m,geo=unit)=>{const q=new T.Mesh(geo,m);q.position.set(r[0]+r[2]/2,(z0+z1)/2,r[1]+r[3]/2);q.scale.set(Math.max(r[2],.004),z1-z0,Math.max(r[3],.004));q.castShadow=m!==M.glass;q.receiveShadow=true;g.add(q);return q;};
+ // Lawn, base slab and path
+ const lawn=new T.Mesh(new T.CircleGeometry(110,64),mat('#a9b98f',{roughness:1}));lawn.rotation.x=-Math.PI/2;lawn.position.y=-.2;lawn.receiveShadow=true;sc.add(lawn);
+ put(house,[-.12,-.12,OW+.24,OH+.24],-.2,-.012,mat('#a8adaa'));
+ for(const o of MODEL.openings.filter(o=>o.k==='door'&&o.sides.includes(null))){if(o.hz){put(house,[o.at-.2,-.57,o.w+.4,.45],-.2,-.09,mat('#c3c6c1'));for(let i=0;i<5;i++)put(house,[o.at-.1,-1.4-i*.75,o.w+.2,.58],-.2,-.17,mat('#d2d4cf'));}else put(house,[-1.35,o.at-.2,1.22,1.9],-.2,-.1,mat('#c3c6c1'));}
+ // Room floors
+ function tex(kind){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  if(kind==='wood'){for(let i=0;i<8;i++){g.fillStyle=['#d8bd97','#cfb28a','#dcc3a0','#d3b791'][(i*3)%4];g.fillRect(0,i*32,256,32);g.fillStyle='#a98a62';g.fillRect(0,i*32,256,1.5);g.fillRect((i*97)%256,i*32,1.5,32);}}
+  else{g.fillStyle='#dfe6e8';g.fillRect(0,0,256,256);g.strokeStyle='#b4c0c5';g.lineWidth=3;g.strokeRect(0,0,128,128);g.strokeRect(128,128,128,128);g.strokeRect(0,0,256,256);}
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;}
+ const wood=tex('wood'),tile=tex('tile'),floors=[];
+ for(const r of MODEL.rooms){const m=mat('#fff',{map:r.wet?tile:wood,emissive:'#ffc400',emissiveIntensity:0});
+  for(const q of r.rects){const g=new T.PlaneGeometry(q[2],q[3]);const p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+q[0]+q[2]/2)/1.2,(q[1]+q[3]/2-p.getY(i))/1.2);g.rotateX(-Math.PI/2);const f=new T.Mesh(g,m);f.position.set(q[0]+q[2]/2,0,q[1]+q[3]/2);f.receiveShadow=true;f.userData.room=r;house.add(f);floors.push(f);}}
+ // Walls 2.8 m high, one solid per wall, with door and window openings cut from the openings list
+ const up=new T.Group();house.add(up);
+ for(const w of MODEL.walls){
+  const hz=horiz(w),[x,y,W,D]=w.r,L=hz?W:D,s0=hz?x:y,ops=MODEL.openings.filter(o=>o.wall===w.id).sort((a,b)=>a.at-b.at),sh=new T.Shape(),top=H-.012;
+  sh.moveTo(0,0);for(const o of ops.filter(o=>!o.sill)){const a=o.at-s0;sh.lineTo(a,0);sh.lineTo(a,o.h);sh.lineTo(a+o.w,o.h);sh.lineTo(a+o.w,0);}
+  sh.lineTo(L,0);sh.lineTo(L,top);sh.lineTo(0,top);sh.closePath();
+  for(const o of ops.filter(o=>o.sill)){const a=o.at-s0,p=new T.Path();p.moveTo(a,o.sill);p.lineTo(a,o.sill+o.h);p.lineTo(a+o.w,o.sill+o.h);p.lineTo(a+o.w,o.sill);p.closePath();sh.holes.push(p);}
+  const q=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:hz?D:W,bevelEnabled:false}),M.wall);if(!hz)q.rotation.y=-Math.PI/2;q.position.set(hz?x:x+W,0,y);q.castShadow=q.receiveShadow=true;up.add(q);
+  put(up,w.r,top,H,M.cap);
+ }
+ for(const o of MODEL.openings){const r=o.r;
+  if(!o.sill)put(up,r,-.012,.004,M.frame);
+  const t=.05,hd=o.sill+o.h,seg=(a,b,z0,z1,m,k=.35)=>put(up,o.hz?[o.at+a,r[1]+r[3]*k,b-a,r[3]*(1-2*k)]:[r[0]+r[2]*k,o.at+a,r[2]*(1-2*k),b-a],z0,z1,m),fk=o.k==='door'?-.03:.2;
+  seg(0,t,o.sill,hd,M.frame,fk);seg(o.w-t,o.w,o.sill,hd,M.frame,fk);seg(t,o.w-t,hd-t,hd,M.frame,fk);
+  if(o.k==='window'){seg(t,o.w-t,o.sill,o.sill+t,M.frame,fk);
+   if(o.louvre)for(let z=o.sill+.1;z<hd-.08;z+=.11)seg(t,o.w-t,z,z+.03,M.frame,.3);
+   else{seg(t,o.w-t,o.sill+t,hd-t,M.glass,.46);if(o.w>1)seg(o.w/2-t/2,o.w/2+t/2,o.sill+t,hd-t,M.frame,.3);}}
+  else{ // door leaf open 70° on the same hinge as in plan
+   const g=new T.Group(),a=o.hinge==='a',face=o.hz?(o.swing>0?r[1]+r[3]:r[1]):(o.swing>0?r[0]+r[2]:r[0]),hp=a?o.at+t:o.at+o.w-t,L=o.w-2*t;
+   g.position.set(o.hz?hp:face,0,o.hz?face:hp);
+   const an=70*Math.PI/180,al=(a?1:-1)*Math.cos(an),nr=o.swing*Math.sin(an),dx=o.hz?al:nr,dz=o.hz?nr:al;g.rotation.y=-Math.atan2(dz,dx);
+   put(g,[0,-.02,L,.04],.015,hd-t-.01,M.door);put(g,[L-.12,-.06,.09,.12],1,1.03,M.steel);up.add(g);}
+ }
+ for(const f of MODEL.furniture)for(const p of furnParts(f))if(p.only!=='2'&&M[p.c])put(up,p.r,p.z0,p.z1,M[p.c],p.k==='e'?cyl:unit);
+ // Room labels
+ const tags={},small=host.clientWidth<500,TH=small?84:168; // small screens show names only, so labels do not overlap
+ for(const r of MODEL.rooms){const c=document.createElement('canvas');c.width=512;c.height=TH;const g=c.getContext('2d'),F=getComputedStyle(document.body).fontFamily,t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;
+  const draw=on=>{g.clearRect(0,0,512,TH);g.font=`700 52px ${F}`;const w=Math.min(504,Math.max(g.measureText(r.name).width+44,220));g.fillStyle=on?'#ffe169':'rgba(255,255,255,.93)';g.beginPath();g.roundRect(256-w/2,4,w,TH-8,12);g.fill();g.fillStyle='#17232e';g.textAlign='center';g.fillText(r.name,256,small?60:70,470);g.font=`400 44px ${F}`;if(!small)g.fillText(f2(r.area)+' m²',256,132);t.needsUpdate=true;};draw(false);
+  const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,transparent:true,toneMapped:false,fog:false}));const q=r.rects.reduce((a,b)=>a[2]*a[3]>b[2]*b[3]?a:b);s.position.set(q[0]+q[2]/2,1.5,q[1]+q[3]/2);s.renderOrder=5;house.add(s);tags[r.id]={s,draw,on:false};}
+ // North arrow on the ground
+ {const s=new T.Shape([[0,-1],[.5,.7],[0,.35],[-.5,.7]].map(p=>new T.Vector2(p[0],-p[1]))),a=new T.Mesh(new T.ShapeGeometry(s),mat('#17232e',{side:T.DoubleSide}));a.rotation.x=-Math.PI/2;a.position.set(8.4,-.17,-2.2);house.add(a);
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.font='700 100px sans-serif';g.textAlign='center';g.fillStyle='#17232e';g.fillText('N',64,100);const m=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true}));m.position.set(8.4,.15,-3.7);m.scale.set(.9,.9,1);house.add(m);}
+ // Trees around the house, for scale
+ for(const [x,z,k] of [[-7.6,-8,1.1],[7.8,-8.6,1.25],[8.6,4.6,.95],[-8.6,7.2,1.2]]){const g=new T.Group();put(g,[-.09,-.09,.18,.18],-.2,1.5*k,M.wood,cyl);for(const [a,b,c,q] of [[0,2.3,0,1],[.55,1.9,.2,.7],[-.5,2,-.25,.75]]){const s=new T.Mesh(new T.IcosahedronGeometry(q*k,2),M.leaf=M.leaf||mat('#7f9a6c',{roughness:1,flatShading:true}));s.position.set(a*k,b*k,c*k);s.castShadow=true;g.add(s);}g.position.set(x,0,z);sc.add(g);}
+
+ const dirs={iso:[.62,1.12,.95],north:[-.38,.62,-1.1],west:[-1.15,.62,.12],top:[0,1.6,.002]};const wp=new T.Vector3(),wd=new T.Vector3();let anim=null,raf=0,t0=0,ry=0;
+ const pose=k=>{ // pull the camera back until every corner of the house is in frame
+  const d=new T.Vector3(...dirs[k]).normalize(),t=new T.Vector3(0,.6,0),c=cam.clone(),v=new T.Vector3();
+  for(let r=8;r<=60;r+=.4){c.position.copy(d).multiplyScalar(r).add(t);c.lookAt(t);c.updateMatrixWorld();let ok=true;
+   for(const x of [-OW/2,OW/2])for(const z of [-OH/2,OH/2])for(const y of [-.2,H]){v.set(x,y,z).project(c);if(Math.abs(v.x)>.93||Math.abs(v.y)>.84)ok=false;}
+   if(ok)return d.clone().multiplyScalar(r);}
+  return d.multiplyScalar(60);};
+ const api={
+  resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();},
+  cam(k){const p=pose(k);if(still){ctl.target.set(0,.6,0);cam.position.copy(p).add(ctl.target);}else anim={a:new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)),b:new T.Spherical().setFromVector3(p),c:ctl.target.clone(),t:performance.now()};},
+  highlight(id){for(const f of floors)f.material.emissiveIntensity=f.userData.room.id===id?.42:0;for(const k in tags)if(tags[k].on!==(k===id)){tags[k].on=k===id;tags[k].draw(k===id);tags[k].s.renderOrder=k===id?6:5;}},
+  start(){api.resize();if(!api.seen){api.seen=1;ctl.target.set(0,.6,0);cam.position.copy(pose('iso')).add(ctl.target);}t0=still?-1e4:performance.now();cancelAnimationFrame(raf);loop(performance.now());},
+  stop(){cancelAnimationFrame(raf);}
+ };
+ function loop(now){raf=requestAnimationFrame(loop);
+  ry=Math.min(1,Math.max(0,(now-t0)/900));up.scale.y=Math.max(.004,1-Math.pow(1-ry,3));
+  if(anim){const e=Math.min(1,(now-anim.t)/800),k=e*e*(3-2*e);let d=anim.b.theta-anim.a.theta;d-=Math.round(d/(2*Math.PI))*2*Math.PI;const s=new T.Spherical(anim.a.radius+(anim.b.radius-anim.a.radius)*k,anim.a.phi+(anim.b.phi-anim.a.phi)*k,anim.a.theta+d*k);ctl.target.lerpVectors(anim.c,new T.Vector3(0,.6,0),k);cam.position.setFromSpherical(s).add(ctl.target);if(e===1)anim=null;}
+  ctl.update();const px=2*Math.tan(cam.fov*Math.PI/360)/host.clientHeight,hp=small?19:39;for(const k in tags){const q=tags[k].s,d=q.getWorldPosition(wp).sub(cam.position).dot(cam.getWorldDirection(wd))*px*hp;q.scale.set(d*512/TH,d,1);}R.render(sc,cam);}
+ ctl.addEventListener('start',()=>anim=null);
+ const ray=new T.Raycaster(),v2=new T.Vector2();
+ const pick=e=>{const b=R.domElement.getBoundingClientRect();v2.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);ray.setFromCamera(v2,cam);const h=ray.intersectObjects(floors)[0];return h?h.object.userData.room:null;};
+ let down=[0,0];
+ R.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ R.domElement.addEventListener('pointermove',e=>{if(!e.buttons&&e.pointerType!=='touch')hot(pick(e));});
+ R.domElement.addEventListener('pointerleave',()=>hot(null));
+ R.domElement.addEventListener('click',e=>{if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<6)pin(pick(e));});
+ new ResizeObserver(()=>{if(S.is3d)api.resize();}).observe(host);
+ return api;
+}
+
+$('#sheet').innerHTML=sheetSVG();
+drawPlan();mq.addEventListener('change',drawPlan);
+</script>
+</body>
+</html>

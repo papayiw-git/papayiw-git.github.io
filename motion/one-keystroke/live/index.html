@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Keystroke</title>
+<meta name="description" content="Follow a single key press through a mechanical keyboard switch, from fingertip to signal.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --set:#e5e1d8; --ink:#292724; --soft:#5d5850; --line:#b9b2a4; --key:#efe9dc; --blue:#2647c4; --blue-deep:#18307f;
+  --pad:56px;
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--set);color:var(--ink);-webkit-text-size-adjust:100%}
+body{font:400 17px/1.55 "National Park","Trebuchet MS",sans-serif;overflow-x:hidden}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+#shade{position:fixed;inset:0;pointer-events:none;mix-blend-mode:multiply;
+  background:radial-gradient(120% 95% at 66% 38%,#fff 30%,#e4dccd 100%)}
+section{position:relative;pointer-events:none}
+.panel{position:fixed;left:var(--pad);top:0;bottom:84px;width:min(33vw,390px);display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden}
+h1{font-weight:700;font-size:clamp(52px,6.5vw,104px);line-height:.88;letter-spacing:-.035em;margin-bottom:26px}
+h2{font-weight:700;font-size:clamp(34px,3.7vw,54px);line-height:1;letter-spacing:-.025em;margin-bottom:18px;text-wrap:balance}
+.panel p{max-width:37ch;text-wrap:pretty}
+.panel p+p{margin-top:12px}
+.hint{color:var(--soft)}
+figure{margin-top:26px;width:100%;max-width:360px}
+figure svg{display:block;width:100%;height:auto;overflow:visible}
+figcaption{font-size:14px;line-height:1.4;color:var(--soft);margin-top:8px}
+svg text{font:500 13px "National Park","Trebuchet MS",sans-serif;fill:var(--soft)}
+svg .axis{stroke:var(--line);stroke-width:1.25;fill:none}
+svg .ghost{stroke:#a9a294;stroke-width:2;fill:none;stroke-linejoin:round}
+svg .live{stroke:var(--blue);stroke-width:3;fill:none;stroke-linejoin:round;stroke-linecap:round}
+svg .mark{stroke:var(--soft);stroke-width:1.25;stroke-dasharray:2 4;fill:none}
+svg .dot{fill:var(--blue);stroke:var(--set);stroke-width:2.5}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:500;font-size:15px;line-height:1;opacity:0}
+.lab i{display:block;width:34px;height:1.25px;background:var(--ink);opacity:.55}
+.lab.left{flex-direction:row-reverse}
+.lab.chip span{background:var(--key);padding:7px 9px 6px;border-radius:7px}.lab.chip i{background:var(--key);opacity:1;height:2px}.lab.chip{gap:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#sound{position:fixed;right:28px;top:22px;height:44px;padding:0 14px 0 10px;background:none;display:flex;align-items:center;gap:9px;font-weight:500;font-size:16px;border-radius:9px}
+#sound svg{width:24px;height:24px}
+#sound .on{display:none}
+#sound[aria-pressed=true]{color:var(--blue)}
+#sound[aria-pressed=true] .on{display:inline}
+#sound[aria-pressed=true] .off{display:none}
+/* the chapter keys: a tiny number row */
+nav{position:fixed;left:var(--pad);bottom:28px;display:flex;gap:5px}
+nav button{width:40px;height:40px;padding:0 0 5px;border-radius:8px;background:var(--key);font-weight:600;font-size:15px;color:var(--soft);
+  box-shadow:inset 0 -5px 0 #d2c9b7,inset 0 0 0 1px #cfc6b5,0 2px 3px rgba(60,48,30,.22);transition:transform .12s,box-shadow .12s}
+nav button[aria-current]{background:var(--blue);color:#fff;transform:translateY(3px);padding-bottom:2px;box-shadow:inset 0 -2px 0 var(--blue-deep),0 0 1px rgba(60,48,30,.4)}
+#press{align-self:flex-start;margin-top:26px;height:58px;padding:0 26px 7px;border-radius:11px;background:var(--blue);color:#fff;font-weight:600;font-size:18px;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  box-shadow:inset 0 -7px 0 var(--blue-deep),0 3px 6px rgba(40,34,24,.28);transition:transform .05s,box-shadow .05s,padding .05s}
+#press.down{transform:translateY(5px);padding-bottom:2px;box-shadow:inset 0 -2px 0 var(--blue-deep),0 1px 2px rgba(40,34,24,.35)}
+#fail{display:none;position:fixed;inset:0;place-content:center;padding:32px;text-align:center;background:var(--set);z-index:9}
+#fail p{max-width:44ch}
+@media (max-width:759px),(max-aspect-ratio:21/20){
+  :root{--pad:22px}
+  body{font-size:16px;line-height:1.45}
+  .panel{right:var(--pad);width:auto;top:57vh;top:57svh;bottom:66px;justify-content:flex-start}
+  h1{font-size:clamp(50px,15.5vw,92px);margin-bottom:14px}
+  h2{font-size:clamp(28px,7.8vw,44px);margin-bottom:9px}
+  .panel p{max-width:56ch}
+  figure{margin-top:14px;max-width:330px}
+  figcaption{margin-top:4px;font-size:13px}
+  nav{bottom:14px;left:var(--pad);right:var(--pad)}
+  nav button{flex:1;max-width:60px}
+  #sound{right:10px;top:8px}
+  .lab{font-size:14px;gap:6px}.lab i{width:18px}
+  #press{margin-top:16px}
+  #shade{background:radial-gradient(130% 80% at 50% 30%,#fff 35%,#e6dfd1 100%)}
+}
+@media (max-width:759px) and (max-height:760px){
+  body{font-size:15px}.panel{top:54svh}figure{max-width:270px;margin-top:8px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Three-dimensional model of a mechanical keyboard switch that comes apart, presses and reassembles as the page scrolls"></canvas>
+<div id="shade"></div>
+<div id="labels" aria-hidden="true"></div>
+<main>
+  <section style="height:130vh"><div class="panel">
+    <h1>One Keystroke</h1>
+    <p>Follow a single press of the K key, from your fingertip to the moment the keyboard knows about it.</p>
+    <p class="hint">Scroll to begin. It runs both ways.</p>
+  </div></section>
+  <section style="height:230vh"><div class="panel">
+    <h2>Lift one key out</h2>
+    <p>Every key on this board sits on a switch of its own.</p>
+    <p>Blue parts move with your finger. The rest guide them, push back, or carry the signal.</p>
+  </div></section>
+  <section style="height:380vh"><div class="panel">
+    <h2>Four millimetres down</h2>
+    <p>The spring closes up as the stem descends. Partway, a bump on the leg has to shove a metal leaf aside. That is the nudge you feel.</p>
+    <figure>
+      <svg id="curve" viewBox="0 0 340 150" role="img" aria-label="Force against travel. Force climbs to a bump, dips, then rises steadily until the key bottoms out."></svg>
+      <figcaption>A typical tactile switch, illustrative</figcaption>
+    </figure>
+  </div></section>
+  <section style="height:290vh"><div class="panel">
+    <h2>Two leaves touch</h2>
+    <p>At rest, the leg holds the moving leaf away from the fixed one. About halfway down the leg slopes back, and the leaf springs across.</p>
+    <p>That closes the circuit. The signal leaves through a pin and follows the trace to the controller.</p>
+  </div></section>
+  <section style="height:270vh"><div class="panel">
+    <h2>It lands more than once</h2>
+    <p>Metal springs, so the contact chatters before it settles. Taken literally, one press could type kkkkk. Firmware waits for a steady signal, then reports one K.</p>
+    <figure>
+      <svg id="scope" viewBox="0 0 340 128" role="img" aria-label="Two signal traces over time. The contact flickers between open and closed four times before settling. The reported key changes once, later."></svg>
+      <figcaption>Contact bounce and debounce, illustrative</figcaption>
+    </figure>
+  </div></section>
+  <section style="height:200vh"><div class="panel">
+    <h2>Now you press it</h2>
+    <p>Hit any letter on your keyboard, or click or tap the key. The cap takes the letter you type.</p>
+    <button id="press" type="button">Press the key</button>
+  </div></section>
+</main>
+<nav aria-label="Chapters"></nav>
+<button id="sound" type="button" aria-pressed="false" aria-label="Key sound">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  <span class="off">Sound off</span><span class="on">Sound on</span>
+</button>
+<div id="fail" role="alert"><h2>This page needs WebGL</h2><p>Your browser could not start 3D graphics. Turn on hardware acceleration, or open the page in a current version of Chrome, Edge, Firefox or Safari.</p></div>
+
+<script>
+// If the module never starts (no WebGL, or the library cannot load), say so plainly.
+window.showFail=()=>{document.getElementById('fail').style.display='grid'};
+</script>
+<script type="module">
+let THREE,RoundedBoxGeometry;
+try{THREE=await import('three');({RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js'))}
+catch(e){showFail();throw e}
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
+const ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const lin=(a,b,x)=>clamp((x-a)/(b-a));
+const reduced=location.hash=='#still'?{matches:true}:matchMedia('(prefers-reduced-motion: reduce)');
+const BLUE='#2647c4';
+
+/* ------------------------------------------------------------------ renderer */
+const canvas=$('#stage');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})}
+catch(e){showFail();throw e}
+renderer.toneMapping=THREE.NeutralToneMapping;
+renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled=true;
+renderer.transmissionResolutionScale=.75;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(24,1,5,900);
+scene.background=new THREE.Color('#e5e1d8');
+scene.fog=new THREE.Fog('#e5e1d8',5000,9000);   // only the neighbouring keys use fog
+
+/* A small photo studio: overhead softbox, side strip, dark cards for metal contrast */
+{
+  const env=new THREE.Scene();
+  const mk=(c,i,w,h,p)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:2}));m.position.set(...p);m.lookAt(0,0,0);env.add(m)};
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(30,24,16),new THREE.MeshBasicMaterial({color:new THREE.Color('#c4bfb6').multiplyScalar(1.05),side:1})));
+  mk('#fff6e8',5.5,16,11,[-5,15,3]);
+  mk('#fff1de',3.6,5,16,[-17,5,5]);
+  mk('#f2f5ff',2.2,4,14,[17,6,-4]);
+  mk('#fff6e8',1.5,18,4,[2,5,19]);
+  mk('#1b1a18',1,9,14,[11,1,13]);
+  mk('#8d867b',1,30,30,[0,-14,0]);
+  const g=new THREE.PMREMGenerator(renderer);
+  scene.environment=g.fromScene(env,.025).texture;
+  scene.environmentIntensity=1.0;
+}
+const sun=new THREE.DirectionalLight('#fff5ea',1.7);
+sun.position.set(-38,72,44);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-62,right:62,top:62,bottom:-62,near:10,far:190});
+sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;sun.shadow.radius=5;
+scene.add(sun,sun.target);
+
+/* ----------------------------------------------------------------- materials */
+const phys=o=>new THREE.MeshPhysicalMaterial({fog:false,...o});
+const M={
+  blue:phys({color:'#2447cc',roughness:.42,clearcoat:.15,clearcoatRoughness:.5}),
+  blueCut:phys({color:'#5a78e2',roughness:.8}),
+  dark:phys({color:'#3b3a38',roughness:.5}),
+  darkCut:phys({color:'#8d8880',roughness:.85}),
+  clear:phys({color:'#fffaf0',roughness:.12,transmission:1,thickness:.4,ior:1.4,attenuationColor:'#d8c7a6',attenuationDistance:6,specularIntensity:1,side:2}),
+  clearCut:phys({color:'#f4ecdc',roughness:.7,transparent:true,opacity:.85}),
+  steel:phys({color:'#cfccc6',metalness:1,roughness:.2}),
+  plate:phys({color:'#c4c2bd',metalness:1,roughness:.34}),
+  plateCut:phys({color:'#d9d5cc',metalness:.8,roughness:.6}),
+  brass:phys({color:'#e6bb62',metalness:1,roughness:.24,side:2}),
+  copper:phys({color:'#d9976a',metalness:1,roughness:.3,side:2}),
+  gold:phys({color:'#ecc877',metalness:1,roughness:.18}),
+  solder:phys({color:'#d8d8d6',metalness:1,roughness:.22}),
+  fr4:phys({color:'#c9b98f',roughness:.75}),
+  chip:phys({color:'#2b2927',roughness:.62}),
+};
+/* moulded plastic: a very fine grain, in object space so that it never stretches */
+const grain=(m,amt=.075,f=24)=>{m.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGp=position;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vGp;
+vec3 gh(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx)-.5;}
+vec3 gn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(gh(i),gh(i+vec3(1,0,0)),f.x),mix(gh(i+vec3(0,1,0)),gh(i+vec3(1,1,0)),f.x),f.y),mix(mix(gh(i+vec3(0,0,1)),gh(i+vec3(1,0,1)),f.x),mix(gh(i+vec3(0,1,1)),gh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+{vec3 q=vGp*${f.toFixed(1)};float k=1.-smoothstep(.35,1.1,length(fwidth(q)));if(k>0.)normal=normalize(normal+gn(q)*${amt.toFixed(3)}*k);}`)};
+  m.customProgramCacheKey=()=>'grain'+amt+f;return m};
+const front=o=>{const c=o.clone();c.onBeforeCompile=o.onBeforeCompile;c.customProgramCacheKey=o.customProgramCacheKey;c.transparent=true;return c};
+for(const k of ['blue','dark','blueCut','darkCut'])grain(M[k]);
+const F={blue:front(M.blue),dark:front(M.dark),clear:front(M.clear),plate:front(M.plate)};
+
+/* ------------------------------------------------------------------ geometry
+   Housings and caps are a wall section swept around a rounded rectangle, in a back
+   half and a front half, so that the cutaway shows a true, solid section face.     */
+function fillet(P,closed){
+  const out=[],n=P.length,keys=['x','z','zf','y','r','d'];
+  P=P.map(p=>({r:0,d:0,f:0,...p,z:p.z??p.x,zf:p.zf??p.z??p.x}));
+  P.forEach((p,i)=>{
+    const a=P[(i-1+n)%n],b=P[(i+1)%n];
+    if(!p.f||(!closed&&(i==0||i==n-1))){out.push(p);return}
+    const la=Math.hypot(a.x-p.x,a.y-p.y),lb=Math.hypot(b.x-p.x,b.y-p.y),ta=Math.min(.48,p.f/la),tb=Math.min(.48,p.f/lb);
+    for(let k=0;k<=5;k++){const t=k/5,q={};for(const c of keys){const A=lerp(p[c],a[c],ta),B=lerp(p[c],b[c],tb);q[c]=(1-t)*(1-t)*A+2*t*(1-t)*p[c]+t*t*B}out.push(q)}
+  });
+  return out;
+}
+function halfPath(hx,hz,r){
+  r=Math.min(r,hx,hz);const o=[],A=9,S=8;
+  o.push([hx,0]);
+  for(let i=0;i<=A;i++){const a=i/A*Math.PI/2;o.push([hx-r+r*Math.cos(a),hz-r+r*Math.sin(a)])}
+  for(let i=1;i<S;i++)o.push([lerp(hx-r,r-hx,i/S),hz]);
+  for(let i=0;i<=A;i++){const a=Math.PI/2+i/A*Math.PI/2;o.push([r-hx+r*Math.cos(a),hz-r+r*Math.sin(a)])}
+  o.push([-hx,0]);return o;
+}
+const flatY=(x,y)=>y;
+function sweepHalf(P,closed,side,yf=flatY,uvS=0){
+  const pos=[],idx=[],uv=[],rows=P.length;let cols=0;
+  for(const p of P){const path=halfPath(p.x,side<0?p.z:p.zf,p.r);cols=path.length;
+    for(const [x,z] of path){pos.push(x,yf(x,p.y,p.d),z*side);uv.push(.5+x/(uvS||20),.5-z*side/(uvS||20))}}
+  let area=0;for(let i=0;i<rows;i++){const a=P[i],b=P[(i+1)%rows];area+=a.x*b.y-b.x*a.y}
+  const flip=(area>0)!==(side>0);
+  for(let i=0;i<(closed?rows:rows-1);i++)for(let j=0;j<cols-1;j++){
+    const a=i*cols+j,b=a+1,c=((i+1)%rows)*cols+j,d=c+1;
+    flip?idx.push(a,b,c,b,d,c):idx.push(a,c,b,b,c,d);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();
+  const N=g.attributes.normal,v=new THREE.Vector3();        // no seam where the halves meet
+  for(let i=0;i<rows;i++)for(const j of [0,cols-1]){const k=i*cols+j;v.fromBufferAttribute(N,k);v.z=0;if(v.lengthSq()>1e-6){v.normalize();N.setXYZ(k,v.x,v.y,v.z)}}
+  return g;
+}
+function cutFace(P,closed,yf=flatY){
+  const R=P.map(p=>new THREE.Vector2(p.x,yf(p.x,p.y,p.d))),L=R.map(v=>new THREE.Vector2(-v.x,v.y)).reverse();
+  return new THREE.ShapeGeometry(closed?[new THREE.Shape(R),new THREE.Shape(L)]:new THREE.Shape([...R,...L]));
+}
+const mesh=(g,m,parent,cast=true)=>{const o=new THREE.Mesh(g,m);o.castShadow=cast;o.receiveShadow=true;parent?.add(o);return o};
+const G=()=>new THREE.Group();
+/* returns {back, front, cut}: front slides off for the cutaway */
+function shell(P,closed,mat,fmat,cutMat,parent,yf,uvS){
+  P=fillet(P,closed);
+  const back=mesh(sweepHalf(P,closed,-1,yf,uvS),mat,parent),fr=mesh(sweepHalf(P,closed,1,yf,uvS),fmat,parent);
+  const cut=cutMat?mesh(cutFace(P,closed,yf),cutMat,parent,false):null;
+  if(cut)cut.visible=false;
+  return {back,front:fr,cut};
+}
+
+const rig=G();scene.add(rig);
+const part={cap:G(),upper:G(),stem:G(),spring:G(),leaves:G(),lower:G(),plate:G(),pcb:G()};
+Object.values(part).forEach(g=>rig.add(g));
+const TRAVEL=4;
+
+/* keycap: 18 mm base, cylindrical dish, leaning top */
+const TOPX=6.1,DISH=.62;
+const capY=(x,y,d)=>y-d*DISH*(1-Math.min(1,(x/(TOPX*1.03))**2));
+const ring=k=>({x:TOPX*k,z:6.0*k,zf:6.8*k,y:12.7,r:2.3*k,d:1});
+const capProfile=[
+  {x:0,z:0,zf:0,y:12.7,d:1},ring(.2),ring(.4),ring(.6),ring(.8),ring(.92),
+  {...ring(1.03),f:.75},
+  ...[.18,.34,.5,.66,.82].map(t=>({x:lerp(6.42,9,t**.86),z:lerp(6.3,9,t**.84),zf:lerp(7.1,9,t**.9),y:lerp(12.2,4.7,t),r:lerp(2.2,1.3,t)})),
+  {x:9.0,y:4.7,r:1.3,f:.18},{x:7.85,y:4.7,r:.9,f:.15},
+  {x:5.95,z:5.9,zf:6.5,y:10.95,r:1.2,f:.4},
+  {x:2.75,y:10.95,r:2.75,f:.3},{x:2.75,y:7.05,r:2.75,f:.1},{x:2.12,y:7.05,r:2.12},{x:2.12,y:10.8,r:2.12},{x:0,y:10.8}];
+const CAPUV=18.4;
+await Promise.race([Promise.all([document.fonts.load('600 100px "National Park"'),document.fonts.load('500 40px "National Park"')]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
+const FONT='"National Park","Trebuchet MS",sans-serif';
+function legendTexture(ch,bg,ink,size=1024){
+  const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  t.userData={draw(ch){
+    x.fillStyle=bg;x.fillRect(0,0,size,size);x.fillStyle=ink;
+    x.font=`500 ${size*.275}px ${FONT}`;x.textAlign='center';x.textBaseline='alphabetic';
+    x.fillText(ch,size*.352,size*.465);t.needsUpdate=true}};
+  t.userData.draw(ch);return t;
+}
+const capTex=legendTexture('K','#2447cc','#f6f0e2',2048);
+const capMat=grain(M.blue.clone());capMat.map=capTex;capMat.color.set('#fff');
+const capFront=front(capMat);
+const capS=shell(capProfile,false,capMat,capFront,M.blueCut,part.cap,capY,CAPUV);
+
+/* upper housing */
+const upS=shell([
+  {x:7.1,y:.92,r:1,f:.12},{x:6.45,y:3.5,r:1,f:.4},{x:5.7,y:6.6,r:1,f:.35},
+  {x:3.62,z:2.95,y:6.6,r:.5,f:.12},{x:3.62,z:2.95,y:5.6,r:.5,f:.1},
+  {x:4.95,y:5.6,r:.7,f:.3},{x:5.72,y:3.4,r:.7},{x:6.2,y:.92,r:.7}],true,M.clear,F.clear,M.clearCut,part.upper);
+
+/* lower housing: base with guide tube and peg stays whole, walls come apart */
+const baseP=fillet([{x:0,y:-8},{x:1.95,y:-8,r:1.95,f:.35},{x:1.95,y:-5,r:1.95},{x:6.9,y:-5,r:.9,f:.12},{x:6.9,y:-3.8,r:.9},{x:2.2,y:-3.8,r:2.2,f:.12},{x:2.2,y:-.6,r:2.2,f:.15},{x:1.6,y:-.6,r:1.6,f:.15},{x:1.6,y:-6.8,r:1.6},{x:0,y:-6.8}],false);
+for(const s of [-1,1])mesh(sweepHalf(baseP,false,s),M.dark,part.lower);
+const lowS=shell([{x:6.9,y:-3.8,r:.9},{x:6.9,y:0,r:.9},{x:7.6,y:0,r:1.1,f:.1},{x:7.6,y:.9,r:1.1,f:.16},{x:6.2,y:.9,r:.7,f:.08},{x:6.2,y:-3.8,r:.7}],true,M.dark,F.dark,M.darkCut,part.lower);
+/* channel ribs either side of the stem rails */
+const box=(w,h,d,r,x,y,z,m,p)=>{const o=mesh(new RoundedBoxGeometry(w,h,d,3,r),m,p);o.position.set(x,y,z);return o};
+const frontBits=G();part.lower.add(frontBits);
+box(1.45,4.6,.5,.1,-5.5,-1.5,-1.1,M.dark,part.lower);
+box(1.45,4.6,.5,.1,-5.5,-1.5,1.1,F.dark,frontBits);
+for(const x of [-1.15,1.15]){box(.5,4.6,2.2,.1,x,-1.5,-5.2,M.dark,part.lower);box(.5,4.6,2.2,.1,x,-1.5,5.2,F.dark,frontBits)}
+
+/* stem */
+{
+  const S=part.stem,b=M.blue;
+  const neck=fillet([{x:0,y:4.6},{x:3.3,z:2.62,y:4.6,r:.5,f:.15},{x:3.3,z:2.62,y:7,r:.5,f:.25},{x:0,y:7}],false);
+  for(const s of [-1,1])mesh(sweepHalf(neck,false,s),b,S);
+  const a=2.02,t=.6,sh=new THREE.Shape();
+  [[t,t],[t,a],[-t,a],[-t,t],[-a,t],[-a,-t],[-t,-t],[-t,-a],[t,-a],[t,-t],[a,-t],[a,t]].forEach((p,i)=>i?sh.lineTo(...p):sh.moveTo(...p));
+  const cr=mesh(new THREE.ExtrudeGeometry(sh,{depth:3.62,bevelEnabled:true,bevelSize:.1,bevelOffset:-.1,bevelThickness:.14,bevelSegments:3}),b,S);
+  cr.rotation.x=-Math.PI/2;cr.position.y=6.84;
+  const pole=mesh(new THREE.LatheGeometry([[0,-2.75],[.95,-2.75],[1.25,-2.6],[1.4,-2.3],[1.4,4.7]].map(p=>new THREE.Vector2(...p)),40),b,S);
+  box(1.5,2.95,1.4,.15,-3.95,4.07,0,b,S);                              // side rail
+  for(const s of [-1,1])box(1.1,1.75,1.4,.18,0,4.66,s*3.1,b,S);        // front and back rails
+}
+
+/* -------------------------------------------------------- leg, leaves and cam
+   The leg profile drives everything: leaf deflection is solved so that the leaf
+   always rests on the leg and never enters it.                                    */
+const YF=1.0,YC=2.6,ANCH=-3.4,LEAFX=4.75,HT=.06,TIP=LEAFX-HT-.6;       // follower height, contact height
+const LEG0=.62,LEG1=5.42;
+function cam(s){ // extra reach of the leg at travel s, in mm
+  if(s<=.55)return .3;
+  if(s<1.2)return lerp(.3,.5,ss(.55,1.2,s));
+  if(s<1.3)return .5;
+  return lerp(.5,-.2,ss(1.3,2.14,s));
+}
+const legX=u=>u<LEG0||u>LEG1?-1e3:TIP+cam(u-YF)-Math.max(0,LEG0+.35-u)*.8;
+const bend=y=>{const L=YF-ANCH,t=(y-ANCH)/L;return t<=0?0:t<1?(3*t*t-t*t*t)/2:1+1.5*(t-1)};
+const bump=y=>{const q=(y-YF)/.9;return Math.abs(q)<1?.6*Math.cos(q*Math.PI/2)**2:0};
+const HOLD=-.035;                                                       // preload once closed
+function solveLeaf(s){let g=HOLD;for(let y=-2.4;y<=3.1;y+=.04)g=Math.max(g,(legX(y+s)-(LEAFX-HT-bump(y)))/bend(y));return g}
+{
+  const sh=new THREE.Shape();sh.moveTo(3,LEG0);
+  for(let i=0;i<=80;i++){const u=lerp(LEG0,LEG1,i/80);sh.lineTo(legX(u),u)}
+  sh.lineTo(3,LEG1);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:1.34,bevelEnabled:true,bevelSize:.08,bevelOffset:-.08,bevelThickness:.08,bevelSegments:3,curveSegments:1});
+  mesh(g,M.blue,part.stem).position.z=-1.92;
+}
+/* thin sheet-metal strip whose centre line can be rewritten each frame */
+function strip(y0,y1,z0,z1,fx,mat,parent,n=56){
+  const g=new THREE.BufferGeometry(),pos=new Float32Array((n+1)*8*3),idx=[];
+  for(let i=0;i<n;i++)for(let k=0;k<4;k++){const a=i*8+k*2,b=a+1,c=a+8,d=c+1;idx.push(a,c,b,b,c,d)}
+  const e=n*8;idx.push(0,2,4,0,4,6,e,e+4,e+2,e,e+6,e+4);
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);
+  const m=mesh(g,mat,parent);m.frustumCulled=false;
+  m.userData.update=()=>{
+    let o=0;for(let i=0;i<=n;i++){const y=lerp(y0,y1,i/n),x=fx(y),dx=(fx(y+.02)-fx(y-.02))/.04,l=Math.hypot(1,dx),nx=HT/l,ny=-HT*dx/l;
+      const nar=(i==n)?.12:(i==n-1?.04:0),a=z0+nar,b=z1-nar;
+      const c=[[x-nx,y-ny,a],[x-nx,y-ny,b],[x-nx,y-ny,b],[x+nx,y+ny,b],[x+nx,y+ny,b],[x+nx,y+ny,a],[x+nx,y+ny,a],[x-nx,y-ny,a]];
+      for(const p of c){pos[o++]=p[0];pos[o++]=p[1];pos[o++]=p[2]}}
+    g.attributes.position.needsUpdate=true;g.computeVertexNormals();
+  };
+  return m;
+}
+let leafG=.3;
+const fixD=()=>leafG<0?leafG*bend(YC):0;
+const FIXX=4.15,moveX=y=>LEAFX+leafG*bend(y), fixX=y=>FIXX+fixD()*bend(y)/bend(YC);
+const strips=[
+  strip(-3.72,-1.7,-2.2,2.0,moveX,M.brass,part.leaves,14),
+  strip(-1.7,3.0,.32,2.0,moveX,M.brass,part.leaves),
+  strip(-1.7,2.6,-2.2,-.32,y=>moveX(y)-bump(y),M.brass,part.leaves),
+  strip(-3.72,3.05,.42,1.9,fixX,M.copper,part.leaves)];
+const domeG=new THREE.SphereGeometry(.42,28,14,0,Math.PI*2,0,Math.PI/2);domeG.scale(1,.22/.42,1);
+const domeM=mesh(domeG,M.gold,part.leaves),domeF=mesh(domeG,M.gold,part.leaves);
+/* feet and pins, at the standard two-pin positions */
+const PA=[5.08,-2.54],PB=[2.54,3.81];
+{
+  const foot=(pts,m)=>{const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1])));const o=mesh(new THREE.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false}),m,part.leaves);o.rotation.x=-Math.PI/2;o.position.y=-3.78};
+  foot([[4.7,-2.2],[4.7,-3.0],[5.5,-3.0],[5.5,-2.0],[4.82,-1.6]],M.brass);
+  foot([[4.21,.42],[4.21,1.9],[3.05,4.25],[2.05,4.25],[2.05,3.45],[3.5,1.6],[4.0,.42]],M.copper);
+  for(const [p,m] of [[PA,M.brass],[PB,M.copper]]){
+    const o=mesh(new THREE.LatheGeometry([[0,-8.4],[.2,-8.4],[.42,-7.9],[.46,-7.6],[.46,-3.7],[0,-3.7]].map(q=>new THREE.Vector2(...q)),20),m,part.leaves);
+    o.position.set(p[0],0,p[1]);o.scale.set(1,1,.55);
+  }
+}
+function poseLeaves(g){
+  leafG=g;strips.forEach(s=>s.userData.update());
+  const sl=1.5*leafG/(YF-ANCH);
+  domeM.position.set(moveX(YC)-HT,YC,1.16);domeM.rotation.z=Math.PI/2-sl;
+  domeF.position.set(fixX(YC)+HT,YC,1.16);domeF.rotation.z=-Math.PI/2;
+}
+
+/* ------------------------------------------------------------------- spring
+   Constant wire, closed end coils; only the active coils open and close.          */
+const SP={R:2.68,w:.2,turns:8.6,seg:72,rad:14};
+const spG=new THREE.BufferGeometry(),spN=Math.round(SP.turns*SP.seg);
+{
+  const idx=[];for(let i=0;i<spN;i++)for(let j=0;j<SP.rad;j++){const a=i*(SP.rad+1)+j,b=a+SP.rad+1;idx.push(a,a+1,b,b,a+1,b+1)}
+  spG.setIndex(idx);const n=(spN+1)*(SP.rad+1)*3;
+  spG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n),3));
+  spG.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n),3));
+}
+const spQ=[0];for(let i=1;i<=spN;i++){const t=i/SP.seg;spQ.push(spQ[i-1]+ss(.7,1.5,t)*ss(.7,1.5,SP.turns-t))}
+let spL=-1;
+function poseSpring(L){
+  if(Math.abs(L-spL)<1e-4)return;spL=L;
+  const p=spG.attributes.position.array,n=spG.attributes.normal.array,extra=L-2*SP.w-2*SP.w*SP.turns,tot=spQ[spN];let o=0;
+  const yAt=i=>SP.w+2*SP.w*i/SP.seg+extra*spQ[clamp(i,0,spN)]/tot;
+  for(let i=0;i<=spN;i++){
+    const a=i/SP.seg*Math.PI*2+.6,c=Math.cos(a),s=Math.sin(a),y=yAt(i),dy=(yAt(Math.min(spN,i+1))-yAt(Math.max(0,i-1)))/2,h=2*Math.PI*SP.R/SP.seg,l=Math.hypot(dy,h),st=dy/l,ct=h/l;
+    for(let j=0;j<=SP.rad;j++){const b=j/SP.rad*Math.PI*2,cb=Math.cos(b),sb=Math.sin(b);
+      const nx=c*cb+s*st*sb,ny=ct*sb,nz=s*cb-c*st*sb;
+      n[o]=nx;p[o++]=c*SP.R+nx*SP.w;n[o]=ny;p[o++]=y+ny*SP.w;n[o]=nz;p[o++]=s*SP.R+nz*SP.w}
+  }
+  spG.attributes.position.needsUpdate=spG.attributes.normal.needsUpdate=true;
+}
+const springMesh=mesh(spG,M.steel,part.spring);springMesh.frustumCulled=false;springMesh.position.y=-3.8;
+
+/* -------------------------------------------------------------------- plate */
+const HALF=9.5;
+const plS=shell([{x:HALF,y:-1.5,r:.8,f:.1},{x:HALF,y:0,r:.8,f:.1},{x:7.0,y:0,r:.35,f:.06},{x:7.0,y:-1.5,r:.35,f:.06}],true,M.plate,F.plate,M.plateCut,part.plate);
+
+/* ---------------------------------------------------------------------- PCB */
+const EXT=47,clipP=new THREE.Plane(new THREE.Vector3(-1,0,0),HALF),PT=-5;
+const clipped=(m,o={})=>{const c=m.clone();c.clippingPlanes=[clipP];Object.assign(c,o);return c};
+const traceA=[[PB[0],PB[1]],[7.4,PB[1]],[9.4,5.6],[19,5.6]], traceB=[[23.2,5.6],[26.4,5.6],[29.4,2.6],[33.4,2.6]], traceC=[[PA[0],PA[1]],[8.6,PA[1]],[11.8,-5.4],[27.4,-5.4],[31.8,-1.0],[33.4,-1.0]];
+{
+  // printed top surface: warm white solder mask with silkscreen
+  const W=HALF+EXT,H=2*HALF,k=36,c=document.createElement('canvas');c.width=W*k;c.height=H*k;const x=c.getContext('2d');
+  x.scale(k,k);x.translate(HALF,HALF);x.fillStyle='#ebe5d8';x.fillRect(-HALF,-HALF,W,H);
+  x.strokeStyle=x.fillStyle='#4a453d';x.lineWidth=.16;
+  x.strokeRect(-7.7,-7.7,15.4,15.4);
+  x.font='500 1.45px '+FONT;x.textBaseline='middle';
+  x.fillText('SW23',10.4,8.0);x.fillText('D23',19.8,8.6);x.fillText('U1',38.6,-5.4);
+  x.strokeRect(18.1,3.9,6,3.4);x.fillRect(22.4,3.9,.35,3.4);
+  x.beginPath();x.arc(33.0,-4.4,.28,0,7);x.fill();
+  // ground stitching and quiet neighbouring runs, under the mask
+  x.strokeStyle='#d6cdbb';x.lineWidth=.42;x.lineJoin='round';
+  for(let i=0;i<5;i++){x.beginPath();x.moveTo(HALF-1,-8.4+i*.0-0);x.lineTo(24+i,-8.4);x.stroke()}
+  for(let i=0;i<4;i++){x.beginPath();x.moveTo(43.2,-3.5+i*1.9);x.lineTo(46,-3.5+i*1.9);x.lineTo(50,-5.5+i*1.9);x.stroke()}
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+  const slab=(x0,x1,mt,ms)=>{
+    const s=new THREE.Shape(),r=.7;
+    if(x0<0){s.moveTo(x1,HALF);s.lineTo(x0+r,HALF);s.quadraticCurveTo(x0,HALF,x0,HALF-r);s.lineTo(x0,r-HALF);s.quadraticCurveTo(x0,-HALF,x0+r,-HALF);s.lineTo(x1,-HALF);
+      const hole=(a,b,q)=>{const h=new THREE.Path();h.absarc(a,-b,q,0,Math.PI*2,true);s.holes.push(h)};hole(0,0,2.05);hole(...PA,.62);hole(...PB,.62);hole(-5.08,0,.86);hole(5.08,0,.86)}
+    else{s.moveTo(x0,-HALF);s.lineTo(x1,-HALF);s.lineTo(x1,HALF);s.lineTo(x0,HALF)}
+    const g=new THREE.ExtrudeGeometry(s,{depth:1.6,bevelEnabled:false,curveSegments:20}),p=g.attributes.position,u=g.attributes.uv;
+    for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)+HALF)/W,(p.getY(i)+HALF)/H);
+    const o=mesh(g,[mt,ms],part.pcb);o.rotation.x=-Math.PI/2;o.position.y=PT-1.6;return o};
+  const mask=phys({map:tex,roughness:.46,clearcoat:.25,clearcoatRoughness:.35});
+  slab(-HALF,HALF,mask,M.fr4);
+  var extSlab=slab(HALF,EXT,clipped(mask),clipped(M.fr4));
+  var extEdge=mesh(new THREE.BoxGeometry(.06,1.58,2*HALF-.02),M.fr4,part.pcb);extEdge.position.y=PT-.8;
+}
+function ribbon(pts,w,y,mat){
+  // rounded centre line, then a flat band with a dense index so that it can be drawn progressively
+  const path=new THREE.CurvePath(),V=pts.map(p=>new THREE.Vector3(p[0],0,p[1]));let a=V[0];
+  for(let i=1;i<V.length;i++){
+    if(i==V.length-1){path.add(new THREE.LineCurve3(a,V[i]));break}
+    const d1=V[i].clone().sub(V[i-1]).normalize(),d2=V[i+1].clone().sub(V[i]).normalize(),p1=V[i].clone().addScaledVector(d1,-.7),p2=V[i].clone().addScaledVector(d2,.7);
+    path.add(new THREE.LineCurve3(a,p1));path.add(new THREE.QuadraticBezierCurve3(p1,V[i],p2));a=p2}
+  const n=260,pos=[],idx=[],h=.05;
+  for(let i=0;i<=n;i++){const t=i/n,p=path.getPointAt(t),d=path.getTangentAt(t),nx=-d.z*w/2,nz=d.x*w/2;
+    pos.push(p.x-nx,y,p.z-nz,p.x-nx*.8,y+h,p.z-nz*.8,p.x+nx*.8,y+h,p.z+nz*.8,p.x+nx,y,p.z+nz)}
+  for(let i=0;i<n;i++)for(let j=0;j<3;j++){const a=i*4+j,b=a+4;idx.push(a,b,a+1,b,b+1,a+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=mesh(g,mat,part.pcb,false);m.userData={path,n,len:path.getLength()};return m;
+}
+const trMat=clipped(M.copper);
+ribbon(traceA,.62,PT,trMat);ribbon(traceB,.62,PT,trMat);ribbon(traceC,.62,PT,trMat);
+const sigMat=clipped(phys({color:'#2447cc',roughness:.45,side:2}));
+const sigA=ribbon(traceA,.86,PT+.03,sigMat),sigB=ribbon(traceB,.86,PT+.03,sigMat);
+const sigHead=mesh(new THREE.SphereGeometry(.85,28,14,0,Math.PI*2,0,Math.PI/2),phys({color:'#2447cc',roughness:.3,clearcoat:.6}),part.pcb);sigHead.scale.y=.5;
+for(const p of [PA,PB]){
+  for(const [y,s] of [[PT+.02,1],[PT-1.62,-1]]){const r=mesh(new THREE.RingGeometry(.5,1.25,36),M.gold,part.pcb,false);r.rotation.x=-s*Math.PI/2;r.position.set(p[0],y,p[1])}
+}
+/* solder fillets stay with the leaves' pins only when assembled */
+const solder=G();part.pcb.add(solder);
+for(const p of [PA,PB]){const o=mesh(new THREE.LatheGeometry([[.4,-8.0],[.5,-7.5],[.68,-7.05],[1.1,-6.66],[1.2,-6.6]].map(q=>new THREE.Vector2(...q)),28),M.solder,solder);o.position.set(p[0],0,p[1]);o.material.side=2}
+/* diode and controller, unbranded */
+const diode=G(),chip=G();part.pcb.add(diode,chip);
+diode.position.set(21.1,PT,5.6);chip.position.set(38,PT,.8);
+box(2.7,1.15,1.7,.16,0,.72,0,M.chip,diode);box(.34,1.17,1.72,.1,.85,.725,0,M.clearCut.clone(),diode).material.opacity=1;
+for(const s of [-1,1]){box(.9,.18,.8,.07,s*1.6,.1,0,M.solder,diode);box(1.3,.06,1.4,.03,s*1.85,.03,0,M.gold,diode)}
+box(7,1.3,7,.16,0,.85,0,M.chip,chip);
+{const d=mesh(new THREE.CircleGeometry(.35,24),phys({color:'#1c1b19',roughness:.3}),chip,false);d.rotation.x=-Math.PI/2;d.position.set(-2.7,1.503,-2.7);
+ for(const [w,h,x,y] of [[.5,.14,3.7,.62],[.14,.62,3.98,.36],[.75,.12,4.3,.08]]){
+  const im=new THREE.InstancedMesh(new RoundedBoxGeometry(w,h,.34,2,.05),M.solder,32),q=new THREE.Object3D(),o=new THREE.Matrix4();
+  for(let i=0;i<32;i++){q.rotation.y=(i%4)*Math.PI/2;q.updateMatrix();o.makeTranslation(x,y,((i>>2)-3.5)*.9);im.setMatrixAt(i,o.premultiply(q.matrix))}
+  im.castShadow=im.receiveShadow=true;chip.add(im)}}
+
+/* --------------------------------------------------------------- neighbours */
+const board=G();scene.add(board);
+const nb=o=>new THREE.MeshPhysicalMaterial({fog:true,...o});
+const nbDark=nb({color:'#3b3a38',roughness:.5}),nbPlate=nb({color:'#a9a59d',metalness:1,roughness:.4}),nbCase=grain(nb({color:'#403f3d',roughness:.46}));
+{
+  const cp=fillet(capProfile,false),gb=sweepHalf(cp,false,-1,capY,CAPUV),gf=sweepHalf(cp,false,1,capY,CAPUV);
+  const rows=['YUIOP','HJKL;','NM,./'],dark=new Set(['P',';','/']);
+  const under=new RoundedBoxGeometry(13.6,5.6,13.6,3,.6);
+  rows.forEach((r,j)=>[...r].forEach((ch,i)=>{
+    if(ch=='K')return;
+    const g=G(),dk=dark.has(ch);
+    const m=nb({map:legendTexture(ch,dk?'#3f3e3c':'#e9e3d6',dk?'#ebe3d1':'#35322d',512),roughness:.52});grain(m);
+    mesh(gb,m,g);mesh(gf,m,g);mesh(under,nbDark,g).position.y=2.8;
+    g.position.set((i-2)*19.05,[.9,0,.3][j],(j-1)*19.05);
+    g.children[0].rotation.x=g.children[1].rotation.x=[.085,0,-.06][j];
+    board.add(g)}));
+  const ph=new THREE.Shape();const X=49,Z=30;ph.moveTo(-X,-Z);ph.lineTo(X,-Z);ph.lineTo(X,Z);ph.lineTo(-X,Z);
+  const h=new THREE.Path();h.moveTo(-9.55,-9.55);h.lineTo(-9.55,9.55);h.lineTo(9.55,9.55);h.lineTo(9.55,-9.55);ph.holes.push(h);
+  const pl=mesh(new THREE.ExtrudeGeometry(ph,{depth:1.5,bevelEnabled:false}),nbPlate,board);pl.rotation.x=-Math.PI/2;pl.position.y=-1.5;
+  const cs=fillet([{x:0,z:0,y:-13},{x:51.5,z:32.5,y:-13,r:7,f:1.2},{x:53.6,z:34.6,y:5.4,r:8,f:1.1},{x:49.2,z:30.1,y:5.4,r:3,f:.6},{x:49,z:29.9,y:-9,r:3},{x:0,z:0,y:-9}],false);
+  for(const s of [-1,1])mesh(sweepHalf(cs,false,s),nbCase,board);
+}
+const shadowPlane=(y,o)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.ShadowMaterial({color:'#4b3d28',opacity:o,fog:false}));m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;return m};
+const floorB=shadowPlane(-13.1,.34),floorS=shadowPlane(-9,.3);board.add(floorB);scene.add(floorS);
+
+/* ------------------------------------------------------------------- labels */
+const labBox=$('#labels');
+const L=(txt,g,p,win,left)=>{const e=document.createElement('div');e.className='lab'+(left?' left':'')+(win===wCt?' chip':'');e.innerHTML='<i></i><span></span>';e.lastChild.textContent=txt;labBox.append(e);return {e,g,p:new THREE.Vector3(...p),win,left}};
+const wEx=[1.56,1.64,1.98,2.05],wCt=[3.14,3.2,3.42,3.48],wBd=[3.7,3.76,3.95,4.0];
+const labels=[
+  L('Keycap',part.cap,[8.6,7,0],wEx),L('Upper housing',part.upper,[6.3,3.6,0],wEx),L('Stem',part.stem,[3.4,6.4,0],wEx),L('Spring',part.spring,[2.9,2.6,0],wEx),
+  L('Contact leaves',part.leaves,[5,-.4,0],wEx),L('Lower housing',part.lower,[7.4,-1.5,0],wEx),L('Plate',part.plate,[9.5,-.7,0],wEx),L('Circuit board',part.pcb,[9.5,-5.8,0],wEx),
+  L('Moving leaf',part.leaves,[4.95,.6,2],wCt),L('Leg',part.stem,[3.75,4.0,-.5],wCt,true),L('Fixed leaf',part.leaves,[4.08,-1.2,1.9],wCt,true),
+  L('Controller',chip,[-3.4,1.6,-4.4],wBd,true),L('Diode',diode,[2.2,0,3.2],wBd)];
+
+/* ----------------------------------------------------------------- timeline
+   P runs from 0 to 6: whole part is the chapter, fraction is progress inside it.  */
+const poses=[ // P, target, azimuth, elevation, width and height to fit (mm)
+  [0,    [-15,3,3],    -26,40, 88,62],
+  [.12,  [-15,3,3],    -26,40, 88,62],
+  [.8,   [0,7,0],      -22,30, 36,32],
+  [1.0,  [0,7,0],      -22,28, 36,32],
+  [1.34, [0,4,0],      -30,16, 40,34],
+  [1.62, [1.5,16.5,0],   -34,20, 46,72],
+  [2.0,  [1.5,16.5,0],   -22,15, 46,72],
+  [2.26, [0,2.4,0],    -13,11, 25,24.5],
+  [2.96, [0,2.2,0],    -9,10,  25,24.5],
+  [3.16, [4.1,1.5,.8], -14,9,  10.5,9.6],
+  [3.46, [4.1,1.5,.8], -10,9,  10.5,9.6],
+  [3.7,  [17.5,-2.5,1],  -20,40, 62,32],
+  [4.0,  [18.5,-2.5,1],  -15,42, 62,32],
+  [4.2,  [4.3,2.2,1],  -10,8,  6.6,6.2],
+  [4.92, [4.3,2.2,1],  -6,8,   6.6,6.2],
+  [5.34, [0,2.2,0],    -27,25, 29.5,29.5],
+  [6,    [0,2.2,0],    -27,25, 29.5,29.5]];
+const BOUNCE=[[.12,.24,.15],[.275,.365,.095],[.395,.455,.05],[.48,.515,.022]];
+const bounce=t=>{for(const [a,b,h] of BOUNCE)if(t>a&&t<b){const q=(t-a)/(b-a);return h*4*q*(1-q)}return HOLD};
+const REPORT=.84;
+let live=0,liveOn=false;                                                 // visitor's own press, in mm
+function stateAt(P){
+  const e=ss(1.36,1.62,P)*(1-ss(2.0,2.18,P));
+  const cut=ss(2.12,2.28,P)*(1-ss(5.02,5.26,P));
+  let s=0,tau=0;
+  if(P<3)s=TRAVEL*lin(2.32,2.92,P);
+  else if(P<4)s=lerp(lerp(TRAVEL,1.15,ss(3.02,3.18,P)),2.3,ss(3.3,3.46,P));
+  else if(P<4.9){tau=lin(4.24,4.86,P);s=lerp(lerp(2.3,1.45,ss(4.0,4.18,P)),2.3,lin(4.2,4.24+.08*.62,P))}
+  else s=lerp(2.3,0,ss(4.94,5.12,P));
+  if(P>5.12)s=live;
+  return {P,e,cut,s,tau,drop:ss(.86,1.36,P),ext:ss(3.4,3.66,P)*(1-ss(4.9,5.1,P)),sig:lin(3.68,3.9,P)};
+}
+const OFF={cap:37.5,upper:31.8,stem:21,spring:13,leaves:11,lower:0,plate:-7.4,pcb:-9.5};
+
+function applyMech(S){
+  const {e,s}=S;
+  for(const k in OFF)part[k].position.y=OFF[k]*e;
+  part.cap.position.y-=s;part.stem.position.y-=s;
+  poseSpring(8.4-s+1.6*e);
+  let g=solveLeaf(s-(OFF.stem-OFF.leaves)*e);
+  if(S.tau>.1)g=Math.max(g,bounce(S.tau));
+  poseLeaves(g);solder.visible=e<.002;
+  const c=S.cut,hidden=c>.995,z=c*9,op=1-ss(.35,.95,c);
+  for(const sh of [capS,upS,lowS,plS]){sh.front.position.z=z;sh.front.visible=!hidden;sh.cut.visible=c>.001;sh.front.castShadow=c<.6}
+  frontBits.position.z=z;frontBits.visible=!hidden;
+  for(const m of [capFront,F.dark,F.clear,F.plate]){m.opacity=op;const t=c>.001;if(m.transparent!==t){m.transparent=t;m.needsUpdate=true}}
+  return g;
+}
+
+/* camera: the subject is fitted into the free area of the page */
+let W=1,H=1,wide=true;
+const FRAME=new THREE.Color('#cbc3b3');
+const Vt=new THREE.Vector3();
+function applyCamera(P){
+  let i=0;while(i<poses.length-2&&P>poses[i+1][0])i++;
+  const a=poses[i],b=poses[i+1],t=ss(a[0],b[0],P),m=(x,y)=>lerp(x,y,t);
+  const az=m(a[2],b[2])*Math.PI/180,el=m(a[3],b[3])*Math.PI/180;
+  const w=Math.exp(m(Math.log(a[4]),Math.log(b[4]))),h=Math.exp(m(Math.log(a[5]),Math.log(b[5])));
+  Vt.set(...a[1].map((v,k)=>m(v,b[1][k])));
+  if(!wide&&P<1)Vt.x+=15*(1-ss(.12,.8,P));
+  const R=wide?{x:W*.39,y:10,w:W*.61,h:H-20}:{x:0,y:44,w:W,h:H*.56-44};
+  // close-ups are cropped to a framed macro view, so the text keeps clear ground
+  const c=ss(3.03,3.13,P)*(1-ss(3.5,3.6,P))+ss(4.04,4.14,P)*(1-ss(4.93,5.05,P));
+  const Q=wide?{x:Math.max(W*.42,500),y:84,r:44,b:44}:{x:14,y:60,r:14,b:H*.455};
+  R.x=lerp(R.x,Q.x,c);R.y=lerp(R.y,Q.y,c);R.w=lerp(R.w,W-Q.x-Q.r,c);R.h=lerp(R.h,H-Q.y-Q.b,c);
+  scene.background.set('#e5e1d8').lerp(FRAME,c);
+  canvas.style.clipPath=c>.001?`inset(${Q.y*c}px ${Q.r*c}px ${Q.b*c}px ${Q.x*c}px round ${16*c}px)`:'none';
+  const ppm=Math.min(R.w*.94/w,R.h*.96/h),d=H/(2*ppm*Math.tan(camera.fov*Math.PI/360));
+  camera.position.set(Vt.x+d*Math.sin(az)*Math.cos(el),Vt.y+d*Math.sin(el),Vt.z+d*Math.cos(az)*Math.cos(el));
+  camera.near=Math.max(1,d*.2);camera.far=d*4+300;
+  camera.lookAt(Vt);camera.updateMatrixWorld();
+  camera.setViewOffset(W,H,W/2-(R.x+R.w/2),H/2-(R.y+R.h/2),W,H);
+  return d;
+}
+const v=new THREE.Vector3();
+function placeLabels(P){
+  let last={0:-99,1:-99};
+  for(const l of labels){
+    const [a,b,c,d]=l.win,o=ss(a,b,P)*(1-ss(c,d,P));
+    l.e.style.opacity=o;l.e.style.visibility=o>0?'visible':'hidden';
+    if(o<=0)continue;
+    v.copy(l.p);l.g.localToWorld(v);v.project(camera);
+    const x=(v.x+1)/2*W;let y=(1-v.y)/2*H;
+    if(y<last[+!!l.left]+(l.win===wCt?36:22))y=last[+!!l.left]+(l.win===wCt?36:22);last[+!!l.left]=y;
+    l.e.style.transform=l.left?`translate(${x-6}px,${y}px) translate(-100%,-50%)`:`translate(${x+6}px,${y}px) translateY(-50%)`;
+  }
+}
+
+/* ------------------------------------------------------------------- charts */
+const NS='http://www.w3.org/2000/svg';
+const S=(svg,tag,at,txt)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(txt)e.textContent=txt;svg.append(e);return e};
+/* Force is worked out from this very model: spring preload and rate, plus the leaf being pushed aside. */
+const N=200,force=[],leafAt=[];
+for(let i=0;i<=N;i++)leafAt.push(solveLeaf(i/N*TRAVEL));
+for(let i=0;i<=N;i++){
+  const s=i/N*TRAVEL;let w=0,k=0;
+  for(let q=-6;q<=6;q++){const j=clamp(i+q,1,N-1),g=Math.max(0,leafAt[j]),dg=(leafAt[j+1]-leafAt[j-1])/(2*TRAVEL/N);w+=g*dg;k++}
+  force.push(.36+.085*s+1.02*w/k+.42*ss(3.9,4.03,s));
+}
+const contactTravel=leafAt.findIndex(g=>g<=0)/N*TRAVEL;
+const cv=$('#curve'),cx=s=>30+s/TRAVEL*284,cy=f=>122-f*112;
+let cLive,cDot;
+{
+  S(cv,'path',{class:'axis',d:'M30 6V122H322'});
+  S(cv,'text',{x:0,y:0,transform:'translate(16 96) rotate(-90)'},'Force');
+  for(const t of [0,2,4])S(cv,'text',{x:cx(t),y:141,'text-anchor':t?'middle':'start'},t+(t==4?' mm':''));
+  S(cv,'text',{x:cx(1),y:141,'text-anchor':'middle'},'Travel');
+  const x=cx(contactTravel);
+  S(cv,'path',{class:'mark',d:`M${x} 122V18`});S(cv,'text',{x:x+7,y:24},'Contact closes');
+  S(cv,'path',{class:'ghost',d:'M'+force.map((f,i)=>`${cx(i/N*TRAVEL).toFixed(1)} ${cy(f).toFixed(1)}`).join('L')});
+  cLive=S(cv,'path',{class:'live'});cDot=S(cv,'circle',{class:'dot',r:7});
+}
+function drawCurve(s){
+  const i=clamp(Math.round(s/TRAVEL*N),0,N);
+  cLive.setAttribute('d','M'+force.slice(0,i+1).map((f,k)=>`${cx(k/N*TRAVEL).toFixed(1)} ${cy(f).toFixed(1)}`).join('L'));
+  cDot.setAttribute('cx',cx(i/N*TRAVEL));cDot.setAttribute('cy',cy(force[i]));
+}
+const sc=$('#scope'),sx=t=>76+t*252;let sRaw,sRep,sHead,sK;
+const rawPts=(()=>{const o=[[0,0]];const go=(t,v)=>{o.push([t,o[o.length-1][1]],[t,v])};go(.1,1);for(const [a,b] of BOUNCE){go(a,0);go(b,1)}o.push([1,1]);return o})();
+const repPts=[[0,0],[REPORT,0],[REPORT,1],[1,1]];
+const trace=(pts,y,t=1)=>{let d='';let pv=pts[0];for(const p of pts){if(p[0]>t){d+=`L${sx(t)} ${y-pv[1]*32}`;break}d+=(d?'L':'M')+`${sx(p[0]).toFixed(1)} ${y-p[1]*32}`;pv=p}return d};
+{
+  S(sc,'text',{x:0,y:30},'Contact');S(sc,'text',{x:0,y:88},'Reported');
+  S(sc,'path',{class:'ghost',d:trace(rawPts,44)});S(sc,'path',{class:'ghost',d:trace(repPts,102)});
+  S(sc,'path',{class:'axis',d:'M76 114H328'});S(sc,'text',{x:328,y:128,'text-anchor':'end'},'Time');
+  sHead=S(sc,'path',{class:'mark'});sRaw=S(sc,'path',{class:'live'});sRep=S(sc,'path',{class:'live'});
+  sK=S(sc,'text',{x:sx(1)+5,y:76,style:`fill:${BLUE};font-weight:700;font-size:17px`},'K');
+}
+function drawScope(t){
+  sRaw.setAttribute('d',trace(rawPts,44,t));sRep.setAttribute('d',trace(repPts,102,t));
+  sHead.setAttribute('d',`M${sx(t)} 4V114`);sK.style.opacity=t>REPORT+.02?1:0;
+}
+
+/* ------------------------------------------------------------ page and frame */
+const secs=$$('section'),panels=$$('.panel'),nav=$('nav');
+const NAMES=['One key','Inside the switch','The press','Contact','Bounce','Press it yourself'];
+NAMES.forEach((n,i)=>{const b=document.createElement('button');b.type='button';b.textContent=i+1;b.title=n;b.setAttribute('aria-label',`Chapter ${i+1}: ${n}`);b.onclick=()=>goTo([0,1.75,2.32,3.24,4.24,5.6][i],true);nav.append(b)});
+let ratio=2,tops=[],Pnow=0,Pto=0,dirty=true,chap=-1;
+function measure(){
+  W=innerWidth;H=innerHeight;wide=!matchMedia('(max-width:759px),(max-aspect-ratio:21/20)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));renderer.setSize(W,H,false);
+  camera.aspect=W/H;tops=secs.map(s=>[s.offsetTop,s.offsetHeight]);tops[5][1]-=H;dirty=true;readScroll();
+}
+function readScroll(){const y=scrollY;let i=5;while(i&&y<tops[i][0])i--;Pto=i+clamp((y-tops[i][0])/tops[i][1],0,i==5?1:.9999)}
+function goTo(P,smooth){const i=Math.min(5,Math.floor(P));scrollTo({top:tops[i][0]+(P-i)*tops[i][1],behavior:smooth&&!reduced.matches&&Math.abs(P-Pto)<1.6?'smooth':'instant'})}
+/* with reduced motion the camera holds one still view per chapter; only the parts you scrub move */
+const still=P=>{const c=Math.floor(Math.min(P,5.99)),t=P-c;return [0,1.8,Math.max(2.3,P),t<.5?clamp(P,3.2,3.46):clamp(P,3.72,3.94),clamp(P,4.22,4.88),5.6][c]};
+
+const press={want:false,v:0,minHold:0,sent:0};
+function render(P){
+  const st=stateAt(P),d=applyCamera(P);applyMech(st);
+  board.visible=st.drop<.999;board.position.y=-34*st.drop;
+  const k=st.drop;scene.fog.near=d*lerp(3,.15,k**.6);scene.fog.far=d*lerp(6,.5,k**.6);
+  floorB.material.opacity=.34*(1-ss(.1,.6,k));
+  floorS.material.opacity=.3*ss(.75,1,k);floorS.position.y=-9-10.5*st.e;
+  const X=lerp(HALF,EXT,st.ext);clipP.constant=X;extSlab.visible=extEdge.visible=st.ext>.001;extEdge.position.x=X;
+  for(const [g,a,b] of [[diode,24,28],[chip,42.5,46.5]]){const q=ss(a,b,X);g.visible=q>.01;g.scale.setScalar(Math.max(.01,q))}
+  const LA=sigA.userData.len,LB=sigB.userData.len,gap=4.2,run=st.sig*(LA+gap+LB),fa=clamp(run/LA),fb=clamp((run-LA-gap)/LB);
+  const dr=(m,f)=>{m.visible=f>0;m.geometry.setDrawRange(0,Math.floor(f*m.userData.n)*18)};
+  const back=1-ss(4.9,5.02,P);dr(sigA,fa*back);dr(sigB,fb*back);
+  const onA=fa<1,onB=fb>0&&fb<1;sigHead.visible=st.sig>0&&(onA||onB)&&back>=1;
+  if(sigHead.visible){(onA?sigA:sigB).userData.path.getPointAt(onA?fa:fb,sigHead.position);sigHead.position.y=PT+.05}
+  scene.updateMatrixWorld();placeLabels(P);
+  const ci=Math.min(5,Math.floor(P));
+  panels.forEach((p,i)=>{const o=(i?ss(i+.05,i+.13,P):1)*(i<5?1-ss(i+.9,i+.97,P):1);p.style.opacity=o;p.style.visibility=o>.01?'visible':'hidden'});
+  if(ci!=chap){chap=ci;[...nav.children].forEach((b,i)=>i==ci?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'))}
+  if(ci==2)drawCurve(st.s);if(ci==4)drawScope(st.tau);
+  liveOn=P>5.26;
+  renderer.render(scene,camera);
+}
+let tRender=0,tPrev=0,slow=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.1,(t-tPrev)/1000||.016);tPrev=t;
+  if(reduced.matches){const q=still(Pto);if(q!==Pnow){Pnow=q;dirty=true}}
+  else if(Pnow!==Pto){Pnow=Math.abs(Pto-Pnow)<.0004?Pto:lerp(Pnow,Pto,1-Math.exp(-dt*8.5));dirty=true}
+  // the visitor's press: fast down, sprung return
+  if(!liveOn)press.want=false,press.minHold=0;
+  const down=press.want||t<press.minHold,to=down?TRAVEL:0;
+  if(live!==to){
+    const was=live;live=down?Math.min(TRAVEL,live+dt*(30+22*live)):Math.max(0,live-dt*(24+12*live));dirty=true;
+    if(was<2&&live>=2)click(1);if(was<TRAVEL&&live==TRAVEL)click(2);if(was>0&&live==0)click(3);
+  }
+  if(dirty){
+    dirty=false;render(Pnow);
+    // on a slow machine, step the resolution down rather than drop frames
+    slow=t-tRender<90&&t-tRender>26?slow+1:Math.max(0,slow-.5);tRender=t;
+    if(slow>24&&ratio>1){slow=0;ratio=Math.max(1,Math.min(ratio,devicePixelRatio||1)-.35);measure()}
+  }
+}
+addEventListener('scroll',readScroll,{passive:true});addEventListener('resize',measure);
+new ResizeObserver(measure).observe(document.documentElement);
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showFail()});
+
+/* -------------------------------------------------------------------- sound */
+let audio=null,soundOn=false;const sBtn=$('#sound');
+sBtn.onclick=()=>{
+  soundOn=!soundOn;sBtn.setAttribute('aria-pressed',soundOn);
+  if(soundOn){try{audio??=new (window.AudioContext||webkitAudioContext)();audio.resume();click(1)}catch(e){}}
+};
+function click(kind){ // 1 leaf snap, 2 bottom out, 3 return
+  if(!soundOn||!audio)return;
+  const T=audio.currentTime,o=audio.createGain();o.gain.value=[0,.35,.75,.4][kind];o.connect(audio.destination);
+  const len=.09,b=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/audio.sampleRate/[0,.0035,.011,.007][kind]);
+  const n=audio.createBufferSource();n.buffer=b;const f=audio.createBiquadFilter();f.type='bandpass';f.Q.value=.9;f.frequency.value=[0,4200,1250,2300][kind]*(.95+Math.random()*.1);
+  n.connect(f).connect(o);n.start(T);
+  const s=audio.createOscillator(),g=audio.createGain();s.frequency.setValueAtTime([0,2600,210,420][kind],T);s.frequency.exponentialRampToValueAtTime([0,1700,130,300][kind],T+.05);
+  g.gain.setValueAtTime([0,.08,.5,.16][kind],T);g.gain.exponentialRampToValueAtTime(.0001,T+[0,.018,.07,.04][kind]);s.connect(g).connect(o);s.start(T);s.stop(T+.1);
+}
+
+/* ------------------------------------------------------------------ pressing */
+const pBtn=$('#press');
+const hold=()=>{if(!liveOn)return;press.want=true;press.minHold=performance.now()+130;pBtn.classList.add('down')};
+const release=()=>{press.want=false;pBtn.classList.remove('down')};
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();
+const hits=e=>{if(!liveOn||e.target.closest?.('button'))return false;mp.set(e.clientX/W*2-1,1-e.clientY/H*2);ray.setFromCamera(mp,camera);return ray.intersectObjects([part.cap,part.upper,part.lower],true).some(h=>h.object.visible)};
+addEventListener('pointerdown',e=>{if(e.button==0&&(pBtn.contains(e.target)||hits(e)))hold()});
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',release);
+addEventListener('pointermove',e=>{if(e.pointerType=='mouse')document.documentElement.style.cursor=hits(e)?'pointer':''});
+let heldKey='';
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[1-6]$/.test(e.key)){nav.children[e.key-1].click();return}
+  if(e.target===pBtn&&(e.key==' '||e.key=='Enter')){if(!e.repeat){heldKey=e.code;hold()}return}
+  if(/^\p{L}$/u.test(e.key)&&liveOn){if(e.repeat)return;heldKey=e.code;capTex.userData.draw(e.key.toUpperCase());dirty=true;hold()}
+});
+addEventListener('keyup',e=>{if(e.code==heldKey){heldKey='';release()}});
+
+window.oneKeystroke={goTo,jump(P){goTo(P);readScroll();Pnow=Pto;dirty=true},hold,release,get state(){return {P:Pnow,travel:live,contactTravel,info:renderer.info.render}},solveLeaf,stateAt};
+history.scrollRestoration='manual';
+measure();Pnow=Pto;requestAnimationFrame(frame);
+</script>
+</body>
+</html>

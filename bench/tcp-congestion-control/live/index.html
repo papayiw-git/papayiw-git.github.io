@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<!--
+Decision log (choices the brief left open)
+
+1. Engine time is measured in RTTs (the base RTT, excluding queueing delay), because the brief gives bandwidth in packets per RTT.
+   The RTT setting (ms) therefore controls how long 1 RTT lasts on screen: at ×1 the display runs 15 times slower than real time
+   (RTT 100 ms = 1.5 seconds on screen). setTimeScale(s) multiplies this speed.
+2. events[].simTime is in RTTs, matching the chart's x axis. simTimeMs (simulated milliseconds) is added as an extra.
+3. The initial ssthresh is always 64. Some "Try it" buttons start from another value and say so in the narration. reset() goes back
+   to 64 and leaves the sliders alone.
+4. ssthresh = max(cwnd/2, 2) uses cwnd as the brief asks (RFC 5681 uses FlightSize) and keeps fractions; the display rounds to
+   1 decimal place. The sender may send floor(cwnd) segments.
+5. This is true Reno, not NewReno: the first new ACK ends fast recovery immediately, so losing several segments from one window
+   often ends in a timeout.
+6. After a timeout the sender resends from the first unacknowledged segment (go-back-N). If the receiver already has a segment, its
+   ACK is flagged as reporting a duplicate (in the style of DSACK, RFC 2883), and the sender does not count it as a duplicate ACK.
+   This avoids spurious fast retransmits.
+7. RTO = SRTT + 4·RTTVAR as in RFC 6298, but with a 3 RTT minimum instead of 1 second so timeouts show up quickly. It doubles on
+   consecutive timeouts (up to 4×) and is capped at 1.5·SRTT + 2 RTT to keep waits short. When bandwidth or queue size changes,
+   SRTT is limited to the maximum possible on the new network.
+8. "Cut the link" breaks the router-receiver hop in both directions and restores it as soon as a timeout fires, so it always
+   produces a timeout whatever the settings.
+9. Pressing "Drop next packet" again before a packet reaches the router counts once (there is only one "next").
+10. Queue size counts only waiting packets, not the one the router is currently sending.
+-->
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the Internet Slows Down: Hands-On TCP Congestion Control</title>
+
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f7f9; --paper:#fff; --ink:#17293b; --muted:#506477; --line:#d5dfe7; --soft:#edf2f6;
+  --data:#1f62c4; --ack:#17804e; --loss:#c92a2a; --dup:#b4520a;
+  --ss:#fcf0c8; --ca:#e8e6f8; --fr:#fcdcc6;
+  --font:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--font);font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:16px 0 12px;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:baseline}
+h1{font-size:27px;line-height:1.35;margin:0;font-weight:700}
+header p{margin:0;color:var(--muted);max-width:62em}
+h2,h3{line-height:1.45;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #b9c7d3;background:#fff;border-radius:8px;padding:7px 14px;min-height:42px;line-height:1.35;transition:background .15s,border-color .15s}
+button:hover{background:var(--soft);border-color:#8ea2b3}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #7fb0f5;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 350px;grid-template-areas:"stage side" "vars side" "chart side";background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;scroll-margin-top:8px}
+.stage{grid-area:stage;padding:10px 16px 6px}
+.vars{grid-area:vars}
+.chart{grid-area:chart;padding:10px 16px 12px}
+.side{grid-area:side;border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+canvas{display:block;width:100%}
+#stage{height:222px}
+#chart{height:226px;touch-action:pan-y;cursor:crosshair}
+.key{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--muted);margin:0;padding:0;list-style:none}
+.key li{display:flex;align-items:center;gap:6px}
+.key i{width:18px;height:11px;border-radius:3px;display:block;flex:none}
+
+.vars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.85fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr);border-block:1px solid var(--line);background:#fafcfd;margin:0}
+.vars>div{padding:7px 12px;border-left:1px solid var(--line);min-width:0}
+.vars>div:first-child{border-left:0;padding-left:16px}
+.vars dt{font-size:13.5px;color:var(--muted);line-height:1.4;white-space:nowrap}
+.vars dd{margin:0;font-size:20px;font-weight:700;line-height:1.4;white-space:nowrap}
+#vCwnd{color:var(--data)}
+#vState{font-size:15px;line-height:1.87}
+#vState span{padding:2px 9px;border-radius:6px}
+.pips{display:flex;gap:5px;align-items:center;height:28px;font-size:16px}
+.pips b{width:13px;height:13px;border-radius:50%;border:2px solid var(--ack);background:#fff}
+.pips b.on{background:var(--ack)}
+.pips span{font-size:14px;color:var(--muted)}
+.rto{height:9px;margin-top:10px;background:#e2e9ef;border-radius:5px;overflow:hidden}
+.rto i{display:block;height:100%;background:var(--ink);transform-origin:left;width:100%}
+.rto i.low{background:var(--loss)}
+
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.5;text-wrap:balance}
+.phases li{border-radius:8px;padding:5px 10px;border:2px solid transparent;color:#38495a}
+.phases b{color:var(--ink);display:block}
+.phases li.on{border-color:var(--ink)}
+.p-ss{background:var(--ss)}.p-ca{background:var(--ca)}.p-fr{background:var(--fr)}
+
+.block{padding:13px 16px}
+.block+.block{border-top:1px solid var(--line)}
+.acts{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
+.acts .loss{font-size:15.5px;background:var(--loss);border-color:var(--loss);color:#fff;font-weight:700;min-height:52px;padding:6px 8px}
+.acts .loss:hover{background:#a81f1f}
+.acts .loss.armed{background:#fff;color:var(--loss)}
+.run{display:grid;grid-template-columns:1.15fr 1.25fr 1fr;gap:8px;margin-top:8px}
+.run button{padding:6px 4px;font-size:15px}
+.speed{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:14.5px}
+.speed button{min-height:32px;padding:2px 10px;font-size:14.5px}
+.speed span:first-child{margin-right:auto}
+.slow{font-size:13px;color:var(--muted);margin:5px 0 0;line-height:1.5}
+.sl{display:grid;grid-template-columns:1fr auto;font-size:15px;line-height:1.5}
+.sl+.sl{margin-top:5px}
+.sl output{font-weight:700}
+input[type=range]{grid-column:1/-1;width:100%;margin:0;height:26px;accent-color:var(--data);cursor:pointer}
+.story{flex:1 1 0;min-height:200px;display:flex;flex-direction:column;overflow:hidden}
+.story h2{font-size:16px;margin:0 0 4px}
+#now{margin:0;padding:9px 12px;background:var(--soft);border-radius:8px;border-left:0;font-size:16px;line-height:1.6;min-height:70px}
+#now.k-loss{background:#fdeaea}#now.k-dup{background:var(--fr)}#now.k-ok{background:#e2f3ea}
+#log{list-style:none;margin:8px 0 0;padding:0;overflow-y:auto;flex:1;min-height:0;font-size:14.5px;line-height:1.55;overscroll-behavior:auto}
+#log li{display:grid;grid-template-columns:52px 1fr;gap:6px;padding:4px 0;border-top:1px solid var(--soft);color:#3c4f61}
+#log time{color:var(--muted);font-size:13px;line-height:1.75}
+
+.lessons{max-width:1080px;margin:0 auto;padding:44px 20px 0}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 52px;padding:34px 0;border-top:1px solid var(--line);align-items:start}
+.lesson:first-child{border-top:0;padding-top:0}
+.lesson h2,.quiz h2{font-size:23px;margin:0 0 8px}
+.lesson p{margin:0 0 12px;max-width:34em}
+.try{background:var(--data);border-color:var(--data);color:#fff;font-weight:700}
+.try:hover{background:#174d9d;border-color:#174d9d}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.demo{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.demo h3{font-size:16.5px;margin:0 0 8px}
+.demo .note{font-size:14.5px;color:var(--muted);margin:10px 0 0;max-width:none}
+.bar{margin-top:9px;font-size:15px}
+.bar div{display:flex;justify-content:space-between;gap:10px}
+.bar .t{height:16px;border-radius:5px;background:#e2e9ef;overflow:hidden;display:block;margin-top:2px}
+.bar .t i{display:block;height:100%;transform-origin:left;transition:transform .2s}
+.aimd{display:grid;grid-template-columns:minmax(0,280px) 1fr;gap:16px;align-items:start}
+#aimd{aspect-ratio:1;cursor:crosshair}
+.aimd .btns{flex-direction:column;align-items:stretch}
+.share{font-size:15px;margin:0 0 8px}
+.share b{display:block;font-size:19px}
+#cmp{height:210px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}
+th,td{text-align:left;padding:5px 8px 5px 0;border-top:1px solid var(--line);vertical-align:top;font-weight:400}
+thead th{font-weight:700;border-top:0}
+
+.quiz{border-top:1px solid var(--line);padding:34px 0 20px}
+.quiz .score{color:var(--muted);margin:0 0 16px}
+#quiz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+fieldset{border:1px solid var(--line);background:var(--paper);border-radius:12px;margin:0;padding:16px 18px;min-width:0}
+legend{float:left;width:100%;padding:0;margin-bottom:10px;font-weight:700;line-height:1.55}
+.opt{display:block;clear:both;width:100%;text-align:left;margin-top:7px;padding:8px 12px}
+.opt.right{background:#e2f3ea;border-color:var(--ack)}
+.opt.wrong{background:#fdeaea;border-color:var(--loss)}
+.fb{margin:11px 0 0;font-size:15.5px}
+.fb b.y{color:var(--ack)}.fb b.n{color:var(--loss)}
+footer{color:var(--muted);font-size:14.5px;border-top:1px solid var(--line);padding:18px 0 40px;margin-top:22px}
+
+@media (max-width:1020px){
+  .lab{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "vars" "side" "chart"}
+  .side{display:contents}
+  .lab{display:flex;flex-direction:column}
+  .stage{order:1}.vars{order:2}.b-act{order:3}.story{order:4;flex:none;min-height:0}.chart{order:5}.b-set{order:6}
+  .chart,.story,.b-set{border-top:1px solid var(--line)}
+  #log{max-height:150px;flex:none}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .wrap{padding:0 10px}
+  header{padding:12px 4px 10px}
+  h1{font-size:23px}
+  header p{font-size:15px;line-height:1.55}
+  .stage,.chart{padding-inline:10px}
+  .block{padding:11px 12px}
+  #stage{height:186px}#chart{height:220px}
+  .key{gap:0 12px;font-size:13.5px}
+  .vars{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr)}
+  .vars>div{padding:4px 8px}
+  .vars>div:nth-child(4){border-left:0}
+  .vars>div:nth-child(1),.vars>div:nth-child(4){padding-left:12px}
+  .vars>div:nth-child(n+4){border-top:1px solid var(--line)}
+  .vars dd{font-size:18px}
+  #vState{font-size:14px;line-height:1.85}#vState span{padding:2px 6px}
+  .phases{grid-template-columns:1fr;gap:5px}
+  .speed button{min-height:40px}
+  input[type=range]{height:34px}
+  .lessons{padding:30px 14px 0}
+  .lesson{grid-template-columns:minmax(0,1fr);padding:26px 0}
+  .lesson h2,.quiz h2{font-size:21px}
+  .demo{padding:14px}
+  .aimd{grid-template-columns:minmax(0,1fr)}
+  td+td{white-space:nowrap}
+  #aimd{max-width:300px;margin:auto}
+  #quiz{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Why the internet slows down</h1>
+  <p>Lose some data and watch how TCP Reno backs off, then speeds up again, to keep the network from clogging.</p>
+</header>
+
+<main>
+<section class="lab" id="lab" aria-label="TCP Reno lab">
+  <div class="stage">
+    <canvas id="stage" role="img" aria-label="Simulation: segments travel from the sender through the router queue to the receiver, and ACKs travel back"></canvas>
+    <ul class="key">
+      <li><i style="background:var(--data)"></i>data segment</li>
+      <li><i style="background:#0d2f66;box-shadow:inset 0 0 0 2px #8fb9f7"></i>resent segment</li>
+      <li><i style="background:var(--ack)"></i>ACK (next number expected)</li>
+      <li><i style="background:#fff;border:2px solid var(--ack)"></i>duplicate ACK</li>
+      <li><i style="background:var(--loss)"></i>lost</li>
+    </ul>
+  </div>
+
+  <dl class="vars">
+    <div><dt>cwnd</dt><dd id="vCwnd">1</dd></div>
+    <div><dt>ssthresh</dt><dd id="vSs">64</dd></div>
+    <div><dt>phase</dt><dd id="vState"><span class="p-ss">slow start</span></dd></div>
+    <div><dt>in flight</dt><dd id="vFl">0</dd></div>
+    <div><dt>dup ACKs</dt><dd class="pips" id="vDup"><b></b><b></b><b></b><span></span></dd></div>
+    <div><dt id="vRtoL">time to timeout</dt><dd><div class="rto"><i id="vRto"></i></div></dd></div>
+  </dl>
+
+  <div class="chart">
+    <canvas id="chart" tabindex="0" role="img" aria-label="Chart of cwnd and ssthresh over time, in RTTs"></canvas>
+    <ul class="phases" id="phases">
+      <li class="p-ss" data-s="slow-start"><b>slow start</b>cwnd +1 per new ACK (doubles each RTT)</li>
+      <li class="p-ca" data-s="congestion-avoidance"><b>congestion avoidance</b>+1/cwnd per new&nbsp;ACK (+1&nbsp;each&nbsp;RTT)</li>
+      <li class="p-fr" data-s="fast-recovery"><b>fast recovery</b>cwnd +1 per duplicate ACK until a new ACK arrives</li>
+    </ul>
+  </div>
+
+  <div class="side">
+    <div class="block b-act">
+      <div class="acts">
+        <button class="loss" id="bDrop">Drop next packet</button>
+        <button class="loss" id="bCut">Cut the link</button>
+      </div>
+      <div class="run">
+        <button id="bPlay">Pause</button>
+        <button id="bStep">Step 1 RTT</button>
+        <button id="bReset">Restart</button>
+      </div>
+      <div class="speed" id="speed" role="group" aria-label="Playback speed"><span>Speed</span>
+        <button data-v="0.5">×0.5</button><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="5">×5</button></div>
+      <p class="slow" id="slow"></p>
+    </div>
+    <div class="block b-set">
+      <label class="sl">RTT <output id="oRtt"></output><input type="range" id="rRtt" min="20" max="400" step="10"></label>
+      <label class="sl">Bottleneck bandwidth  <output id="oBw"></output><input type="range" id="rBw" min="1" max="50" step="1"></label>
+      <label class="sl">Router queue size  <output id="oQ"></output><input type="range" id="rQ" min="2" max="40" step="1"></label>
+    </div>
+    <div class="block story">
+      <h2>What’s happening</h2>
+      <p id="now" aria-live="polite"></p>
+      <ol id="log" tabindex="0" aria-label="Earlier events"></ol>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+
+<div class="lessons">
+  <section class="lesson">
+    <div>
+      <h2>Why congestion control exists</h2>
+      <p>A router can only send as fast as its bandwidth allows. Anything extra waits in a queue, and once the queue is full, newly arriving packets are dropped. If senders refuse to slow down, part of the capacity is wasted on resending the same data.</p>
+      <p>The sender can’t see the queue directly, so it relies on ACKs and losses to judge how much the network can take.</p>
+      <button class="try" id="t1">Try it: speed up until the queue overflows</button>
+    </div>
+    <div class="demo">
+      <h3>What if the sender keeps a fixed window and never backs off?</h3>
+      <label class="sl">Send window  <output id="oW"></output><input type="range" id="rW" min="2" max="60" value="14"></label>
+      <div class="bar"><div><span>New data delivered</span><b id="w1"></b></div><span class="t"><i id="w1b" style="background:var(--data)"></i></span></div>
+      <div class="bar"><div><span>Segments dropped</span><b id="w2"></b></div><span class="t"><i id="w2b" style="background:var(--loss)"></i></span></div>
+      <p class="note" id="wNote"></p>
+    </div>
+  </section>
+
+  <section class="lesson">
+    <div>
+      <h2>Why halving, then creeping back up (AIMD) is fair</h2>
+      <p>On the way up, everyone gains the same amount, so the gap stays the same. On the way down, whoever uses more gives up more, so the gap halves every time the network fills up.</p>
+      <p>Repeat this and two senders converge on an equal share without ever talking to each other.</p>
+      <button class="try" id="t2">Try it: one sender’s sawtooth</button>
+    </div>
+    <div class="demo">
+      <h3>Senders A and B share one link</h3>
+      <div class="aimd">
+        <canvas id="aimd" role="img" aria-label="Chart of A’s and B’s sending rates. Tap to choose a starting point."></canvas>
+        <div>
+          <p class="share">A : B split<b id="share"></b></p>
+          <div class="btns">
+            <button id="aM">Halve (AIMD)</button>
+            <button id="aA">Subtract (AIAD)</button>
+            <button id="aS">Swap start</button>
+          </div>
+        </div>
+      </div>
+      <p class="note" id="aNote">Tap the chart to choose your own starting point.</p>
+    </div>
+  </section>
+
+  <section class="lesson">
+    <div>
+      <h2>How a timeout differs from 3 duplicate ACKs</h2>
+      <p>Duplicate ACKs mean that later segments are still getting through. The network is working, so the sender only halves its rate and carries on.</p>
+      <p>A timeout means silence. The sender has nothing left to judge by, so it falls back to cwnd = 1 and starts over in slow start.</p>
+      <div class="btns">
+        <button class="try" id="t3">Try it: 3 duplicate ACKs</button>
+        <button class="try" id="t4">Try it: timeout</button>
+      </div>
+    </div>
+    <div class="demo">
+      <h3>Same starting point, different damage</h3>
+      <canvas id="cmp" role="img" aria-label="Chart comparing cwnd after 3 duplicate ACKs and after a timeout"></canvas>
+      <table><thead><tr><th></th><th style="color:var(--dup)">3 duplicate ACKs</th><th style="color:var(--loss)">timeout</th></tr></thead><tbody id="cmpT"></tbody></table>
+    </div>
+  </section>
+
+  <section class="quiz">
+    <h2>Test yourself</h2>
+    <p class="score" id="score" aria-live="polite"></p>
+    <div id="quiz"></div>
+  </section>
+  <footer>This model simplifies real TCP: all segments are the same size, the receiver ACKs every one, and the minimum timeout is 3 RTT so results show up quickly (RFC 6298 recommends at least 1 second).</footer>
+</div>
+
+<script id="engine">
+"use strict";
+/* ---------- TCP Reno engine: discrete-event, time measured in RTTs ---------- */
+class RenoSim {
+  constructor(o) {
+    o = o || {};
+    this.bw = o.bw || 16; this.cap = o.queue || 12;
+    this.fixed = o.fixedWindow || 0;             // >0 = sender without congestion control (used in lesson 1)
+    this.notify = o.notify || function () {};
+    this.t = 0; this.heap = []; this.uid = 0;
+    // Sender
+    this.cwnd = 1; this.ssthresh = o.ssthresh || 64; this.state = "slow-start";
+    this.una = 1; this.nxt = 1; this.max = 1; this.dup = 0;
+    this.srtt = 0; this.rttvar = 0; this.rto = 3; this.backoff = 1; this.deadline = null;
+    this.sentAt = new Map(); this.nicFree = 0;
+    // Network and receiver
+    this.q = []; this.srv = null; this.cut = false; this.armed = false;
+    this.expect = 1; this.ooo = new Set(); this.wire = new Set();
+    // Records
+    this.events = []; this.samples = []; this.drops = []; this.sent = 0; this.dropped = 0;
+    this.sample(); this.trySend();
+  }
+  /* --- priority queue --- */
+  at(t, type, p) {
+    const h = this.heap, e = { t, id: this.uid++, type, p }; let i = h.push(e) - 1;
+    while (i) { const j = (i - 1) >> 1; if (this.less(h[j], e)) break; h[i] = h[j]; i = j; }
+    h[i] = e;
+  }
+  less(a, b) { return a.t < b.t || (a.t === b.t && a.id < b.id); }
+  pop() {
+    const h = this.heap, top = h[0], e = h.pop();
+    if (h.length) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1; if (c >= h.length) break;
+        if (c + 1 < h.length && this.less(h[c + 1], h[c])) c++;
+        if (this.less(e, h[c])) break; h[i] = h[c]; i = c;
+      }
+      h[i] = e;
+    }
+    return top;
+  }
+  run(until, stop) {
+    for (;;) {
+      if (stop && stop(this)) return;
+      const he = this.heap.length ? this.heap[0].t : Infinity;
+      const dl = this.deadline === null ? Infinity : this.deadline;
+      const n = Math.min(he, dl);
+      if (n > until) break;
+      this.t = Math.max(this.t, n);
+      if (dl < he) this.onTimeout();
+      else { const e = this.pop(); if (!e.p.dead) this[e.type](e.p); }
+    }
+    this.t = until;
+  }
+  sample() {
+    this.samples.push({ t: this.t, c: this.cwnd, s: this.ssthresh, st: this.state });
+    if (this.samples.length > 40000) this.samples.splice(0, 10000);
+  }
+  /* --- sender --- */
+  get flight() { return this.nxt - this.una; }
+  trySend() {
+    while (this.nxt < this.una + Math.floor(this.cwnd + 1e-9)) this.send(this.nxt++);
+  }
+  send(seq) {
+    const retx = seq < this.max;
+    if (!retx) this.max = seq + 1;
+    const t0 = Math.max(this.t, this.nicFree);
+    this.nicFree = t0 + 1 / Math.max(4 * this.bw, 40);   // the sender's link is 4 times faster than the bottleneck
+    const p = { kind: "data", seq, retx, leg: 1, t0, dur: 0.25 };
+    if (retx) this.sentAt.delete(seq); else this.sentAt.set(seq, t0);   // Karn: never measure RTT from a resent segment
+    this.sent++; this.wire.add(p); this.at(t0 + 0.25, "atRouter", p);
+    if (this.deadline === null) this.armTimer();
+  }
+  armTimer() { this.timerFrom = this.t; this.deadline = this.t + this.rto * this.backoff; }
+  record(type, cb, sb, extra) {
+    const e = { type, cwndBefore: cb, cwndAfter: this.cwnd, ssthreshBefore: sb, ssthreshAfter: this.ssthresh, simTime: this.t };
+    this.events.push(e); this.sample(); this.notify(type, Object.assign({}, extra, e));
+  }
+  atSender(a) {
+    this.wire.delete(a);
+    const cb = this.cwnd, sb = this.ssthresh;
+    if (a.seq > this.una) {                                // new ACK
+      const ts = this.sentAt.get(a.seq - 1);
+      if (ts !== undefined) {
+        const r = this.t - ts;
+        if (!this.srtt) { this.srtt = r; this.rttvar = r / 2; }
+        else { this.rttvar += (Math.abs(this.srtt - r) - this.rttvar) / 4; this.srtt += (r - this.srtt) / 8; }
+        this.rto = Math.max(3, Math.min(this.srtt + Math.max(1, 4 * this.rttvar), 1.5 * this.srtt + 2));
+      }
+      for (let s = this.una; s < a.seq; s++) this.sentAt.delete(s);
+      this.una = a.seq; this.nxt = Math.max(this.nxt, this.una);
+      this.dup = 0; this.backoff = 1; this.deadline = null;
+      if (this.fixed) this.cwnd = Math.min(this.fixed, this.cwnd + 1 / this.cwnd);   // grow gradually to the set value, then never back off
+      else if (this.state === "fast-recovery") {
+        this.cwnd = this.ssthresh; this.state = "congestion-avoidance";
+        this.record("recovered", cb, sb, { ack: a.seq });
+      } else {
+        this.cwnd += this.cwnd < this.ssthresh ? 1 : 1 / this.cwnd;
+        const st = this.cwnd < this.ssthresh ? "slow-start" : "congestion-avoidance";
+        const crossed = st !== this.state; this.state = st; this.sample();
+        if (crossed) this.notify("toCA", { cwnd: this.cwnd, ssthresh: this.ssthresh });
+      }
+      if (this.flight > 0) this.armTimer();
+      this.trySend();
+    } else if (a.seq === this.una && this.flight > 0 && !a.dsack) {   // duplicate ACK
+      this.dup++;
+      if (this.fixed) { if (this.dup === 3) { this.send(this.una); this.armTimer(); } }
+      else if (this.state === "fast-recovery") { this.cwnd += 1; this.sample(); this.trySend(); }
+      else if (this.dup === 3) {
+        this.ssthresh = Math.max(this.cwnd / 2, 2);
+        this.cwnd = this.ssthresh + 3; this.state = "fast-recovery";
+        this.send(this.una); this.armTimer();
+        this.record("dupack3", cb, sb, { seq: this.una });
+        this.trySend();
+      }
+    }
+  }
+  onTimeout() {
+    const cb = this.cwnd, sb = this.ssthresh, waited = this.t - this.timerFrom, wasCut = this.cut;
+    this.backoff = Math.min(this.backoff * 2, 4); this.dup = 0; this.deadline = null;
+    this.nxt = this.una; this.cut = false;                 // the link comes back when the timeout fires
+    if (!this.fixed) {
+      this.ssthresh = Math.max(this.cwnd / 2, 2); this.cwnd = 1; this.state = "slow-start";
+      this.record("timeout", cb, sb, { seq: this.una, waited, wasCut });
+    }
+    this.trySend();
+  }
+  /* --- router --- */
+  lose(p, cause) {
+    p.dead = true; this.wire.delete(p); this.dropped++;
+    this.drops.push({ t: this.t, cause }); if (this.drops.length > 4000) this.drops.splice(0, 1000);
+    this.notify("drop", { p, cause, cap: this.cap });
+  }
+  atRouter(p) {
+    this.wire.delete(p);
+    if (this.armed) { this.armed = false; this.lose(p, "forced"); }
+    else if (!this.srv) this.serve(p);
+    else if (this.q.length < this.cap) this.q.push(p);
+    else this.lose(p, "queue");
+  }
+  serve(p) { this.srv = p; p.leg = 0; this.at(this.t + 1 / this.bw, "depart", p); }
+  depart(p) {
+    p.leg = 2; p.t0 = this.t; this.wire.add(p); this.srv = null;
+    if (this.cut) this.at(this.t + 0.125, "atCut", p); else this.at(this.t + 0.25, "atReceiver", p);
+    if (this.q.length) this.serve(this.q.shift());
+  }
+  atCut(p) { this.lose(p, "cut"); }
+  /* --- receiver: cumulative ACKs, keeps out-of-order segments --- */
+  atReceiver(p) {
+    this.wire.delete(p);
+    const old = this.expect, have = p.seq < old || this.ooo.has(p.seq);
+    if (!have) { this.ooo.add(p.seq); while (this.ooo.delete(this.expect)) this.expect++; }
+    const a = { kind: "ack", seq: this.expect, isDup: this.expect === old, dsack: have, t0: this.t, dur: 0.5 };
+    this.wire.add(a); this.at(this.t + 0.5, "atSender", a);
+  }
+  /* --- user commands --- */
+  dropNext() { this.armed = true; }
+  cutLink() {
+    if (this.cut) return false;
+    this.cut = true;
+    for (const p of [...this.wire])
+      if (p.leg === 2 || (p.kind === "ack" && this.t - p.t0 < 0.25)) this.lose(p, "cut");
+    return true;
+  }
+  setQueue(n) { this.cap = n; while (this.q.length > n) this.lose(this.q.pop(), "queue"); this.capRto(); }
+  setBandwidth(b) { this.bw = b; this.capRto(); }
+  capRto() {   // the remembered RTT must not exceed the maximum possible on the new network
+    this.srtt = Math.min(this.srtt, 1 + (this.cap + 2) / this.bw);
+    this.rto = Math.min(this.rto, Math.max(3, 1.5 * this.srtt + 2));
+    if (this.deadline !== null) this.deadline = Math.min(this.deadline, this.t + this.rto * this.backoff);
+  }
+}
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const C = { ink: "#17293b", muted: "#506477", line: "#d5dfe7", data: "#1f62c4", ack: "#17804e", loss: "#c92a2a", dup: "#b4520a", re: "#0d2f66",
+  band: { "slow-start": "#fcf0c8", "congestion-avoidance": "#e8e6f8", "fast-recovery": "#fcdcc6" } };
+const FONT = getComputedStyle(document.documentElement).getPropertyValue("--font");
+const NAME = { "slow-start": ["slow start", "p-ss"], "congestion-avoidance": ["congestion avoidance", "p-ca"], "fast-recovery": ["fast recovery", "p-fr"] };
+const fmt = x => String(Math.round(x * 10) / 10);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const SLOW = 15;   // at ×1 the display runs 15 times slower than real time
+
+/* ---------- app state ---------- */
+const app = { rtt: 100, bw: 16, queue: 12, scale: 1, paused: false, stopAt: null, ms: 0 };
+let sim, log = [], logDirty = true, falling = [];
+
+function newSim(ssthresh) {
+  log = []; falling = []; app.ms = 0; app.stopAt = null; app.paused = false; yTop = 0;
+  sim = new RenoSim({ bw: app.bw, queue: app.queue, ssthresh, notify: onSim });
+}
+function say(text, kind, tag) {
+  log.unshift({ t: sim ? sim.t : 0, text, kind: kind || "", tag });
+  if (log.length > 40) log.pop();
+  logDirty = true;
+}
+function change(a, b) { a = fmt(a); b = fmt(b); return a === b ? `ssthresh stays at ${b}` : `ssthresh ${+b < +a ? "drops" : "rises"} from ${a} to ${b}`; }
+function onSim(type, d) {
+  if (type === "drop") {
+    falling.push({ p: d.p, cause: d.cause, at: performance.now(), prog: clamp((sim.t - d.p.t0) / (d.p.dur || .25), 0, 1) });
+    if (falling.length > 50) falling.shift();
+    if (d.cause === "forced") say(`The router dropped segment ${d.p.seq}, as you asked. ${sim.expect <= d.p.seq ? "Each later segment that arrives makes the receiver repeat its ACK for the missing one." : "The receiver already has it, so its ACKs carry on as before."}`, "loss");
+    else if (d.cause === "queue") {
+      const last = log[0];
+      if (last && last.tag === "q") {
+        last.n++; last.seqs.push(d.p.seq); logDirty = true;
+        last.text = `Queue full (${d.cap} slots). The router has dropped ${last.n} segments so far (${last.n > 4 ? "latest: " : ""}${last.seqs.slice(-4).join(", ")}).`;
+      } else { say(`Queue full (${d.cap} slots), so the router dropped segment ${d.p.seq} by itself. Nobody told it to.`, "loss", "q"); log[0].n = 1; log[0].seqs = [d.p.seq]; }
+    }
+  } else if (type === "dupack3") {
+    say(`3 duplicate ACKs: ${change(d.ssthreshBefore, d.ssthreshAfter)} (half of cwnd ${fmt(d.cwndBefore)}) and cwnd is set to ${fmt(d.cwndAfter)}. Segment ${d.seq} is resent at once, without waiting for a timeout.`, "dup");
+  } else if (type === "recovered") {
+    say(`New ACK (${d.ack}): the resent segment got through, so fast recovery ends. cwnd goes from ${fmt(d.cwndBefore)} back to ${fmt(d.cwndAfter)}, equal to ssthresh.`, "ok");
+  } else if (type === "timeout") {
+    say(`No new ACK for ${fmt(d.waited)} RTT: timeout. ${change(d.ssthreshBefore, d.ssthreshAfter)}, cwnd goes from ${fmt(d.cwndBefore)} to 1, and slow start begins again from segment ${d.seq}.${d.wasCut ? " The link is back up." : ""}`, "loss");
+  } else if (type === "toCA") {
+    say(`cwnd has reached ${fmt(d.cwnd)} and is no longer below ssthresh (${fmt(d.ssthresh)}), so the sender switches to congestion avoidance and adds about 1 per RTT.`);
+  }
+}
+
+/* ---------- commands: the UI and benchControl share the same set ---------- */
+const num = (v, a, b, old) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : old; };
+const cmd = {
+  dropNext() {
+    if (sim.armed) return;
+    sim.dropNext();
+    say(sim.cwnd < 4 ? `The next segment to reach the router will be dropped. cwnd is only ${fmt(sim.cwnd)}, so there may not be 3 duplicate ACKs and this may end in a timeout.`
+      : `The next segment to reach the router will be dropped. Watch how many duplicate ACKs the sender gets.`);
+  },
+  cutLink() {
+    if (sim.cutLink()) say(`The link between router and receiver is down. All data and ACKs on it are lost. The sender will wait until its timer expires (about ${fmt(sim.rto * sim.backoff)} RTT after the last new ACK).`, "loss");
+  },
+  setRtt(v) { app.rtt = num(v, 20, 400, app.rtt); sync(); },
+  setBandwidth(v) { app.bw = num(v, 1, 50, app.bw); sim.setBandwidth(app.bw); sync(); },
+  setQueue(v) { app.queue = Math.round(num(v, 2, 40, app.queue)); sim.setQueue(app.queue); sync(); },
+  setTimeScale(v) { app.scale = num(v, 0.05, 200, app.scale); sync(); },
+  reset() { newSim(64); say("New connection: cwnd = 1, ssthresh = 64. In slow start, every new ACK adds 1 to cwnd."); sync(); },
+  play() { app.paused = false; app.stopAt = null; sync(); },
+  pause() { app.paused = true; app.stopAt = null; sync(); },
+  step() { app.stopAt = (app.stopAt === null ? sim.t : app.stopAt) + 1; app.paused = false; sync(); }
+};
+window.benchControl = cmd;
+window.benchProbe = () => ({ cwnd: sim.cwnd, ssthresh: sim.ssthresh, state: sim.state,
+  events: sim.events.map(e => Object.assign({}, e)),
+  simTime: sim.t, inFlight: sim.flight, dupAcks: sim.dup, queueLength: sim.q.length, dropped: sim.dropped, linkCut: sim.cut,
+  rtt: app.rtt, bandwidth: sim.bw, queue: sim.cap, timeScale: app.scale, paused: app.paused });
+
+function sync() {
+  $("rRtt").value = app.rtt; $("oRtt").value = fmt(app.rtt) + " ms";
+  $("rBw").value = app.bw; $("oBw").value = fmt(app.bw) + " packets/RTT";
+  $("rQ").value = app.queue; $("oQ").value = app.queue + " packets";
+  $("bPlay").textContent = app.paused ? "Resume" : "Pause";
+  for (const b of $("speed").querySelectorAll("button")) b.setAttribute("aria-pressed", +b.dataset.v === app.scale);
+  const f = SLOW / app.scale;
+  $("slow").textContent = `1 RTT = ${Math.round(app.rtt * f / 10) / 100} s on screen (${f >= 1 ? fmt(f) + "× slower" : fmt(1 / f) + "× faster"} than real time)`;
+}
+$("bDrop").onclick = cmd.dropNext; $("bCut").onclick = cmd.cutLink; $("bReset").onclick = cmd.reset; $("bStep").onclick = cmd.step;
+$("bPlay").onclick = () => app.paused ? cmd.play() : cmd.pause();
+$("rRtt").oninput = e => cmd.setRtt(e.target.value);
+$("rBw").oninput = e => cmd.setBandwidth(e.target.value);
+$("rQ").oninput = e => cmd.setQueue(e.target.value);
+$("speed").onclick = e => { if (e.target.dataset.v) cmd.setTimeScale(e.target.dataset.v); };
+$("rRtt").onchange = () => say(`RTT set to ${app.rtt} ms. ${app.rtt > 100 ? "ACKs take longer to return, so cwnd grows more slowly in real time." : "ACKs return sooner, so cwnd grows faster in real time."}`);
+$("rBw").onchange = $("rQ").onchange = () => say(`The network can now hold about ${app.bw + app.queue} packets (${app.bw} on the wire + ${app.queue} in the queue). If cwnd goes above that, the queue overflows.`);
+
+/* Try it buttons: apply settings, fast-forward to the interesting part, then keep playing */
+function scenario(o) {
+  app.rtt = 100; app.bw = o.bw; app.queue = o.queue; app.scale = o.scale || 1;
+  newSim(o.ssthresh);
+  sim.run(60, s => s.cwnd >= o.until);
+  app.ms = sim.t * app.rtt; log = [];
+  say(o.text); if (o.act) o.act(); sync();
+  $("lab").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+}
+$("t1").onclick = () => scenario({ bw: 8, queue: 4, ssthresh: 64, until: 6, text: "Bandwidth 8, queue 4, skipping ahead to cwnd 6. Slow start is doubling every RTT. Watch the queue fill up and packets start to drop." });
+$("t2").onclick = () => scenario({ bw: 16, queue: 12, ssthresh: 14, until: 24, scale: 2, text: "Initial ssthresh 14, skipping ahead to cwnd 24. In a few RTTs the queue overflows by itself, then cwnd halves and slowly climbs again." });
+const S3 = { bw: 16, queue: 12, ssthresh: 16, until: 20 };
+$("t3").onclick = () => scenario({ ...S3, act: cmd.dropNext, text: "Initial ssthresh 16, skipping ahead to cwnd 20." });
+$("t4").onclick = () => scenario({ ...S3, act: cmd.cutLink, text: "Initial ssthresh 16, skipping ahead to cwnd 20." });
+
+/* ---------- canvas helpers ---------- */
+function fit(cv) {
+  const r = Math.min(devicePixelRatio || 1, 2.5), w = cv.clientWidth, h = cv.clientHeight;
+  const W = Math.round(w * r), H = Math.round(h * r);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function txt(g, s, x, y, size, color, align, bold) {
+  g.font = `${bold ? 700 : 400} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align || "left"; g.textBaseline = "middle"; g.fillText(s, x, y);
+}
+function box(g, x, y, w, h, r, fill, stroke, lw) {
+  g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 1; g.stroke(); }
+}
+function seg(g, x1, y1, x2, y2, color, lw, dash) {
+  g.setLineDash(dash || []); g.strokeStyle = color; g.lineWidth = lw || 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+}
+
+/* ---------- stage ---------- */
+function chip(g, x, y, w, h, p, label) {
+  if (p.kind === "ack") {
+    if (p.isDup) box(g, x - w / 2 + 1, y - h / 2 + 1, w - 2, h - 2, 4, "#fff", C.ack, 2); else box(g, x - w / 2, y - h / 2, w, h, 4, C.ack);
+  } else if (p.retx) box(g, x - w / 2 + 1, y - h / 2 + 1, w - 2, h - 2, 4, C.re, "#8fb9f7", 2);
+  else box(g, x - w / 2, y - h / 2, w, h, 4, C.data);
+  if (label) txt(g, p.seq, x, y + 1, h > 18 ? 12.5 : 11, p.kind === "ack" && p.isDup ? C.ack : "#fff", "center", true);
+}
+function drawLane(g, list, y, full, h, x0, x1) {   // clip at the device edges so packets appear to slide in and out
+  g.save(); g.beginPath(); g.rect(x0, y - 20, x1 - x0, 40); g.clip();
+  // Narrow packets that sit close together so they can be counted, and hide the number when it does not fit
+  list.sort((a, b) => a.x - b.x);
+  for (let i = 0; i < list.length; i++) {
+    const gap = Math.min(i ? list[i].x - list[i - 1].x : 1e9, i + 1 < list.length ? list[i + 1].x - list[i].x : 1e9);
+    const f = full + Math.max(0, String(list[i].p.seq).length - 3) * 7;
+    const w = Math.max(4, Math.min(f, gap - 1.5));
+    chip(g, list[i].x, y, w, h, list[i].p, w >= f - 5);
+  }
+  g.restore();
+}
+function drawStage(now) {
+  const [g, W, H] = fit($("stage")), m = W < 560;
+  const nw = m ? 48 : 92, rw = m ? 104 : 178, rl = (W - rw) / 2, rr = rl + rw, sx = nw, rx = W - nw;
+  const yD = m ? 104 : 124, yA = H - (m ? 26 : 32), top = 26, h = m ? 17 : 21, full = m ? 25 : 31;
+  // Links
+  seg(g, sx, yD, rl, yD, "#b8cdea", 3); seg(g, rr, yD, rx, yD, "#b8cdea", 3); seg(g, sx, yA, rx, yA, "#b5dac8", 3);
+  // End hosts
+  for (const [x, name] of [[0, "Sender"], [W - nw, "Receiver"]]) {
+    box(g, x + 1, top, nw - 2, H - top - 6, 9, "#f4f7f9", "#9fb1c1", 1.5);
+    txt(g, name, m ? (x ? W : 0) : x + nw / 2, 12, m ? 14 : 15, C.ink, m ? (x ? "right" : "left") : "center", true);
+  }
+  const ls = m ? 11.5 : 13.5, ns = m ? 15 : 21, my = m ? 48 : 58;
+  txt(g, "Next", nw / 2, my, m ? 10.5 : ls, C.muted, "center"); txt(g, sim.nxt, nw / 2, my + (m ? 18 : 24), ns, C.data, "center", true);
+  txt(g, "Expects", W - nw / 2, my, ls, C.muted, "center"); txt(g, sim.expect, W - nw / 2, my + (m ? 18 : 24), ns, C.ack, "center", true);
+  if (sim.ooo.size) {
+    txt(g, m ? "Held" : "Held for later", W - nw / 2, my + (m ? 50 : 60), m ? 11 : 12.5, C.muted, "center");
+    txt(g, sim.ooo.size, W - nw / 2, my + (m ? 66 : 80), m ? 13 : 16, C.ink, "center", true);
+  }
+  // Router and queue
+  const rb = yD + h / 2 + 10, over = falling.some(f => f.cause === "queue" && now - f.at < 450);
+  box(g, rl, top, rw, rb - top, 9, "#fff", over ? C.loss : "#7d91a3", over ? 3 : 1.5);
+  txt(g, m ? "Router" : "Bottleneck router", W / 2, 12, m ? 14 : 15, C.ink, "center", true);
+  const cols = 10, pad = m ? 7 : 9, cs = (rw - pad * 2) / cols, rows = Math.ceil(sim.cap / cols), cy0 = top + (m ? 19 : 22);
+  txt(g, "Queue", rl + pad, top + 11, m ? 12 : 13.5, C.muted); txt(g, `${sim.q.length}/${sim.cap}`, rr - pad, top + 11, m ? 12 : 13.5, sim.q.length >= sim.cap ? C.loss : C.ink, "right", true);
+  const ch = Math.min(cs, m ? 9 : 14.5);
+  for (let i = 0; i < sim.cap; i++) {
+    const c = cols - 1 - i % cols, r = rows - 1 - Math.floor(i / cols), p = sim.q[i];
+    box(g, rl + pad + c * cs + .75, cy0 + r * ch + .75, cs - 1.5, ch - 1.5, 2, p ? (p.retx ? C.re : C.data) : "#e6edf3");
+  }
+  if (sim.srv) { txt(g, m ? "Sending" : "Sending", rl + pad, yD + 1, m ? 11 : 13, C.muted); chip(g, rr - full / 2 - 6, yD, full, h, sim.srv, true); }
+  // Packets on the wire
+  const d1 = [], d2 = [], ak = [], half = 6;
+  const place = (p, prog) => p.kind === "ack" ? rx - half + (sx - rx + 2 * half) * prog
+    : p.leg === 1 ? sx + half + (rl - sx - 2 * half) * prog : rr + half + (rx - rr - 2 * half) * prog;
+  for (const p of sim.wire) {
+    if (sim.t < p.t0) continue;
+    const o = { p, x: place(p, clamp((sim.t - p.t0) / p.dur, 0, 1)) };
+    (p.kind === "ack" ? ak : p.leg === 1 ? d1 : d2).push(o);
+  }
+  drawLane(g, d1, yD, full, h, sx, rl); drawLane(g, d2, yD, full, h, rr, rx); drawLane(g, ak, yA, full, h, sx, rx);
+  // Lost packets fall and fade out
+  falling = falling.filter(f => now - f.at < 1100);
+  for (const f of falling) {
+    const k = (now - f.at) / 1100, inR = f.cause !== "cut";
+    const x = inR ? rl - 14 : place(f.p, f.prog), y0 = f.p.kind === "ack" ? yA : yD;
+    const y = y0 + (calm ? 26 : k * k * (H - y0 - 8) + (inR ? 4 : 0));
+    g.globalAlpha = 1 - k * k; box(g, x - full / 2, y - h / 2, full, h, 4, C.loss);
+    txt(g, f.p.seq, x, y + 1, m ? 11 : 12.5, "#fff", "center", true); g.globalAlpha = 1;
+  }
+  // Link down
+  if (sim.cut) {
+    const x = (rr + rx) / 2;
+    for (const y of [yD, yA]) { g.fillStyle = "#fff"; g.fillRect(x - 9, y - 8, 18, 16); seg(g, x - 6, y - 6, x + 6, y + 6, C.loss, 3); seg(g, x + 6, y - 6, x - 6, y + 6, C.loss, 3); }
+    txt(g, "Link down", x, yD - 26, m ? 13 : 15, C.loss, "center", true);
+  }
+  if (sim.armed) txt(g, m ? "Will drop" : "Will drop next", rl - 6, yD - h / 2 - 12, m ? 12 : 14, C.loss, "right", true);
+}
+
+/* ---------- chart ---------- */
+let yTop = 0, hover = null;
+function lowerIdx(a, t) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].t < t) lo = m + 1; else hi = m; } return lo; }
+function drawChart() {
+  const [g, W, H] = fit($("chart")), m = W < 560, L = 34, R = 8, T = 40, B = 24, pw = W - L - R, ph = H - T - B;
+  const span = m ? 30 : 60, t1 = Math.max(span, sim.t + span * .03), t0 = t1 - span, S = sim.samples;
+  const X = t => L + (t - t0) / span * pw;
+  let i0 = Math.max(0, lowerIdx(S, t0) - 1), hi = 8;
+  for (let i = i0; i < S.length; i++) hi = Math.max(hi, S[i].c * 1.12, S[i].s * 1.08);
+  yTop = yTop ? yTop + (hi - yTop) * (calm ? 1 : .15) : hi;
+  const Y = v => T + ph - v / yTop * ph;
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  // Phase bands
+  const bands = [];
+  for (let i = i0; i < S.length; i++) {
+    const b = bands[bands.length - 1];
+    if (!b || b.st !== S[i].st) { if (b) b.b = S[i].t; bands.push({ st: S[i].st, a: S[i].t, b: sim.t }); }
+  }
+  for (const b of bands) { g.fillStyle = C.band[b.st]; const x = X(Math.max(b.a, t0)); g.fillRect(x, T, Math.max(1, X(b.b) - x), ph); }
+  g.restore();
+  // Axes
+  const step = yTop > 70 ? 20 : yTop > 34 ? 10 : yTop > 16 ? 5 : 2;
+  for (let v = 0; v <= yTop; v += step) { const y = Math.round(Y(v)) + .5; seg(g, L, y, W - R, y, v ? "rgba(23,41,59,.09)" : "#8ea2b3", 1); txt(g, v, L - 6, y, 12, C.muted, "right"); }
+  const ts = m ? 5 : 10;
+  for (let t = Math.ceil(t0 / ts) * ts; t <= t1; t += ts) { const x = X(t); if (x < W - 62) txt(g, t, x, H - 12, 12, C.muted, "center"); }
+  txt(g, "Time (RTT)", W - R, H - 12, 12, C.muted, "right");
+  // Line key
+  let lx = L; const kx = (label, col, dash, w) => { seg(g, lx, 10, lx + 20, 10, col, w, dash); txt(g, label, lx + 25, 10, 13, C.ink); lx += 25 + g.measureText(label).width + 14; };
+  kx("cwnd", C.data, [], 2.6); kx("ssthresh", "#4b5866", [6, 4], 1.8); kx(m ? "overflow" : "queue overflows", C.loss, [2, 4], 1.4);
+  if (!m) { g.fillStyle = C.loss; g.fillRect(lx, 5, 2, 10); txt(g, "packet dropped", lx + 7, 10, 13, C.ink); }
+  g.save(); g.beginPath(); g.rect(L, T - 24, pw, ph + 24); g.clip();
+  const capY = Y(sim.bw + sim.cap + 1); if (capY > T) seg(g, L, capY, W - R, capY, "rgba(201,42,42,.7)", 1.4, [2, 4]);
+  for (let i = lowerIdx(sim.drops, t0); i < sim.drops.length; i++) { g.fillStyle = C.loss; g.fillRect(X(sim.drops[i].t) - .75, T + ph - 8, 1.5, 8); }
+  const line = (k, col, w, dash) => {
+    g.beginPath(); g.setLineDash(dash);
+    for (let i = i0; i < S.length; i++) { const x = X(S[i].t), y = Y(S[i][k]); if (i === i0) g.moveTo(x, y); else { g.lineTo(x, Y(S[i - 1][k])); g.lineTo(x, y); } }
+    g.lineTo(X(sim.t), Y(S[S.length - 1][k])); g.strokeStyle = col; g.lineWidth = w; g.lineJoin = "round"; g.stroke(); g.setLineDash([]);
+  };
+  line("s", "#4b5866", 1.8, [6, 4]); line("c", C.data, 2.6, []);
+  // Event markers
+  const E = sim.events; let k = E.length; while (k && E[k - 1].simTime >= t0) k--;
+  let lastX = -99;
+  for (; k < E.length; k++) {
+    const e = E[k], x = X(e.simTime), y = T - 9;
+    if (e.type === "recovered") { g.beginPath(); g.arc(x, Y(e.cwndAfter), 3.6, 0, 7); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = C.ack; g.lineWidth = 2; g.stroke(); continue; }
+    const to = e.type === "timeout", col = to ? C.loss : C.dup;
+    seg(g, x, T - 2, x, T + ph, col, 1.3, to ? [] : [3, 3]);
+    if (to) { seg(g, x - 4.5, y - 4.5, x + 4.5, y + 4.5, col, 2.8); seg(g, x + 4.5, y - 4.5, x - 4.5, y + 4.5, col, 2.8); }
+    else { g.beginPath(); g.moveTo(x - 6, y - 5); g.lineTo(x + 6, y - 5); g.lineTo(x, y + 5); g.fillStyle = col; g.fill(); }
+    const label = to ? "timeout" : "3 dup ACKs", nx = E.slice(k + 1).find(z => z.type !== "recovered");
+    g.font = `400 12px ${FONT}`; const w = g.measureText(label).width + 14;
+    if (x > lastX && (!nx || X(nx.simTime) - 8 > x + w) && x + w < W - R) { txt(g, label, x + 9, y, 12, col); lastX = x + w; } else lastX = Math.max(lastX, x + 8);
+  }
+  g.beginPath(); g.arc(X(sim.t), Y(sim.cwnd), 4.5, 0, 7); g.fillStyle = C.data; g.fill();
+  g.restore();
+  // Read values by mouse, touch or arrow keys
+  if (hover !== null) {
+    const t = clamp(t0 + (hover - L) / pw * span, Math.max(0, t0), sim.t), s = S[Math.max(0, lowerIdx(S, t + 1e-9) - 1)], x = X(t);
+    seg(g, x, T, x, T + ph, C.ink, 1);
+    const a = `RTT ${fmt(t)}: ${NAME[s.st][0]}`, b = `cwnd ${fmt(s.c)}  ssthresh ${fmt(s.s)}`;
+    g.font = `700 13px ${FONT}`; const w = Math.max(g.measureText(a).width, g.measureText(b).width) + 18, bx = x + 10 + w > W ? x - 10 - w : x + 10;
+    box(g, bx, T + 6, w, 44, 6, C.ink); txt(g, a, bx + 9, T + 19, 13, "#fff"); txt(g, b, bx + 9, T + 37, 13, "#fff", "left", true);
+  }
+}
+const chart = $("chart");
+chart.onpointermove = chart.onpointerdown = e => { hover = e.clientX - chart.getBoundingClientRect().left; };
+chart.onpointerleave = chart.onblur = () => { hover = null; };
+chart.onkeydown = e => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { hover = clamp((hover === null ? chart.clientWidth / 2 : hover) + (e.key === "ArrowLeft" ? -8 : 8), 34, chart.clientWidth - 8); e.preventDefault(); }
+  else if (e.key === "Escape") hover = null;
+};
+
+/* ---------- numbers and narration ---------- */
+const memo = {};
+function put(id, v, f) { if (memo[id] !== v) { memo[id] = v; f ? f(v) : ($(id).textContent = v); } }
+const pips = [...$("vDup").querySelectorAll("b")], pipN = $("vDup").querySelector("span"), phaseLi = [...$("phases").children];
+function drawVars() {
+  put("vCwnd", fmt(sim.cwnd)); put("vSs", fmt(sim.ssthresh)); put("vFl", String(sim.flight));
+  put("vState", sim.state, s => { $("vState").innerHTML = `<span class="${NAME[s][1]}">${NAME[s][0]}</span>`; phaseLi.forEach(l => l.classList.toggle("on", l.dataset.s === s)); });
+  put("vDup", sim.dup, d => { pips.forEach((b, i) => b.classList.toggle("on", d > i)); pipN.textContent = d > 3 ? "+" + (d - 3) : ""; });
+  const left = sim.deadline === null ? 1 : clamp((sim.deadline - sim.t) / (sim.rto * sim.backoff), 0, 1);
+  $("vRto").style.transform = `scaleX(${left})`; $("vRto").className = left < .4 ? "low" : "";
+  put("vRtoL", `timeout in ${fmt(sim.deadline === null ? sim.rto : Math.max(0, sim.deadline - sim.t))} RTT`);
+  put("bDrop", sim.armed, a => { $("bDrop").classList.toggle("armed", a); $("bDrop").textContent = a ? "Waiting for a packet" : "Drop next packet"; });
+  put("bCut", sim.cut, a => { $("bCut").classList.toggle("armed", a); $("bCut").textContent = a ? "Link down" : "Cut the link"; });
+}
+function drawLog() {
+  if (!logDirty) return; logDirty = false;
+  const n = log[0]; $("now").textContent = n.text; $("now").className = n.kind ? "k-" + n.kind : "";
+  $("log").replaceChildren(...log.slice(1).map(l => {
+    const li = document.createElement("li"), t = document.createElement("time"), s = document.createElement("span");
+    t.textContent = fmt(l.t) + " RTT"; s.textContent = l.text; li.append(t, s); return li;
+  }));
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function advance(now) {
+  const dt = clamp(now - last, 0, 250); last = now;
+  if (app.paused) return;
+  let to = sim.t + dt * app.scale / (app.rtt * SLOW);
+  const stop = app.stopAt !== null && to >= app.stopAt; if (stop) to = app.stopAt;
+  app.ms += (to - sim.t) * app.rtt;
+  const n = sim.events.length, base = app.ms, end = to;
+  sim.run(to);
+  for (let i = n; i < sim.events.length; i++) sim.events[i].simTimeMs = base - (end - sim.events[i].simTime) * app.rtt;
+  if (stop) cmd.pause();
+}
+function frame() {
+  const now = performance.now();
+  advance(now); drawStage(now); drawChart(); drawVars(); drawLog(); requestAnimationFrame(frame);
+}
+// If the page is visible but rAF is throttled, keep the simulation moving (hidden tabs stay paused)
+setInterval(() => { const now = performance.now(); if (!document.hidden && now - last > 200) advance(now); }, 100);
+
+/* ---------- lesson 1: fixed window ---------- */
+function measure(o) {
+  const s = new RenoSim(Object.assign({ bw: 10, queue: 8 }, o));
+  s.run(150); const e = s.expect, d = s.dropped, n = s.sent; s.run(550);
+  return { good: (s.expect - e) / 400, loss: (s.dropped - d) / Math.max(1, s.sent - n) };
+}
+const renoRef = measure({ ssthresh: 9 });
+function drawW() {
+  const w = +$("rW").value, r = measure({ fixedWindow: w });
+  $("oW").value = w + " segments";
+  $("w1").textContent = `${fmt(r.good)} of 10 per RTT`; $("w1b").style.transform = `scaleX(${clamp(r.good / 10, 0, 1)})`;
+  $("w2").textContent = `${fmt(r.loss * 100)}%`; $("w2b").style.transform = `scaleX(${clamp(r.loss, 0, 1)})`;
+  $("wNote").textContent = (w <= 10 ? "Below what the link can carry: nothing is lost, but some capacity goes unused." : r.loss === 0 ? "The link is full and the excess waits in the 8-slot queue. Nothing is lost yet." : "More than the link and queue can take: segments keep getting dropped and resent.")
+    + ` Reno on the same link (bandwidth 10, queue 8): ${fmt(renoRef.good)} per RTT, ${fmt(renoRef.loss * 100)}% dropped.`;
+}
+$("rW").oninput = drawW;
+
+/* ---------- lesson 2: AIMD versus AIAD ---------- */
+const am = { start: [74, 12], path: [], shown: 0, mode: "M", raf: 0 }, CAP = 100;
+function amBuild() {
+  let [a, b] = am.start; am.path = [[a, b]];
+  for (let i = 0; i < 190; i++) {
+    if (a + b < CAP) { a += 2; b += 2; }
+    else if (am.mode === "M") { a /= 2; b /= 2; }
+    else { const c = Math.min(20, a, b); a -= c; b -= c; if (c < .01) break; }
+    am.path.push([a, b]);
+  }
+}
+function amDraw() {
+  const [g, W] = fit($("aimd")), L = 26, P = W - L - 8, X = v => L + v / CAP * P, Y = v => 8 + P - v / CAP * P;
+  g.fillStyle = "#fafcfd"; g.fillRect(L, 8, P, P);
+  g.beginPath(); g.moveTo(X(0), Y(CAP)); g.lineTo(X(CAP), Y(0)); g.lineTo(X(CAP), Y(CAP)); g.fillStyle = "#fdeaea"; g.fill();
+  seg(g, X(0), Y(CAP), X(CAP), Y(0), C.loss, 1.6); seg(g, X(0), Y(0), X(CAP), Y(CAP), C.ack, 1.6, [6, 4]);
+  seg(g, L, 8, L, 8 + P, "#8ea2b3"); seg(g, L, 8 + P, L + P, 8 + P, "#8ea2b3");
+  txt(g, "Link full", X(66), Y(50), 13, C.loss); txt(g, "Equal share", X(98), Y(66), 13, C.ack, "right");
+  txt(g, "A’s rate", L + P, 8 + P + 10, 12, C.muted, "right");
+  g.save(); g.translate(12, 10); g.rotate(-Math.PI / 2); txt(g, "B’s rate", 0, 0, 12, C.muted, "right"); g.restore();
+  const n = Math.min(Math.floor(am.shown) + 1, am.path.length);
+  g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(X(am.path[i][0]), Y(am.path[i][1]));
+  g.strokeStyle = "rgba(31,98,196,.55)"; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
+  const s = am.path[0], e = am.path[n - 1];
+  box(g, X(s[0]) - 4, Y(s[1]) - 4, 8, 8, 1, "#fff", C.data, 2);
+  g.beginPath(); g.arc(X(e[0]), Y(e[1]), 6, 0, 7); g.fillStyle = C.data; g.fill();
+  const pa = Math.round(e[0] / (e[0] + e[1]) * 100); $("share").textContent = `${pa}% : ${100 - pa}%`;
+  $("aM").setAttribute("aria-pressed", am.mode === "M"); $("aA").setAttribute("aria-pressed", am.mode === "A");
+  if (n >= am.path.length) $("aNote").textContent = am.mode === "M" ? `Halving each time the link fills: the gap started at ${fmt(Math.abs(s[0] - s[1]))} and is now ${fmt(Math.abs(e[0] - e[1]))}.`
+    : `Subtracting the same amount each time: the gap started at ${fmt(Math.abs(s[0] - s[1]))} and is still ${fmt(Math.abs(e[0] - e[1]))}. The shares never even out.`;
+}
+function amPlay(mode) {
+  if (mode) am.mode = mode;
+  cancelAnimationFrame(am.raf); amBuild(); am.shown = calm ? 1e9 : 0; $("aNote").textContent = "The blue dot shows both sending rates in each round.";
+  let prev = performance.now();
+  const f = () => { const n = performance.now(); am.shown += (n - prev) * .035; prev = n; amDraw(); if (am.shown < am.path.length) am.raf = requestAnimationFrame(f); };
+  f();
+}
+$("aM").onclick = () => amPlay("M"); $("aA").onclick = () => amPlay("A");
+$("aS").onclick = () => { am.start.reverse(); amPlay(); };
+$("aimd").onclick = e => {
+  const r = $("aimd").getBoundingClientRect(), P = r.width - 34;
+  let a = clamp((e.clientX - r.left - 26) / P * CAP, 1, 98), b = clamp((8 + P - (e.clientY - r.top)) / P * CAP, 1, 98);
+  if (a + b > CAP) { const k = CAP / (a + b); a *= k; b *= k; }
+  am.start = [a, b]; amPlay();
+};
+
+/* ---------- lesson 3: run the same engine twice ---------- */
+const cmp = ["dropNext", "cutLink"].map(act => {
+  const s = new RenoSim({ bw: S3.bw, queue: S3.queue, ssthresh: S3.ssthresh });
+  s.run(60, z => z.cwnd >= S3.until); const at = s.t; s[act](); s.run(at + 14);
+  const ev = s.events.find(e => e.type === (act === "dropNext" ? "dupack3" : "timeout"));
+  const after = s.samples.find(x => x.t > ev.simTime && x.st === "congestion-avoidance");
+  return { s, at, ev, back: after.t - at };
+});
+$("cmpT").innerHTML = [
+  ["Sender reacts after", c => fmt(c.ev.simTime - c.at) + " RTT"],
+  ["New ssthresh", c => fmt(c.ev.ssthreshAfter)],
+  ["cwnd change", c => fmt(c.ev.cwndBefore) + " to " + fmt(c.ev.cwndAfter)],
+  ["Back in congestion avoidance after", c => fmt(c.back) + " RTT"]
+].map(([a, f]) => `<tr><td>${a}</td><td>${f(cmp[0])}</td><td>${f(cmp[1])}</td></tr>`).join("");
+function drawCmp() {
+  const [g, W, H] = fit($("cmp")), L = 26, B = 22, T = 8, pw = W - L - 6, ph = H - B - T, X = t => L + (t + 2) / 16 * pw, Y = v => T + ph - v / 31 * ph;
+  for (let v = 0; v <= 30; v += 10) { seg(g, L, Y(v), W - 6, Y(v), v ? "#e6edf3" : "#8ea2b3"); txt(g, v, L - 5, Y(v), 12, C.muted, "right"); }
+  for (let t = 0; t <= 12; t += 4) txt(g, t, X(t), H - 9, 12, C.muted, "center");
+  txt(g, "RTT", W - 6, H - 9, 12, C.muted, "right");
+  seg(g, X(0), T, X(0), T + ph, "#8ea2b3", 1, [3, 3]);
+  g.save(); g.beginPath(); g.rect(L, 0, pw, H); g.clip();
+  cmp.forEach((c, i) => {
+    const S = c.s.samples; g.beginPath(); let py = 0;
+    S.forEach((s, j) => { const x = X(s.t - c.at), y = Y(s.c); if (j) g.lineTo(x, py); g.lineTo(x, y); py = y; });
+    g.lineTo(X(14), py); g.strokeStyle = i ? C.loss : C.dup; g.lineWidth = 2.4; g.lineJoin = "round"; g.setLineDash(i ? [] : [7, 3]); g.stroke(); g.setLineDash([]);
+  });
+  g.restore();
+}
+
+/* ---------- quiz ---------- */
+const QUIZ = [
+  { q: "The sender is in slow start with cwnd = 4 and ssthresh = 64. If all 4 new ACKs arrive, what is cwnd?", o: ["5", "8", "16", "64"], a: 1,
+    y: "Each new ACK adds 1 to cwnd, so 4 of them give 4 + 4 = 8, which is double in one RTT." },
+  { q: "cwnd = 20 and the third duplicate ACK arrives. What are ssthresh and cwnd immediately afterwards?", o: ["ssthresh 10, cwnd 1", "ssthresh 20, cwnd 10", "ssthresh 10, cwnd 13", "ssthresh 13, cwnd 10"], a: 2,
+    y: "ssthresh = 20/2 = 10 and cwnd = 10 + 3 = 13. The 3 comes from the 3 duplicate ACKs, which show that 3 segments have left the network." },
+  { q: "Why does a timeout cut cwnd to 1 instead of just halving it?", o: ["No ACKs are coming back, so the sender can’t tell how much the network can take", "The receiver told the sender to stop", "The router reduced its bandwidth to 1", "The lost segment was larger than usual"], a: 0,
+    y: "Duplicate ACKs show that data is still arriving. A timeout is silence, so the sender starts probing again from 1." },
+  { q: "A is using 60 units and B is using 20. When the link fills up, both halve. What happens to the gap between them?", o: ["It stays at 40", "It grows to 80", "It disappears at once", "It shrinks to 20"], a: 3,
+    y: "A drops to 30 and B to 10, so the gap goes from 40 to 20. Each further round brings them closer." }
+];
+const got = [null, null, null, null];
+function showScore() { const n = got.filter(x => x !== null).length, ok = got.filter(x => x === true).length; $("score").textContent = !n ? "4 questions with instant feedback. You can change your answers." : `Answered ${n} of 4, ${ok} correct.${ok === 4 ? " You’ve got it all." : ""}`; }
+QUIZ.forEach((z, i) => {
+  const f = document.createElement("fieldset"), l = document.createElement("legend"), fb = document.createElement("p");
+  l.textContent = `${i + 1}. ${z.q}`; fb.className = "fb"; fb.setAttribute("role", "status"); f.append(l);
+  z.o.forEach((o, j) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.textContent = o;
+    b.onclick = () => {
+      const ok = j === z.a; got[i] = ok;
+      f.querySelectorAll(".opt").forEach(x => { x.classList.remove("right", "wrong"); x.removeAttribute("aria-pressed"); });
+      b.classList.add(ok ? "right" : "wrong");
+      fb.innerHTML = ok ? `<b class="y">Correct.</b> ${z.y}` : `<b class="n">Not quite.</b> Hint: ${["Count the new ACKs. How much does each one add to cwnd?", "Halve cwnd first, then add 3 to get the new cwnd.", "Think about what the sender hears back while it waits.", "Work out the new values of A and B first, then subtract."][i]} Try again.`;
+      showScore();
+    };
+    f.append(b);
+  });
+  f.append(fb); $("quiz").append(f);
+});
+
+/* ---------- start ---------- */
+cmd.reset(); showScore(); drawW(); drawCmp(); am.mode = "M"; amBuild(); am.shown = 0; amDraw();
+addEventListener("resize", () => { drawCmp(); amDraw(); });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

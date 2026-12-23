@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlantIDCare</title>
+<meta name="description" content="A question-by-question key to fifteen common houseplants, with care notes and a watering shelf.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<style>
+:root{--slate:#1b2a31;--slate2:#263841;--chalk:#eef0e2;--chalk2:#b3c1bd;--leaf:#dbe7df;--leaf2:#c6d7cc;--line:#a5bbae;--ink:#14272a;--ink2:#3f5654;--water:#17596f;--berry:#9a2847;--white:#f6faf6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:400 17px/1.4 "Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif;color:var(--ink);background:var(--leaf);display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+i,em{font-family:"Alegreya",Georgia,serif;font-style:italic}
+:focus{outline:none}:focus-visible{outline:3px solid #d98a1f;outline-offset:2px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn{white-space:nowrap;min-height:44px;padding:0 18px;border-radius:4px;background:var(--water);color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#0f4557}.btn.alt{background:transparent;color:var(--water);box-shadow:inset 0 0 0 1.5px var(--water)}.btn.alt:hover{background:#17596f1c}
+.lnk{color:var(--water);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px}.lnk:hover{color:var(--ink)}.lnk.del{color:var(--berry)}
+
+header{flex:none;height:60px;display:flex;align-items:stretch;gap:28px;padding:0 24px;background:var(--leaf);border-bottom:1.5px solid var(--ink)}
+h1{font-size:25px;font-weight:800;letter-spacing:-.01em;align-self:center}
+nav{display:flex;gap:4px}
+nav button{padding:0 14px;font-weight:700;font-size:18px;color:var(--ink2);border-bottom:5px solid transparent;border-top:5px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-bottom-color:var(--water)}nav button:hover{color:var(--ink)}
+nav b{display:inline-block;min-width:22px;padding:0 6px;margin-left:5px;border-radius:11px;background:var(--berry);color:#fff;font-size:14px;line-height:22px;text-align:center}
+#reset{margin-left:auto;align-self:center;font-weight:500;font-size:16px}
+main{flex:1;min-height:0}
+.view{height:100%}
+
+/* identify: key on the left, wall chart on the right */
+#identify{display:grid;grid-template-columns:392px 1fr}
+#key{overflow:auto;padding:20px 24px 24px;display:flex;flex-direction:column}
+#count{font-size:16px;color:var(--ink2);font-weight:500}#count strong{color:var(--ink);font-weight:800}
+#key h2{font-size:27px;line-height:1.12;font-weight:800;letter-spacing:-.01em;margin:6px 0 4px;text-wrap:balance}
+#key .hint{color:var(--ink2);line-height:1.3;margin-bottom:12px}
+.opts{border-top:1.5px solid var(--ink)}
+.opt{width:100%;display:flex;align-items:center;gap:12px;min-height:51px;padding:3px 6px 3px 2px;border-bottom:1px solid var(--line);font-weight:700;font-size:18px;line-height:1.15}
+.opt svg{width:44px;height:44px;flex:none}.opt span{flex:1}.opt small{font-size:15px;font-weight:500;color:var(--ink2);white-space:nowrap}
+.opt.t{padding-left:6px}
+.opt:hover:not(:disabled){background:var(--leaf2)}.opt:disabled{cursor:default;color:#5d716d;font-weight:500}.opt:disabled svg{opacity:.35}
+.esc{display:flex;gap:18px;margin-top:4px}
+#answers{margin-top:auto;padding-top:14px}
+#answers h3{font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+#answers li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);font-size:16px;line-height:1.2;min-height:36px}
+#answers li span{color:var(--ink2)}#answers li b{font-weight:700;color:var(--ink)}
+#answers .lnk{font-size:15px;min-height:34px;font-weight:500}
+.match{display:grid;gap:12px;margin-top:8px}.match .btn{width:100%}
+.match ul,.recog{display:grid;gap:7px}.match li,.recog li{padding-left:20px;position:relative;line-height:1.3}
+.match li::before,.recog li::before{content:"";position:absolute;left:1px;top:.42em;width:11px;height:6px;border-radius:0 100% 0 100%;background:#4c8050;transform:rotate(-30deg)}
+
+#chart{background:var(--slate);padding:14px 16px 10px;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);min-height:0;position:relative}
+.plate{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--chalk);padding:4px 2px 5px;transition:opacity .45s;border-radius:4px}
+.plate svg{flex:1;min-height:0;width:100%}
+.plate b{font-size:17px;font-weight:700;line-height:1.1}.plate i{font-size:14px;color:var(--chalk2);line-height:1.2;white-space:nowrap}
+.plate:hover{background:var(--slate2)}
+.plate.out svg{opacity:.13}.plate.out b,.plate.out i{color:#84969a;font-weight:400}.plate.out b{text-decoration:line-through;text-decoration-thickness:1px}
+
+/* my plants */
+#shelf{display:grid;grid-template-columns:1fr 340px}
+#wall{overflow:auto;padding:18px 26px 26px;background:var(--leaf)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:4px}
+.top h2{font-size:27px;font-weight:800;line-height:1.1}
+#boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));row-gap:12px;overflow-x:clip}
+.item{display:flex;flex-direction:column;min-width:0}
+.item:last-child .edge{margin-right:-2000px}
+.item .pic{height:166px;width:100%;display:flex;align-items:flex-end;justify-content:center}.item .pic svg{height:166px;max-width:100%;margin-bottom:-7px}
+.item .pic:hover svg{filter:brightness(1.06)}
+.edge{height:13px;background:#7d5b3e;border-top:3px solid #a57c57;border-bottom:3px solid #5b402b;position:relative;z-index:1}
+.tag{padding:8px 12px 0 4px;display:grid;gap:1px}
+.tag b{font-size:18px;line-height:1.15;overflow-wrap:anywhere}.tag span{color:var(--ink2);font-size:16px;line-height:1.2;overflow-wrap:anywhere}.tag .st{font-weight:700;color:var(--water)}.tag .st.due{color:var(--berry)}
+.tag .btn{margin-top:7px;justify-self:start;min-height:40px;padding:0 14px}
+#plan{background:var(--slate);color:var(--chalk);overflow:auto;padding:20px 22px}
+#plan h2{font-size:22px;font-weight:800}#plan>p{color:var(--chalk2);font-size:16px;line-height:1.3;margin:2px 0 12px}
+.day{display:grid;grid-template-columns:74px 1fr;gap:10px;border-top:1px solid #42565e;padding:7px 0;min-height:36px;line-height:1.25}
+.day .d{color:var(--chalk2)}.day.now .d{color:var(--chalk);font-weight:700}
+.day li{overflow-wrap:anywhere}.day .late{color:#f3a9b7}
+.empty{padding:40px 0;max-width:420px;display:grid;gap:12px;justify-items:start}.empty h3{font-size:24px;font-weight:800;line-height:1.1}
+
+/* dialogs */
+dialog{border:0;padding:0;color:var(--ink);background:var(--white);width:min(940px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border-radius:6px;overflow:hidden}
+dialog::backdrop{background:#0c1518b8}
+#plant[open]{display:grid;grid-template-columns:350px 1fr;height:min(660px,calc(100dvh - 32px))}
+.pl{background:var(--slate);color:var(--chalk);display:flex;flex-direction:column;padding:16px;min-height:0}.pl .big{flex:1.75;min-height:0;width:100%}.pl .st2{flex:1;min-height:0;width:100%}
+.pl p{font-size:15px;color:var(--chalk2);text-align:center}
+.info{overflow:auto;padding:22px 28px 24px}
+.info h2{font-size:32px;font-weight:800;line-height:1.05;padding-right:80px;overflow-wrap:anywhere}.info h2+p{font-size:18px;color:var(--ink2);margin-bottom:12px}
+.info h3{font-size:18px;font-weight:800;margin:16px 0 6px}
+.info dl{display:grid;grid-template-columns:84px 1fr;gap:6px 12px;line-height:1.3}.info dt{font-weight:700}
+.pet{margin-top:14px;padding:10px 0 10px 14px;border-left:5px solid var(--ink2);line-height:1.3}.pet b{display:block}.pet.tox{border-color:var(--berry)}.pet.tox b{color:var(--berry)}.pet.ok{border-color:#3f7a4a}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.close{position:absolute;right:16px;top:14px;z-index:2;min-height:44px;padding:0 8px;font-weight:700;color:var(--water);text-decoration:underline;text-underline-offset:3px;background:var(--white)}
+#form{width:min(520px,calc(100vw - 24px));overflow:auto}
+#form form{padding:22px 26px 24px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}#form h2{font-size:27px;font-weight:800;line-height:1.1}
+#form .w{grid-column:1/-1}
+label{display:grid;gap:3px;font-weight:700;font-size:16px;align-content:start}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid #6d8580;border-radius:3px;background:#fff;font-weight:400;font-size:17px}
+textarea{min-height:66px;resize:vertical}label small{font-weight:400;font-size:15px;color:var(--ink2);line-height:1.25}
+.err{color:var(--berry);font-weight:700;font-size:16px}.err:empty{display:none}
+.hist{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink2)}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;background:var(--ink);color:#fff;border-radius:4px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);line-height:1.2}
+#toast button{min-height:44px;padding:0 12px;font-weight:800;color:#a8dcec;text-decoration:underline;text-underline-offset:3px}
+
+@media(max-width:820px){
+ body{overflow:auto;display:block;height:auto}html{height:auto}
+ header{height:auto;flex-wrap:wrap;gap:0 10px;padding:6px 16px 0}h1{font-size:22px}
+ #reset{min-height:44px;font-size:15px}nav{width:100%;order:3;margin:0 -10px}nav button{min-height:46px;padding:0 10px}
+ .view{height:auto}#identify,#shelf{display:flex;flex-direction:column}
+ #chart{order:-1;padding:8px 8px 6px;grid-template-rows:repeat(3,92px)}
+ .plate{padding:2px}.plate b,.plate i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #key{overflow:visible;padding:14px 16px 90px}#key h2{font-size:25px}#answers{margin-top:14px}#answers .lnk{min-height:44px}
+ #wall{overflow:visible;padding:16px 16px 24px}#boards{grid-template-columns:1fr 1fr}.item .pic,.item .pic svg{height:168px}.tag .btn{min-height:44px}
+ #plan{padding:18px 16px 90px}
+ #plant[open]{display:block;overflow:auto;height:auto}.pl{height:270px;flex-direction:row;flex-wrap:wrap;padding:12px}.pl .big{height:240px;width:58%;flex:none}.pl .st2{height:200px;width:42%;flex:none}.pl p{display:none}
+ .info{padding:18px 18px 22px}.info h2{font-size:28px;padding:0}.close{background:var(--slate);color:var(--chalk);top:6px;right:8px}
+ #form form{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1>PlantIDCare</h1>
+ <nav aria-label="Sections"><button data-view="identify">Identify</button><button data-view="shelf">My plants<span id="due"></span></button></nav>
+ <button class="lnk" id="reset">Reset sample data</button>
+</header>
+<main>
+ <section id="identify" class="view" aria-label="Identify a plant"><div id="key"></div><div id="chart" role="group" aria-label="The fifteen plants in this guide"></div></section>
+ <section id="shelf" class="view" aria-label="My plants" hidden><div id="wall"></div><aside id="plan" aria-label="Next fourteen days"></aside></section>
+</main>
+<dialog id="plant" aria-labelledby="dlgT"></dialog>
+<dialog id="form" aria-labelledby="formT"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Drawing: every leaf is a half-outline mapped onto a bent midrib ---------- */
+const R=n=>Math.round(n*10)/10, rad=d=>d*Math.PI/180;
+const shade=(h,f)=>'#'+[1,3,5].map(i=>{const v=parseInt(h.substr(i,2),16);return Math.round(f<0?v*(1+f):v+(255-v)*f).toString(16).padStart(2,'0')}).join('');
+const rng=s=>()=>{s=(s*16807)%2147483647;return s/2147483647};
+function rib(x,y,ang,L,bend=0){
+ const N=24,P=[[x,y]];let px=x,py=y;
+ for(let i=0;i<N;i++){const a=rad(ang+bend*(i+.5)/N);px+=Math.sin(a)*L/N;py-=Math.cos(a)*L/N;P.push([px,py])}
+ return (u,v=0)=>{const a=rad(ang+bend*Math.max(0,Math.min(1,u)));let p;
+  if(u<=0)p=[x+Math.sin(a)*L*u,y-Math.cos(a)*L*u];else if(u>=1)p=[px+Math.sin(a)*L*(u-1),py-Math.cos(a)*L*(u-1)];
+  else{const k=u*N,i=Math.floor(k),f=k-i,A=P[i],B=P[i+1]||A;p=[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f]}
+  return [p[0]+Math.cos(a)*v,p[1]+Math.sin(a)*v]}}
+const smooth=(p,t=1)=>{let d='';for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;
+ d+=`C${R(b[0]+(c[0]-a[0])/6*t)} ${R(b[1]+(c[1]-a[1])/6*t)} ${R(c[0]-(e[0]-b[0])/6*t)} ${R(c[1]-(e[1]-b[1])/6*t)} ${R(c[0])} ${R(c[1])}`}return d};
+const SH={
+ oval:[[0,0],[.05,.36],[.2,.84],[.45,1],[.7,.8],[.9,.36],[1,0]],
+ lance:[[0,0],[.08,.45],[.28,.97],[.48,.95],[.74,.52],[.91,.15],[1,0]],
+ strap:[[0,.45],[.1,.7],[.35,1],[.65,.82],[.88,.4],[1,0]],
+ sword:[[0,.5],[.15,.7],[.5,1],[.8,.8],[.94,.34],[1,0]],
+ aloe:[[0,.86],[.1,1],[.4,.78],[.75,.38],[1,0]],
+ heart:[[0,0],[-.09,.28],[-.11,.62],[0,.92],[.2,1],[.46,.8],[.74,.4],[.92,.11],[1,0]],
+ fiddle:[[0,0],[-.02,.22],[.06,.5],[.24,.6],[.4,.58],[.6,.88],[.78,1],[.92,.74],[1,.3],[.985,0]],
+ obov:[[0,.12],[.15,.3],[.4,.76],[.68,1],[.9,.72],[1,0]],
+ tongue:[[0,.4],[.15,.7],[.5,.96],[.75,1],[.93,.66],[1,0]],
+ monstera:[[0,0],[-.1,.3],[-.11,.7],[-.02,.97],[.09,1.03],[.12,.95],[.115,.62],[.075,.4],[.15,.6],[.21,.97],[.27,1.01],[.33,.97],[.335,.86],[.29,.56],[.235,.36],[.34,.52],[.42,.87],[.48,.86],[.54,.78],[.53,.66],[.47,.42],[.41,.29],[.52,.42],[.61,.67],[.67,.61],[.72,.53],[.7,.42],[.65,.29],[.59,.21],[.7,.27],[.785,.4],[.86,.28],[.94,.12],[1,0]]};
+const wAt=(s,u)=>{const p=SH[s];let m=0;for(let i=0;i<p.length-1;i++){const[a,b]=p[i],[c,d]=p[i+1];if(u>=Math.min(a,c)&&u<=Math.max(a,c)&&a!==c)m=Math.max(m,b+(d-b)*(u-a)/(c-a))}return m};
+function half(f,s,w,holes){const pts=SH[s].map(([u,v])=>f(u,v*w));let d=`M${R(f(0)[0])} ${R(f(0)[1])}L${R(pts[0][0])} ${R(pts[0][1])}`+smooth(pts,s==='monstera'?.7:1);
+ for(const u of [.8,.6,.4,.2,0])d+='L'+f(u).map(R).join(' ');d+='Z';
+ if(holes)for(const[u,v,a]of holes){let q=[];for(let k=0;k<8;k++){const t=k*Math.PI/4;q.push(f(u+Math.cos(t)*a+Math.sin(t)*a*.5,w*(v+Math.sin(t)*a*2.1)))}d+='M'+q.map(p=>p.map(R).join(' ')).join('L')+'Z'}
+ return d}
+// o: x,y,a(ngle),L,w,b(end),s(hape),c(olour),l,r side scale, v(ein count), vc, mc, mw, holes
+function leaf(o){const{x,y,a,L,w,b=0,s='oval',c='#5b9157',l=1,r=1,v=0,mw=1.2,holes}=o;const f=rib(x,y,a,L,b),dk=o.c2||shade(c,-.2),vc=o.vc||shade(c,.28),mc=o.mc||shade(c,.4);
+ // light falls from the upper left, so the half that faces it is the paler one
+ const lit=Math.cos(rad(a+b*.4))>=0;
+ let h=`<path fill-rule="evenodd" fill="${lit?c:dk}" d="${half(f,s,-w*l,holes)}"/><path fill-rule="evenodd" fill="${lit?dk:c}" d="${half(f,s,w*r,holes)}"/>`;
+ if(v){let d='';for(let i=0;i<v;i++){const u=.06+.78*i/v;for(const k of [-l,r]){const e=Math.min(.97,u+.15),q=wAt(s,e)*.86;const A=f(u),M=f(u+.05,k*w*q*.55),B=f(e,k*w*q);d+=`M${A.map(R).join(' ')}Q${M.map(R).join(' ')} ${B.map(R).join(' ')}`}}h+=`<path d="${d}" fill="none" stroke="${vc}" stroke-width="${o.vw||.7}" stroke-linecap="round"/>`}
+ if(mw)h+=`<path d="M${[0,.25,.5,.75,.96].map(u=>f(u).map(R).join(' ')).join('L')}" fill="none" stroke="${mc}" stroke-width="${mw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ return h}
+const stem=(x,y,cx,cy,x2,y2,c,w)=>`<path d="M${R(x)} ${R(y)}Q${R(cx)} ${R(cy)} ${R(x2)} ${R(y2)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+function pot(c,o={}){const{x=120,y=234,w=43,bw=32,h=58}=o,d=shade(c,-.28);return `<ellipse cx="${x}" cy="${y+h}" rx="${bw+7}" ry="4" fill="#0a1214" opacity=".28"/><path d="M${x-w} ${y}L${x-bw} ${y+h-3}Q${x} ${y+h+6} ${x+bw} ${y+h-3}L${x+w} ${y}Z" fill="${c}"/><path d="M${x+w*.25} ${y+4}L${x+bw*.3} ${y+h+1}Q${x+bw*.8} ${y+h} ${x+bw} ${y+h-3}L${x+w} ${y}Z" fill="${d}" opacity=".55"/><path d="M${x-w-2} ${y}v9Q${x} ${y+21} ${x+w+2} ${y+9}v-9Z" fill="${shade(c,.1)}"/><path d="M${x+w*.25} ${y+6}v9Q${x+w*.8} ${y+13} ${x+w+2} ${y+9}v-9Z" fill="${d}" opacity=".5"/><ellipse cx="${x}" cy="${y}" rx="${w+2}" ry="7" fill="${shade(c,.22)}"/><ellipse cx="${x}" cy="${y+.6}" rx="${w-2.5}" ry="5.2" fill="#3a2b22"/>`}
+// a feather leaf: small lens-shaped leaflets either side of a midrib
+function frond(x,y,a,L,b,o){const f=rib(x,y,a,L,b);let A='',B='';const{n=20,len=14,w=2.4,rake=65,c='#6aa35b',from=.1,mc='#9a8a55',mw=1.2,prof=u=>Math.sin(Math.PI*Math.min(1,.12+u*.88))**.7}=o;
+ for(let i=0;i<n;i++){const u=from+(1-from)*i/n;for(const k of[-1,1]){const p=f(u),q=f(u+.01),t=Math.atan2(q[0]-p[0],p[1]-q[1]),g=t+k*rad(rake-(i/n)*18),l=len*prof((u-from)/(1-from)),droop=(o.droop||0)*l;const e=[p[0]+Math.sin(g)*l,p[1]-Math.cos(g)*l+droop],m=[(p[0]+e[0])/2,(p[1]+e[1])/2-droop*.35],nx=Math.cos(g)*w,ny=Math.sin(g)*w;const d=`M${R(p[0])} ${R(p[1])}Q${R(m[0]-nx)} ${R(m[1]-ny)} ${R(e[0])} ${R(e[1])}Q${R(m[0]+nx)} ${R(m[1]+ny)} ${R(p[0])} ${R(p[1])}`;k<0?A+=d:B+=d}}
+ const lit=Math.cos(rad(a+b*.5))>=0;return `<path d="${lit?A:B}" fill="${c}"/><path d="${lit?B:A}" fill="${shade(c,-.22)}"/><path d="M${[0,.2,.4,.6,.8,1].map(u=>f(u).map(R).join(' ')).join('L')}" fill="none" stroke="${mc}" stroke-width="${mw}" stroke-linecap="round" stroke-linejoin="round"/>`}
+function zz(x,y,a,L,b,c,n=8,k=1){const f=rib(x,y,a,L,b);let h=`<path d="M${[0,.2,.4,.6,.8,1].map(u=>f(u).map(R).join(' ')).join('L')}" fill="none" stroke="${shade(c,.12)}" stroke-width="${4*k}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ for(let i=0;i<n;i++){const u=.24+.72*i/n,p=f(u),A=a+b*u,z=(1-Math.abs(i/n-.45)*.7)*k;h+=leaf({x:p[0],y:p[1],a:A-52,b:14,L:33*z,w:8*z,c,mw:.8*k})+leaf({x:p[0],y:p[1],a:A+52,b:-14,L:33*z,w:8*z,c:shade(c,-.08),mw:.8*k})}
+ const t=f(.98);return h+leaf({x:t[0],y:t[1],a:a+b,L:25*k,w:6.5*k,c:shade(c,.1),mw:.8*k})}
+function snakeLeaf(x,y,a,L,w,b,c){const f=rib(x,y,a,L,b);let h=leaf({x,y,a,L,w,b,s:'sword',c:'#ddd07c',c2:'#c4b45f',mw:0})+leaf({x,y,a,L:L*.985,w:w*.76,b,s:'sword',c,mw:0});let d='';const n=Math.round(L/8.5);
+ for(let i=1;i<n;i++){const u=i/n*.95,W=wAt('sword',u)*w*.7,j=(i%3-1)*.006;d+='M'+[[-1,0],[-.55,.014],[-.1,-.006],[.35,.016],[1,.002]].map(([v,q])=>f(u+q+j*v,v*W).map(R).join(' ')).join('L')}
+ return h+`<path d="${d}" fill="none" stroke="${shade(c,-.45)}" stroke-width="${w*.2}" stroke-linejoin="round" opacity=".8"/>`}
+function aloeLeaf(x,y,a,L,w,b,c){const f=rib(x,y,a,L,b);let t='',k='';for(let i=1;i<13;i++){const u=i/13.5;for(const q of[-1,1]){const W=wAt('aloe',u)*w*q,A=f(u-.018,W*.95),B=f(u+.018,W*.95),C=f(u+.014,W+q*w*.2);t+=`M${A.map(R).join(' ')}L${C.map(R).join(' ')}L${B.map(R).join(' ')}Z`}
+  const p=f(u,((i*7)%5-2)/4*w*wAt('aloe',u)*1.1);if(i<11)k+=`M${p.map(R).join(' ')}l${R(Math.sin(rad(a))*w*.18)} ${R(-Math.cos(rad(a))*w*.18)}`}
+ return `<path d="${t}" fill="#e6dcae"/>`+leaf({x,y,a,L,w,b,s:'aloe',c,c2:shade(c,-.16),mw:0})+`<path d="${k}" stroke="#e3efd6" stroke-width="${R(w*.11)}" stroke-linecap="round" opacity=".75"/>`}
+function spiderLeaf(x,y,a,L,w,b,c){return leaf({x,y,a,L,w,b,s:'strap',c,mw:0})+leaf({x,y,a,L:L*.95,w:w*.42,b,s:'strap',c:'#f1eec6',c2:'#dcdba6',mw:0})}
+function marantaLeaf(o){const f=rib(o.x,o.y,o.a,o.L,o.b||0);let bl='';for(let i=0;i<5;i++){const u=.13+i*.15;for(const k of[-(o.l||1),o.r||1]){const W=k*o.w*wAt('oval',u+.06);const q=[f(u,W*.12),f(u+.02,W*.62),f(u+.1,W*.74),f(u+.1,W*.14)];bl+=`M${q[0].map(R).join(' ')}Q${q[1].map(R).join(' ')} ${q[2].map(R).join(' ')}Q${f(u+.12,W*.4).map(R).join(' ')} ${q[3].map(R).join(' ')}Z`}}
+ return leaf({...o,mw:0})+`<path d="${bl}" fill="#24483a"/>`+leaf({...o,c:'#00000000',c2:'#00000000',v:6,vc:'#d8485a',mc:'#e4596a',vw:Math.max(.9,o.L*.018),mw:Math.max(1.3,o.L*.026)}).replace(/<path fill-rule.*?\/>/g,'')}
+const marble=(o)=>{const f=rib(o.x,o.y,o.a,o.L,o.b||0);let d='';for(const[u,v,z,k]of[[.12,.45,.16,-1],[.38,.3,.2,-1],[.55,.2,.12,1],[.2,.55,.15,1],[.68,.12,.12,-1],[.34,.12,.1,1]]){const A=f(u,k*o.w*v*.4),B=f(u+z*1.4,k*o.w*(v+.12)),m=f(u+z*.2,k*o.w*(v+.24)),n=f(u+z*1.1,k*o.w*v*.55);d+=`M${A.map(R).join(' ')}Q${m.map(R).join(' ')} ${B.map(R).join(' ')}Q${n.map(R).join(' ')} ${A.map(R).join(' ')}Z`}return leaf(o)+`<path d="${d}" fill="#e6e39a" opacity=".9"/>`};
+function coin(x,y,r,ang,c,sq=.86){return `<g transform="translate(${R(x)} ${R(y)}) rotate(${ang}) scale(1 ${sq})"><circle r="${r}" fill="${shade(c,-.2)}"/><path d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0Q0 ${r*.5} ${-r} 0Z" fill="${c}"/><path d="${[0,45,90,135,180,225,270,315].map(t=>`M0 0L${R(Math.cos(rad(t))*r*.74)} ${R(Math.sin(rad(t))*r*.74)}`).join('')}" stroke="${shade(c,.22)}" stroke-width="${R(r*.045)}"/><circle r="${R(r*.13)}" fill="#eef2c4"/></g>`}
+function bloom(x,y,k,rot=0){const e=(a,rx,ry,d,c)=>`<ellipse cx="0" cy="${-d}" rx="${rx}" ry="${ry}" transform="rotate(${a})" fill="${c}"/>`;
+ return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})">${e(0,5,9.5,9,'#e9dbe6')}${e(128,5,9.5,9,'#d9c5d6')}${e(232,5,9.5,9,'#e3d2e0')}<path d="M0 0C5-13 19-13 20-3 20 7 7 8 0 0Z" fill="#f2e7ef"/><path d="M0 0C-5-13-19-13-20-3-20 7-7 8 0 0Z" fill="#fbf5f9"/><path d="M2-1L16-5M2 0L16 1M-2-1L-16-5M-2 0L-16 1" stroke="#d3a9c6" stroke-width=".7"/><path d="M-4 2Q0-3 4 2Q6 9 0 11Q-6 9-4 2Z" fill="#b13c74"/><circle r="2.1" cy=".5" fill="#efc65a"/></g>`}
+const spathe=(x,y,a,L)=>{const f=rib(x,y,a,L,-6),m=f(.04),n=f(.52);return leaf({x,y,a,L,w:L*.36,b:-6,s:'lance',c:'#fbfbf2',c2:'#dfe5d6',l:1,r:.8,v:5,vc:'#cfd9c6',mc:'#c4d2b8',mw:.8})+`<path d="M${m.map(R).join(' ')}L${n.map(R).join(' ')}" stroke="#e2cf7c" stroke-width="${L*.11}" stroke-linecap="round"/>`};
+
+const ART={
+ monstera(){const c='#4f8f55',s='#7ba765';let h=pot('#c9c6b4');const M=(sx,cx,cy,x,y,a,L,k=0,l=1,r=1)=>h+=stem(sx,236,cx,cy,x,y,s,3.4)+leaf({x,y,a,L,w:L*.47,b:8,s:'monstera',c:shade(c,k),l,r,v:5,mw:1.7,holes:[[.2,.2,.035],[.37,.18,.032],[.53,.15,.026]]});
+  M(118,112,150,112,96,-14,84,-.12);M(114,84,180,78,128,-62,72,-.05,1,.85);M(125,150,170,158,112,42,82,.02,.9,1);M(112,70,215,68,190,-104,56,-.08,.9,1);M(128,176,200,178,168,92,66,-.1,1,.9);M(120,128,190,120,158,4,72,.1,1,.92);return h},
+ pothos(){let h='';// on a low stand, so the vines have room to hang
+  h+=`<path d="M86 206L78 290M154 206L162 290M83 250H157" stroke="#8d6a49" stroke-width="5" stroke-linecap="round"/><rect x="76" y="201" width="88" height="7" rx="2" fill="#a57c57"/>`+pot('#5f7f8c',{y:152,h:48,w:36,bw:27});const r=rng(9),c='#64a455';
+  const vine=(p,n,k0)=>{let q='M'+p[0].join(' ')+smooth(p);h+=`<path d="${q}" fill="none" stroke="#8fae5c" stroke-width="2.2"/>`;for(let i=0;i<n;i++){const t=i/(n-1)*(p.length-1.001),j=Math.floor(t),g=t-j,A=p[j],B=p[j+1],x=A[0]+(B[0]-A[0])*g,y=A[1]+(B[1]-A[1])*g,side=i%2?1:-1,L=31-10*i/n;h+=marble({x:x+side*3,y,a:180-side*(38+r()*26)*(y<150?2:1)+k0,L,w:L*.4,s:'heart',c:shade(c,(r()-.5)*.2),l:1,r:.9,mw:.9})}};
+  const cr=[[102,148,-52,42],[138,146,46,42],[120,138,-8,46],[92,140,-80,36],[150,142,78,36],[110,146,-30,38],[131,144,24,40],[120,150,170,32]];
+  vine([[88,152],[66,160],[56,190],[60,225],[52,262]],9,0);vine([[152,152],[176,162],[184,186],[178,206],[186,228]],7,0);
+  for(const[x,y,a,L]of cr)h+=stem(120,154,(x+120)/2,y-6,x,y,'#8fae5c',2)+marble({x,y,a,L,w:L*.41,s:'heart',c:shade(c,(r()-.5)*.16),mw:1});
+  vine([[112,156],[104,180],[108,205],[100,232]],5,0);return h},
+ snake(){let h=pot('#a7685a');for(const[x,a,L,w,b,k]of[[104,-10,168,11,3,-.14],[136,9,182,11,-4,-.12],[120,-1,204,12,2,-.06],[92,-15,120,10,4,0],[148,16,136,10.5,-6,-.02],[108,-5,146,12,-3,.08],[131,5,154,12,4,.05],[119,1,98,11,-2,.14]])h+=snakeLeaf(x,238,a,L,w,b,shade('#5c8f6b',k));return h},
+ zz(){let h=pot('#d8d4c6');const c='#3f8450';for(const[x,a,L,b,k]of[[112,-14,172,-20,-.14],[130,12,176,18,-.1],[104,-34,150,-30,0],[138,34,152,28,-.03],[120,0,150,6,.1]])h+=zz(x,237,a,L,b,shade(c,k));return h},
+ spider(){let h=pot('#4f7d86');const r=rng(5),c='#6fae5a',A=[];for(let i=-10;i<=10;i++)A.push([i*6.6+(r()-.5)*5,112+r()*48-Math.abs(i)*1.4,i]);A.sort((p,q)=>Math.abs(p[2]*37%11)-Math.abs(q[2]*37%11));
+  const run=(p,x,y)=>{h+=`<path d="M${p}" fill="none" stroke="#c9cd86" stroke-width="2"/>`;for(let i=-4;i<=4;i++)h+=spiderLeaf(x,y,i*24+(i<0?-8:8),25,2.3,(i||1)*13,c);h+=`<path d="M${x-2} ${y}l-3 8M${x} ${y}l1 9M${x+2} ${y}l4 7" stroke="#e5e1c4" stroke-width="1.2"/>`};
+  for(const[a,L,i]of A)h+=spiderLeaf(120+i*1.6,236,a,L,4.4,(i<0?-1:1)*(34+Math.abs(i)*7),shade(c,(r()-.5)*.22));
+  run('126 232C140 150 214 140 208 236',208,238);run('114 232C92 172 34 176 34 250',34,252);return h},
+ peacelily(){let h=pot('#8f9a86');const c='#3f7f4b';const S=(x,y,a,L)=>stem(120,236,120+(x-120)*.25,(y+236)/2,x,y,'#86a96a',2.4)+spathe(x,y,a,L);
+  for(const[x,y,a,L,b,k]of[[96,150,-22,82,-22,-.16],[144,148,20,84,22,-.14],[76,176,-46,78,-34,-.1],[165,174,46,78,34,-.1],[118,140,-4,86,-6,-.08]])h+=stem(120,236,120+(x-120)*.4,196,x,y,'#6d9a58',2.2)+leaf({x,y,a,L,w:L*.24,b,s:'lance',c:shade(c,k),v:7});
+  h+=S(136,96,14,60)+S(98,108,-16,52);
+  for(const[x,y,a,L,b,k]of[[72,206,-68,66,-40,0],[168,206,68,66,40,-.02],[98,188,-28,74,-30,.06],[142,190,28,74,30,.03],[120,194,2,68,8,.12]])h+=stem(120,237,120+(x-120)*.5,222,x,y,'#6d9a58',2.2)+leaf({x,y,a,L,w:L*.25,b,s:'lance',c:shade(c,k),v:7,l:1,r:.88});return h},
+ rubber(){let h=pot('#d5b36b');const c='#2f6a4c';h+=`<path d="M120 238C117 190 123 130 119 52" fill="none" stroke="#7a5b43" stroke-width="5.5" stroke-linecap="round"/>`;
+  const L=(y,a,l,k,s1=1,s2=1,b=10)=>{const d=a<0?-1:1,x=120+d*13;h+=stem(120,y+8,120+d*6,y+3,x,y,'#a5624f',2.6)+leaf({x,y,a,L:l,w:l*.27,b:b*d,s:'oval',c:shade(c,k),v:9,vc:shade(c,.14),vw:.6,mc:'#cf8a75',mw:1.8,l:s1,r:s2})};
+  L(76,-34,68,-.1);L(92,40,74,-.08);L(120,-62,82,0,1,.85);L(134,64,84,-.04,.85,1);L(166,-84,80,.05,.9,1);L(178,86,78,0,1,.86);L(204,-104,62,-.05);L(208,112,58,.04);
+  h+=leaf({x:119,y:62,a:-14,L:58,w:14,c:shade(c,.14),mc:'#cf8a75',v:6,vc:shade(c,.2)})+leaf({x:119,y:58,a:7,L:46,w:4,s:'lance',c:'#c25a4b',mw:.8});return h},
+ fiddle(){let h=pot('#6b7f96');const c='#5a9a4f';h+=`<path d="M120 238C123 190 117 140 120 70" fill="none" stroke="#7e6146" stroke-width="6" stroke-linecap="round"/>`;
+  const L=(y,a,l,k,s1=1,s2=1)=>{const d=a<0?-1:1;h+=stem(120,y+4,120+d*4,y,120+d*9,y,'#a7a35c',2.6)+leaf({x:120+d*9,y,a,L:l,w:l*.36,b:12*d,s:'fiddle',c:shade(c,k),v:6,vc:'#d3dc9a',vw:1,mc:'#dfe5ae',mw:1.8,l:s1,r:s2})};
+  L(82,-22,66,-.16);L(88,30,70,-.12);L(116,-58,76,-.04,1,.86);L(128,62,78,-.06,.9,1);L(162,-86,72,.05,.9,1);L(172,92,72,0,1,.88);L(108,4,64,.12,1,.9);return h},
+ aloe(){let h=pot('#b9785c');for(const[x,a,L,w,b,k]of[[112,-10,150,12,-6,-.12],[130,12,146,12,8,-.12],[100,-30,142,13,-12,-.05],[140,32,138,13,14,-.05],[92,-54,116,12,-8,0],[148,56,114,12,8,0],[120,1,132,14,3,.04],[106,-22,104,14,-14,.12],[134,24,102,14,14,.1]])h+=aloeLeaf(x,239,a,L,w,b,shade('#7fae86',k));return h},
+ jade(){let h=pot('#54707a'),lv='';const r=rng(21),c='#5d9d5a';
+  const pad=(x,y,a,L)=>{lv+=leaf({x,y,a,L,w:L*.4,s:'obov',c:shade(c,(r()-.45)*.34),mw:0,l:1,r:.85}).replace('/>',' stroke="#b5604f" stroke-width=".8"/>')};
+  const K=1.22,br=(x,y,a,L,w,d)=>{const f=rib(x,y,a,L,(r()-.5)*26),e=f(1);h+=`<path d="M${[0,.33,.66,1].map(u=>f(u).map(R).join(' ')).join('L')}" fill="none" stroke="${d>1?'#84664b':'#8f8a55'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+   if(d>0){br(e[0],e[1],a-24-r()*14,L*.74,w*.66,d-1);br(e[0],e[1],a+24+r()*14,L*.74,w*.66,d-1);if(d===2)br(e[0],e[1],a+(r()-.5)*10,L*.8,w*.6,d-1)}
+   if(d<2)for(const u of d?[.8]:[.35,.8]){const p=f(u);pad(p[0],p[1],a-68,22*K);pad(p[0],p[1],a+68,22*K)}
+   if(!d){pad(e[0],e[1],a-26,21*K);pad(e[0],e[1],a+26,21*K);pad(e[0],e[1],a,17*K)}};
+  br(120,238,-3,60,15,3);return h+lv},
+ pilea(){let h=pot('#cdbfa4');const c='#62a65c';h+=`<path d="M120 238V152" stroke="#8a6d50" stroke-width="6" stroke-linecap="round"/>`;const P=[[-92,64,15,196],[88,66,15,192],[-70,86,17,176],[70,88,17,172],[-48,98,18,160],[46,100,18,158],[-24,104,17,152],[22,108,17,150],[-104,48,13,212],[104,48,13,208],[-2,86,16,150],[-56,58,16,184],[54,58,16,182],[-26,64,17,166],[28,60,17,168],[0,42,17,172]];
+  let s='',q='';P.forEach(([a,L,rr,y],i)=>{const x=120+Math.sin(rad(a))*L,Y=y-Math.cos(rad(a))*L*.95;s+=stem(120,y,120+Math.sin(rad(a))*L*.45,y-Math.cos(rad(a))*L*.7-6,x,Y,'#b3a273',1.8);q+=coin(x,Y,rr,a*.35,shade(c,((i*5)%7-3)*.05),.8+((i*3)%4)*.05)});return h+s+q},
+ maranta(){let h=pot('#d3cfc4');const c='#79ae64';for(const[x,y,a,L,b,k,l,r]of[[92,168,-34,66,-14,-.12,1,.9],[146,166,32,68,14,-.1,.9,1],[120,156,-2,70,0,-.06,1,1],[72,196,-66,62,-18,0,1,.85],[168,196,66,62,18,-.02,.85,1],[62,226,-100,50,-18,-.08,1,.8],[178,226,100,50,18,-.08,.8,1],[104,206,-26,62,-12,.08,1,.92],[140,208,30,62,14,.05,.92,1],[92,236,-128,46,10,.04,1,.9],[146,238,132,46,-10,.02,.9,1]])h+=stem(120,237,(120+x)/2,y+4,x,y,'#a86a5c',2)+marantaLeaf({x,y,a,L,w:L*.31,b,s:'oval',c:shade(c,k),l,r});return h},
+ fern(){let h=pot('#7a5b4a');const r=rng(13);const F=[[-6,150,-20],[10,152,24],[-22,150,-48],[26,150,52],[-40,146,-66],[44,146,64],[-58,136,-78],[60,136,76],[-76,116,-78],[78,116,78],[-14,120,-70],[16,122,74],[-94,88,-66],[96,88,66],[2,112,14]];F.forEach(([a,L,b],i)=>h+=frond(120+a*.18,236,a,L,b,{n:34,len:13.5,w:2.5,rake:80,c:shade('#74b25c',(r()-.62)*.4),mc:'#b0a05e',mw:1,from:.08}));return h},
+ palm(){let h=pot('#a9b4a0');const c='#5fa257';for(const[x,X,Y]of[[112,104,150],[128,136,142],[120,120,118]])h+=`<path d="M${x} 238Q${x} ${Y+40} ${X} ${Y}" fill="none" stroke="#7d9a55" stroke-width="4"/><path d="M${x-3} 224h6M${x-2} 208h6M${x-2} 192h6" stroke="#c8c890" stroke-width="1.2"/>`;
+  for(const[x,y,a,L,b,k]of[[104,152,-30,112,-50,-.16],[136,144,30,116,50,-.14],[120,120,-10,102,-34,-.08],[120,120,16,104,40,-.06],[104,156,-62,96,-54,0],[136,150,62,96,54,0],[104,168,-84,78,-44,.08],[136,164,86,78,44,.06],[120,130,-44,100,-58,.08],[120,130,46,98,60,.04],[120,124,2,88,8,.14]])h+=frond(x,y,a,L,b,{n:13,len:33,w:3.1,rake:56,droop:.22,from:.22,c:shade(c,k),mc:'#a6bd72',mw:1.6});return h},
+ orchid(){let h=pot('#e0ddd0',{w:36,bw:28});h+=`<path d="M126 236C132 180 122 130 134 96C142 70 172 58 200 74" fill="none" stroke="#7f9355" stroke-width="3" stroke-linecap="round"/><path d="M124 238L131 112" stroke="#a88a5e" stroke-width="2"/><path d="M127 170h5M128 142h5" stroke="#5c6f41" stroke-width="3"/>`;
+  h+=`<path d="M96 232C78 226 72 244 60 240M146 232C164 224 168 246 182 238M104 234C92 250 88 252 86 268" fill="none" stroke="#b9c3ae" stroke-width="4" stroke-linecap="round"/>`;
+  for(const[x,a,L,b,k]of[[106,-62,84,-36,-.12],[134,60,88,36,-.12],[112,-40,74,-44,.02],[130,42,72,44,0],[120,-74,62,-46,.12]])h+=leaf({x,y:234,a,L,w:14,b,s:'tongue',c:shade('#4f8d58',k),mw:1.6,mc:shade('#4f8d58',.22)});
+  for(const[x,y,k,r]of[[136,102,1.12,-6],[150,72,1.12,8],[176,58,1,12],[196,72,.8,16],[118,86,.96,-14]])h+=bloom(x,y,k,r);
+  return h+`<ellipse cx="208" cy="82" rx="5" ry="7" fill="#bcae92"/><ellipse cx="215" cy="93" rx="3.6" ry="5" fill="#a5a878"/>`}
+};
+// one leaf, close up
+const STUDY={
+ monstera:()=>stem(80,200,82,184,80,168,'#7ba765',4)+leaf({x:80,y:168,a:0,L:146,w:66,s:'monstera',c:'#4f8f55',v:5,mw:2.6,vw:1.2,holes:[[.2,.2,.035],[.37,.18,.032],[.53,.15,.026]]}),
+ pothos:()=>stem(80,200,84,184,80,166,'#8fae5c',4)+marble({x:80,y:166,a:0,L:142,w:56,s:'heart',c:'#64a455',mw:2.4}),
+ snake:()=>snakeLeaf(80,198,0,186,20,4,'#5c8f6b'),
+ zz:()=>zz(80,200,-4,158,10,'#3f8450',7,1.15),
+ spider:()=>spiderLeaf(52,196,-6,190,9,46,'#6fae5a'),
+ peacelily:()=>stem(80,200,82,188,80,176,'#6d9a58',4)+leaf({x:80,y:176,a:0,L:164,w:36,s:'lance',c:'#3f7f4b',v:9,mw:2.2,vw:1}),
+ rubber:()=>stem(80,200,82,188,80,178,'#a5624f',5)+leaf({x:80,y:178,a:0,L:162,w:43,c:'#2f6a4c',v:12,vc:'#4b8566',mc:'#cf8a75',mw:3}),
+ fiddle:()=>stem(80,200,82,190,80,180,'#a7a35c',5)+leaf({x:80,y:180,a:0,L:162,w:56,s:'fiddle',c:'#5a9a4f',v:7,vc:'#d3dc9a',vw:1.8,mc:'#dfe5ae',mw:3}),
+ aloe:()=>aloeLeaf(80,200,0,186,22,6,'#7fae86'),
+ jade:()=>stem(80,200,80,186,80,176,'#8f8a55',5)+leaf({x:80,y:178,a:-46,L:86,w:30,s:'obov',c:'#5d9d5a',mw:0}).replace('/>',' stroke="#b5604f" stroke-width="2"/>')+leaf({x:80,y:178,a:46,L:86,w:30,s:'obov',c:'#5d9d5a',mw:0}).replace('/>',' stroke="#b5604f" stroke-width="2"/>')+leaf({x:80,y:172,a:0,L:104,w:33,s:'obov',c:'#6fae6a',mw:0}).replace('/>',' stroke="#b5604f" stroke-width="2"/>'),
+ pilea:()=>stem(66,202,70,140,80,88,'#b3a273',4)+coin(80,82,62,0,'#62a65c',.96),
+ maranta:()=>stem(80,200,82,186,80,172,'#a86a5c',4)+marantaLeaf({x:80,y:172,a:0,L:152,w:50,s:'oval',c:'#79ae64'}),
+ fern:()=>frond(80,202,-3,190,8,{n:32,len:34,w:4.6,rake:82,c:'#74b25c',mc:'#b0a05e',mw:2,from:.1}),
+ palm:()=>frond(80,202,-3,140,8,{n:11,len:68,w:6,rake:54,droop:.12,c:'#5fa257',mc:'#a6bd72',mw:3,from:.18}),
+ orchid:()=>bloom(80,92,3.3)};
+const cache={};
+const art=(id,cls='')=>`<svg class="${cls}" viewBox="0 2 240 296" overflow="visible" aria-hidden="true">${cache[id]||(cache[id]=/^(zz|fern|spider)$/.test(id)?`<g transform="translate(120 293) scale(.9) translate(-120 -293)">${ART[id]()}</g>`:ART[id]())}</svg>`;
+const study=(id,cls='')=>`<svg class="${cls}" viewBox="0 0 160 206" aria-hidden="true">${STUDY[id]()}</svg>`;
+const ic=s=>`<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
+const G='#4c8050',il=(s,x={})=>leaf({x:24,y:44,a:0,L:40,w:14,s,c:G,mw:1.2,...x});
+const ICON={
+ single:il('oval'),cut:il('monstera',{y:38,L:34,w:18}),feather:frond(24,46,0,42,0,{n:7,len:15,w:3.4,rake:60,c:G,mc:G,mw:1.6,from:.2}),fleshy:aloeLeaf(24,45,0,40,8,0,'#5e9469'),
+ long:il('sword',{L:42,w:5}),oval:il('oval',{w:13}),heart:il('heart',{y:37,L:33,w:17}),round:coin(24,24,18,0,G,1),fiddle:il('fiddle',{w:15}),
+ trail:`<path d="M6 12C22 6 34 16 32 44" fill="none" stroke="${G}" stroke-width="2"/>`+[[14,9,150],[25,12,40],[32,22,215],[33,31,120],[32,40,215]].map(([x,y,a])=>leaf({x,y,a,L:13,w:5.5,s:'heart',c:G,mw:0})).join(''),
+ clump:[-52,-26,0,26,52].map(a=>leaf({x:24,y:42,a,L:36-Math.abs(a)*.12,w:4,b:a*.5,s:'strap',c:G,mw:0})).join('')+`<path d="M6 43H42" stroke="#5b402b" stroke-width="2"/>`,
+ upright:`<path d="M24 43V8" stroke="#7a5b43" stroke-width="2.6"/>`+[[14,-50],[14,50],[25,-65],[25,65]].map(([y,a])=>leaf({x:24,y,a,L:17,w:5,c:G,mw:0})).join('')+leaf({x:24,y:14,a:0,L:12,w:4,c:G,mw:0})+`<path d="M6 43H42" stroke="#5b402b" stroke-width="2"/>`,
+ plain:il('oval',{mw:0}),stripe:spiderLeaf(24,46,0,42,7,0,G),bands:snakeLeaf(24,46,0,43,9,0,G),marbled:marble({x:24,y:38,a:0,L:34,w:16,s:'heart',c:G,mw:1}),veined:marantaLeaf({x:24,y:44,a:0,L:40,w:14,s:'oval',c:'#6da35c'}),flecks:aloeLeaf(24,45,0,40,9,0,'#4f8560'),
+ thickl:leaf({x:24,y:42,a:-34,L:34,w:9,c:'#2f6d42'})+leaf({x:24,y:42,a:34,L:34,w:9,c:'#2f6d42'}),ribbon:frond(24,46,0,30,0,{n:5,len:26,w:2.4,rake:50,c:G,mc:G,from:.15}),crowd:frond(24,46,0,43,0,{n:17,len:11,w:1.7,rake:84,c:G,mc:G,from:.05})};
+
+/* ---------- The key ---------- */
+const Q=[
+ {id:'type',q:'How is one leaf built?',h:'Look at a full-grown leaf, not a new one.',o:[['single','One undivided blade'],['cut','Cut into fingers, or with holes'],['feather','Many leaflets along one stalk'],['fleshy','Thick, juicy and firm']]},
+ {id:'shape',q:'What shape is the leaf?',h:'On a feather-like leaf, look at the whole leaflet.',o:[['long','Long and narrow, like a strap or sword'],['oval','Oval, with or without a point'],['heart','Heart-shaped'],['round','Round as a coin'],['fiddle','Pinched waist, broad top']]},
+ {id:'leaflet',q:'What are the leaflets like?',h:'Leaflets are the small blades that sit along the stalk.',o:[['thickl','Plump, dark and very shiny'],['ribbon','Thin ribbons, longer than a finger'],['crowd','Short, soft and tightly packed']]},
+ {id:'pose',q:'How do the leaves stand?',h:'Look from the side, at pot height.',o:[['stiff','Straight up and stiff'],['arch','Arching over, soft like grass'],['rosette','Spreading in a spiky rosette'],['low','A few broad leaves, low and sideways']]},
+ {id:'habit',q:'How does the plant grow?',h:'Step back and look at the whole plant.',o:[['trail','Stems that trail or climb'],['clump','Leaves rise from the soil, no clear stem'],['upright','Upright stem or trunk above the soil']]},
+ {id:'mark',q:'What markings do the leaves have?',h:'Ignore brown tips and damage.',o:[['plain','Plain green'],['stripe','Cream stripes along the leaf'],['bands','Wavy dark bands across it'],['marbled','Cream or yellow marbling'],['veined','Coloured veins with dark blotches'],['flecks','Small pale flecks']]},
+ {id:'size',q:'How long is a full-grown leaf?',h:'Measure the whole leaf, including every leaflet, without the bare stalk.',o:[['s','Under 8 cm'],['m','8 to 25 cm'],['l','Over 25 cm']]},
+ {id:'extra',q:'Can you see any of these?',h:'Choose one only if you can see it now. Plants do not always show them.',o:[['runner','Baby plants on long thin stems'],['hood','White hood around a pale spike'],['centre','Stalk joins the middle of the leaf'],['aerial','Thick roots growing above the soil'],['fold','Leaves fold upwards at night'],['teeth','Small teeth along the leaf edge'],['sheath','Pointed red sheath at the growing tip']]}
+];
+const P=[
+ {id:'monstera',n:'Swiss cheese plant',l:'Monstera deliciosa',t:{type:'cut',shape:'heart',habit:'trail',mark:'plain marbled',size:'l',extra:'aerial'},
+  r:['Large leaves split to the edge, with holes near the midrib','Thick climbing stem with cord-like roots','Young leaves are whole, so judge by the older ones'],light:'Bright, out of direct midday sun. Copes with less, but splits fewer leaves.',water:'When the top 3 to 5 cm of mix is dry.',days:8,soil:'Chunky, free-draining mix. Give it a pole to climb.',trouble:'Yellow lower leaves and wet mix usually mean too much water.',pet:['tox','Its calcium oxalate crystals irritate the mouth and stomach.']},
+ {id:'pothos',n:'Golden pothos',l:'Epipremnum aureum',t:{type:'single',shape:'heart',habit:'trail',mark:'marbled plain',size:'m',extra:'aerial'},
+  r:['Heart-shaped leaves, one at a time along a trailing stem','Yellow or cream marbling, stronger in good light','Small brown root nubs where leaves meet the stem'],light:'Medium to bright, indirect. Marbling fades in shade.',water:'When the top 3 to 5 cm of mix is dry.',days:8,soil:'Ordinary houseplant mix that drains well.',trouble:'Bare, stretched vines need more light. Cut them back and root the pieces in water.',pet:['tox','Its calcium oxalate crystals irritate the mouth and stomach.']},
+ {id:'snake',n:'Snake plant',l:'Dracaena trifasciata',t:{type:'single fleshy',shape:'long',habit:'clump',pose:'stiff',mark:'bands plain',size:'l',extra:''},
+  r:['Stiff, upright swords that rise straight from the soil','Wavy dark bands across the leaf','Many forms have a yellow edge'],light:'Almost any indoors. Grows fastest in bright light.',water:'Only when the mix is dry all the way down.',days:18,soil:'Gritty, fast-draining mix, such as one for cacti.',trouble:'Soft, collapsing leaf bases mean rot from too much water.',pet:['tox','It contains saponins, which can cause vomiting and diarrhoea.']},
+ {id:'rubber',n:'Rubber plant',l:'Ficus elastica',t:{type:'single',shape:'oval',habit:'upright',mark:'plain marbled',size:'m l',extra:'sheath'},
+  r:['Thick, glossy ovals placed singly along an upright stem','New leaves unroll from a pointed reddish sheath','Damaged leaves drip milky sap'],light:'Bright, indirect.',water:'When the top 3 to 5 cm of mix is dry.',days:9,soil:'Houseplant mix that drains well. Wipe dust off the leaves.',trouble:'Sudden leaf drop often follows a move, a draught or soggy mix.',pet:['tox','The milky sap can irritate skin, mouth and stomach.']},
+ {id:'fiddle',n:'Fiddle-leaf fig',l:'Ficus lyrata',t:{type:'single',shape:'fiddle',habit:'upright',mark:'plain',size:'m l',extra:''},
+  r:['Big leathery leaves, broad at the top with a narrower waist','Strong pale veins','Woody trunk; damaged leaves drip milky sap'],light:'Bright and steady. Turn it now and then for even growth.',water:'When the top 3 to 5 cm of mix is dry.',days:8,soil:'Houseplant mix that drains well.',trouble:'Dislikes being moved, cold draughts and wet roots; all can drop leaves.',pet:['tox','The milky sap can irritate skin, mouth and stomach.']},
+ {id:'zz',n:'ZZ plant',l:'Zamioculcas zamiifolia',t:{type:'feather',leaflet:'thickl',shape:'oval',habit:'clump upright',mark:'plain',size:'l',extra:''},
+  r:['Shiny, waxy leaflets along a thick arching stalk','Stalks are fat at the base and rise from the soil','Stores water in potato-like rhizomes'],light:'Low to bright, out of strong direct sun.',water:'Only when the mix is dry all the way down.',days:20,soil:'Free-draining mix in a pot with a hole.',trouble:'Yellowing stalks usually mean it has been watered too often.',pet:['ask','It belongs to the arum family and its sap can irritate. We found less agreement about how harmful it is, so keep it out of reach.']},
+ {id:'fern',n:'Boston fern',l:'Nephrolepis exaltata',t:{type:'feather',leaflet:'crowd',shape:'long',habit:'clump',mark:'plain',size:'l',extra:''},
+  r:['Arching fronds with rows of short, close leaflets','Fronds rise from a dense crown at soil level','Rows of round spore dots may show underneath'],light:'Bright shade, away from direct sun.',water:'When the surface just starts to dry. Never let it dry out fully.',days:4,soil:'Moisture-holding mix that still drains.',trouble:'Crisp brown fronds point to dry air or a missed watering.',pet:['ok','Listed as non-toxic to cats and dogs.']},
+ {id:'palm',n:'Parlour palm',l:'Chamaedorea elegans',t:{type:'feather',leaflet:'ribbon',shape:'long',habit:'upright clump',mark:'plain',size:'l',extra:''},
+  r:['Feather leaves with thin, pointed ribbons','Slim green canes with rings, often several to a pot','Stays small and grows slowly'],light:'Medium, indirect. Direct sun scorches it.',water:'When the top 2 to 3 cm of mix is dry.',days:7,soil:'Houseplant mix that drains well. It likes a snug pot.',trouble:'Fine webbing and speckled leaves mean spider mites; rinse the leaves.',pet:['ok','Listed as non-toxic to cats and dogs.']},
+ {id:'pilea',n:'Chinese money plant',l:'Pilea peperomioides',t:{type:'single',shape:'round',habit:'upright',mark:'plain',size:'s m',extra:'centre'},
+  r:['Flat round leaves, each held up on a long thin stalk','The stalk joins near the middle, marked by a pale dot','Small new plants pop up around the base'],light:'Bright, indirect. Turn it weekly; it leans to the window.',water:'When the top 3 cm of mix is dry.',days:7,soil:'Houseplant mix that drains well.',trouble:'Cupped or drooping leaves can mean too much sun or too much water.',pet:['ok','Generally regarded as non-toxic to cats and dogs.']},
+ {id:'jade',n:'Jade plant',l:'Crassula ovata',t:{type:'fleshy',shape:'oval',habit:'upright',mark:'plain',size:'s',extra:''},
+  r:['Plump oval leaves in opposite pairs','Thick branching stems that turn brown and woody','Leaf edges may redden in strong light'],light:'As much light as you have, with some direct sun.',water:'When the mix is dry all the way down.',days:16,soil:'Gritty cactus mix in a heavy pot.',trouble:'Wrinkled leaves mean thirst. Soft, dropping leaves mean too much water.',pet:['tox','Can cause vomiting and unsteadiness. The exact toxin is not known.']},
+ {id:'aloe',n:'Aloe vera',l:'Aloe vera',t:{type:'fleshy',shape:'long',habit:'clump',pose:'rosette',mark:'plain flecks',size:'l',extra:'teeth'},
+  r:['Thick tapering leaves in a rosette','Small pale teeth along both edges','Clear gel inside; pale flecks on young plants'],light:'Very bright, with some direct sun once it is used to it.',water:'When the mix is dry all the way down.',days:16,soil:'Gritty cactus mix in a pot with a hole.',trouble:'Thin, curled leaves mean thirst. Mushy ones mean rot.',pet:['tox','Can cause vomiting and diarrhoea if chewed.']},
+ {id:'spider',n:'Spider plant',l:'Chlorophytum comosum',t:{type:'single',shape:'long',habit:'clump',pose:'arch',mark:'stripe plain',size:'l',extra:'runner'},
+  r:['Soft, arching grassy leaves from one point','Usually a cream stripe down the middle or edges','Baby plants dangle on long wiry stems'],light:'Bright to medium, indirect.',water:'When the top 2 to 3 cm of mix is dry.',days:7,soil:'Ordinary houseplant mix.',trouble:'Brown tips are common and harmless; dry spells and mineral-rich water add to them.',pet:['ok','Listed as non-toxic to cats and dogs.']},
+ {id:'peacelily',n:'Peace lily',l:'Spathiphyllum',t:{type:'single',shape:'oval',habit:'clump',mark:'plain',size:'m l',extra:'hood'},
+  r:['Dark, pointed leaves on long stalks from the soil','Veins sink in and curve towards the tip','White hood-like bract around a knobbly spike'],light:'Medium to bright, indirect. Flowers less in shade.',water:'When the surface is dry, before it wilts.',days:6,soil:'Moisture-holding mix that still drains.',trouble:'Sudden drooping usually means thirst, and it recovers after a soak.',pet:['tox','Its calcium oxalate crystals irritate the mouth. It is not a true lily, which is far more dangerous to cats.']},
+ {id:'maranta',n:'Prayer plant',l:'Maranta leuconeura',t:{type:'single',shape:'oval',habit:'clump trail',mark:'veined',size:'m',extra:'fold'},
+  r:['Oval leaves with red or pale veins and dark blotches','Low and spreading rather than tall','Leaves fold upwards in the evening'],light:'Medium, indirect. Direct sun fades the pattern.',water:'When the surface just starts to dry.',days:5,soil:'Moisture-holding mix that still drains.',trouble:'Curled, crisp edges point to dry air or dry mix.',pet:['ok','Listed as non-toxic to cats and dogs.']},
+ {id:'orchid',n:'Moth orchid',l:'Phalaenopsis',t:{type:'single fleshy',shape:'oval long',habit:'clump',pose:'low',mark:'plain',size:'m l',extra:'aerial'},
+  r:['A few broad, leathery leaves in two ranks','Silvery roots wander over the pot edge','Flat, moth-like flowers on an arching stem'],light:'Bright, indirect. An east window suits it.',water:'When the bark is nearly dry and roots look silvery. Let it drain fully.',days:8,soil:'Orchid bark, not potting soil.',trouble:'Limp, wrinkled leaves mean the roots are dry or have rotted; check them.',pet:['ok','Listed as non-toxic to cats and dogs.']}
+];
+const byId=Object.fromEntries(P.map(p=>[p.id,p]));
+const has=(p,q,a)=>(p.t[q]||'').split(' ').includes(a);
+const fits=(ans)=>P.filter(p=>ans.every(({q,a})=>a==='skip'||(a!=='none'&&has(p,q,a))));
+function nextQ(ans,c){if(!ans.length)return Q[0];let best=null,bs=Infinity;for(const q of Q){if(ans.some(x=>x.q===q.id))continue;if((q.id==='leaflet'||q.id==='pose')&&!c.every(p=>p.t[q.id]))continue;
+  let s=0,min=c.length;for(const[o]of q.o){const n=c.filter(p=>has(p,q.id,o)).length;s+=n*n;if(n)min=Math.min(min,n)}s=s/c.length;if(q.id==='extra')s+=c.filter(p=>!p.t.extra).length*2+1.5;
+  if(min===c.length)continue;if(s<bs-.001){bs=s;best=q}}return best}
+
+/* ---------- Data ---------- */
+const KEY='plant-id-care:v1';
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>iso(new Date());
+const num=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const add=(s,n)=>new Date((num(s)+n)*864e5).toISOString().slice(0,10);
+const fmt=(s,o={day:'numeric',month:'short'})=>new Date(num(s)*864e5).toLocaleDateString('en-GB',{...o,timeZone:'UTC'});
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function sample(){const t=today();const m=(id,plant,name,place,every,ago,notes='')=>({id,plant,name,place,every,log:[0,1,2,3].map(i=>add(t,-ago-i*every)),snooze:'',notes});
+ return{view:'identify',ans:[],plants:[m('s1','monstera','Gerald','Living room, by the bookcase',8,8,'New leaf unrolling. Turn the pot at the end of the month.'),m('s2','fern','Bathroom fern','Bathroom shelf',4,5),m('s3','snake','Hall sentry','Hallway',18,11),m('s4','spider','Kitchen spider','Kitchen windowsill',7,4,'Two babies ready to pot up.'),m('s5','maranta','Vesper','Bedroom, north side',5,3),m('s6','jade','Grandad’s jade','Study desk',16,2,'Grown from a cutting.')]}}
+const okDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(num(s));
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.plants)&&Array.isArray(d.ans)&&d.plants.every(p=>byId[p.plant]&&p.every>0&&Array.isArray(p.log)&&p.log.length&&p.log.every(okDate)))return d}catch(e){}return sample()}
+let S=load(),undo=[],canSave=true;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}}
+function change(msg,fn){undo.push(JSON.stringify(S.plants));if(undo.length>30)undo.shift();fn();save();render();toast(msg,true)}
+let tt;function toast(m,u){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${u?'<button data-act="undo">Undo</button>':''}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,8000)}
+function doUndo(){if(!undo.length)return;S.plants=JSON.parse(undo.pop());save();render();toast('Change undone')}
+const due=p=>{const d=add(p.log[0],p.every);return p.snooze&&num(p.snooze)>num(d)?p.snooze:d};
+const left=p=>num(due(p))-num(today());
+const status=p=>{const n=left(p);return n<0?`Check soil: ${plural(-n,'day')} late`:n===0?'Check soil today':n===1?'Check tomorrow':`Check in ${n} days`};
+
+/* ---------- Views ---------- */
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.dataset.view===S.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ $('#identify').hidden=S.view!=='identify';$('#shelf').hidden=S.view!=='shelf';
+ const n=S.plants.filter(p=>left(p)<=0).length;$('#due').innerHTML=n?`<b>${n}<span class="sr"> to check today</span></b>`:'';
+ renderKey();renderShelf()}
+const label=(q,a)=>a==='skip'?'Not sure':a==='none'?'None of these':Q.find(x=>x.id===q).o.find(x=>x[0]===a)[1];
+function renderKey(){
+ const c=fits(S.ans),ids=new Set(c.map(p=>p.id));
+ if(!$('#chart').children.length)$('#chart').innerHTML=P.map(p=>`<button class="plate" data-plant="${p.id}">${art(p.id)}<b>${p.n}</b><i>${p.l}</i></button>`).join('');
+ document.querySelectorAll('.plate').forEach(b=>{const o=!ids.has(b.dataset.plant);b.classList.toggle('out',o);b.setAttribute('aria-label',byId[b.dataset.plant].n+(o?', ruled out':', still fits')+'. Open care notes')});
+ let h=`<p id="count" role="status">${S.ans.length?`<strong>${c.length} of 15</strong> plants still fit`:'<strong>Fifteen houseplants.</strong> Each answer rules some out.'}</p>`;
+ const q=c.length>1?nextQ(S.ans,c):null;
+ if(c.length===0)h+=`<h2 tabindex="-1">Nothing in this guide fits</h2><p class="hint">Your plant is probably not one of these fifteen. If an answer was a guess, remove it below. Otherwise a garden centre or local plant group can name it from a cutting or a photo.</p>`;
+ else if(c.length===1){const p=c[0];h+=`<div class="match"><div><h2 tabindex="-1">Best match: ${p.n}</h2><p><i style="font-size:18px">${p.l}</i></p></div><p>It is the only one of the fifteen that fits your answers. Check it against the plant:</p><ul>${p.r.map(x=>`<li>${x}</li>`).join('')}</ul><button class="btn" data-plant="${p.id}">See care notes</button><button class="btn alt" data-add="${p.id}">Add to my plants</button></div>`}
+ else if(!q)h+=`<h2 tabindex="-1">${c.length} plants still fit</h2><p class="hint">The key has no more questions that separate them. Open each one and compare the leaves.</p><div class="opts">${c.map(p=>`<button class="opt t" data-plant="${p.id}"><span>${p.n}</span><small>Compare</small></button>`).join('')}</div>`;
+ else h+=`<h2 tabindex="-1">${q.q}</h2><p class="hint">${q.h}</p><div class="opts">${q.o.map(([o,t])=>{const k=c.filter(p=>has(p,q.id,o)).length;return `<button class="opt ${ICON[o]?'':'t'}" data-q="${q.id}" data-a="${o}" ${k?'':'disabled'}>${ICON[o]?ic(ICON[o]):''}<span>${t}</span><small>${k?plural(k,'plant'):'ruled out'}</small></button>`}).join('')}</div><div class="esc"><button class="lnk" data-q="${q.id}" data-a="skip">Not sure, skip</button>${q.id==='extra'?'':`<button class="lnk" data-q="${q.id}" data-a="none">None of these</button>`}</div>`;
+ if(S.ans.length)h+=`<div id="answers"><h3>Your answers <button class="lnk" data-act="restart">Start again</button></h3><ul>${S.ans.map((x,i)=>`<li><b>${label(x.q,x.a)}</b><button class="lnk" data-drop="${i}" aria-label="Remove answer: ${label(x.q,x.a)}">Remove</button></li>`).join('')}</ul></div>`;
+ $('#key').innerHTML=h}
+function renderShelf(){
+ const L=[...S.plants].sort((a,b)=>left(a)-left(b)),n=L.filter(p=>left(p)<=0).length;
+ $('#wall').innerHTML=`<div class="top"><h2>${!L.length?'My plants':n?`${plural(n,'plant')} to check today`:'Nothing to water today'}</h2><button class="btn alt" data-add="">Add a plant</button></div>`+
+ (L.length?`<ul id="boards">${L.map(p=>`<li class="item"><button class="pic" data-mine="${p.id}" aria-label="Open ${esc(p.name)}">${art(p.plant)}</button><div class="edge"></div><div class="tag"><b>${esc(p.name)}</b><span>${byId[p.plant].n}</span><span class="st ${left(p)<=0?'due':''}">${status(p)}</span><button class="btn ${left(p)<=0?'':'alt'}" data-water="${p.id}" aria-label="Mark ${esc(p.name)} as watered today" ${p.log[0]===today()?'disabled style="opacity:.75;cursor:default"':''}>${p.log[0]===today()?'Watered today':'Watered'}</button></div></li>`).join('')}</ul>`
+ :`<div class="empty"><h3>The shelf is empty</h3><p>Add a plant you already know, or use the key to find out what you have.</p><div class="acts" style="margin:0"><button class="btn" data-add="">Add a plant</button><button class="btn alt" data-view="identify">Identify a plant</button></div></div>`);
+ let h='<h2>Next 14 days</h2><p>Dates remind you to feel the soil. Water only if it is dry enough for that plant.</p>';
+ if(!canSave)h+='<p style="color:#f3a9b7">This browser is blocking storage, so changes last until you close the page.</p>';
+ for(let i=0;i<14;i++){const d=add(today(),i),x=L.filter(p=>i===0?left(p)<=0:left(p)===i);h+=`<div class="day ${i?'':'now'}"><span class="d">${i===0?'Today':fmt(d,{weekday:'short',day:'numeric'})}</span><ul>${x.map(p=>`<li>${esc(p.name)}${left(p)<0?` <span class="late">${plural(-left(p),'day')} late</span>`:''}</li>`).join('')}</ul></div>`}
+ $('#plan').innerHTML=h}
+const PT={tox:'Toxic to cats and dogs',ok:'Not toxic to cats and dogs',ask:'Treat with caution around pets'};
+function openPlant(id,mine){const m=mine&&S.plants.find(x=>x.id===mine),p=byId[m?m.plant:id],d=$('#plant');
+ const care=`<h3>Care</h3><dl><dt>Light</dt><dd>${p.light}</dd><dt>Water</dt><dd>${p.water}</dd><dt>Potting</dt><dd>${p.soil}</dd><dt>Trouble</dt><dd>${p.trouble}</dd></dl><div class="pet ${p.pet[0]}"><b>${PT[p.pet[0]]}</b>${p.pet[1]} ${p.pet[0]==='ok'?'Chewing any plant can still upset a stomach.':'If a pet has chewed it, call your vet.'}</div>`;
+ let top;if(m){top=`<h2 id="dlgT">${esc(m.name)}</h2><p>${p.n}, <i>${p.l}</i></p><p><b>${status(m)}</b>${m.place?'. '+esc(m.place):''}. Every ${plural(m.every,'day')}.</p><div class="acts" style="margin-top:10px"><button class="btn" data-water="${m.id}" ${m.log[0]===today()?'disabled style="opacity:.75"':''}>${m.log[0]===today()?'Watered today':'Watered'}</button>${left(m)<=0?`<button class="btn alt" data-snooze="${m.id}">Still damp, check in 2 days</button>`:''}<button class="lnk" data-edit="${m.id}">Edit</button><button class="lnk del" data-del="${m.id}">Remove</button></div>${m.notes?`<h3>Notes</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.notes)}</p>`:''}<h3>Watered on</h3><p class="hist">${m.log.slice(0,6).map(x=>`<span>${fmt(x)}</span>`).join('')}</p>`+care}
+ else top=`<h2 id="dlgT">${p.n}</h2><p><i>${p.l}</i></p><h3 style="margin-top:0">How to recognise it</h3><ul class="recog">${p.r.map(x=>`<li>${x}</li>`).join('')}</ul>${care}<div class="acts"><button class="btn" data-add="${p.id}">Add to my plants</button></div>`;
+ d.innerHTML=`<button class="close" data-act="close">Close</button><div class="pl">${art(p.id,'big')}${study(p.id,'st2')}<p>${p.id==='orchid'?'One flower':p.t.leaflet?'One whole leaf':p.id==='jade'?'A leaf cluster':'One leaf'}, enlarged</p></div><div class="info" tabindex="-1">${top}</div>`;if(!d.open)d.showModal();d.querySelector('.info').scrollTop=0;d.dataset.mine=mine||''}
+let editing=null;
+function openForm(plant,id){editing=id||null;const m=id?S.plants.find(x=>x.id===id):{plant:plant||P[0].id,name:'',place:'',every:byId[plant||P[0].id].days,log:[today()],notes:''},d=$('#form');if($('#plant').open)$('#plant').close();
+ d.innerHTML=`<form novalidate><h2 id="formT" class="w">${id?'Edit plant':'Add a plant'}</h2><label class="w">Kind of plant<select name="plant">${[...P].sort((a,b)=>a.n.localeCompare(b.n)).map(p=>`<option value="${p.id}" ${p.id===m.plant?'selected':''}>${p.n}</option>`).join('')}</select></label><label>Your name for it<input name="name" maxlength="40" value="${esc(m.name)}"></label><label>Where it stands<input name="place" maxlength="60" value="${esc(m.place)}"></label><label>Last watered<input name="last" type="date" max="${today()}" value="${m.log[0]}"></label><label>Check every (days)<input name="every" type="number" min="1" max="60" inputmode="numeric" value="${m.every}"></label><p class="w" id="sug" style="font-size:16px;color:var(--ink2);line-height:1.25"></p><label class="w">Notes<textarea name="notes" maxlength="300">${esc(m.notes)}</textarea></label><p class="err w" role="alert"></p><div class="acts w" style="margin:0"><button class="btn">${id?'Save changes':'Add plant'}</button><button type="button" class="btn alt" data-act="close">Cancel</button></div></form>`;
+ const f=d.querySelector('form'),sug=()=>{const p=byId[f.plant.value];$('#sug').textContent=`${p.n}: ${p.water.charAt(0).toLowerCase()+p.water.slice(1)} Every ${p.days} days is a starting point; pots, light and season change it.`};sug();
+ f.plant.onchange=()=>{f.every.value=byId[f.plant.value].days;sug()};
+ f.onsubmit=e=>{e.preventDefault();const ev=Number(f.every.value),la=f.last.value,er=f.querySelector('.err');const bad=(el,t)=>{er.textContent=t;f.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));el.setAttribute('aria-invalid','true');el.focus()};
+  if(!okDate(la))return bad(f.last,'Choose the date you last watered it.');if(num(la)>num(today()))return bad(f.last,'Last watered cannot be in the future.');if(!Number.isInteger(ev)||ev<1||ev>60)return bad(f.every,'Enter a whole number of days from 1 to 60.');
+  const v={plant:f.plant.value,name:f.name.value.trim()||byId[f.plant.value].n,place:f.place.value.trim(),every:ev,notes:f.notes.value.trim()};d.close();
+  if(editing)change(`Saved ${v.name}`,()=>{const x=S.plants.find(x=>x.id===editing);if(x.log[0]!==la){x.log=[la,...x.log.slice(1).filter(y=>num(y)<num(la))];x.snooze=''}if(x.every!==ev)x.snooze='';Object.assign(x,v)});
+  else change(`Added ${v.name}`,()=>{S.plants.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),...v,log:[la],snooze:''});S.view='shelf'})};
+ d.showModal();f.name.focus()}
+function water(id){const p=S.plants.find(x=>x.id===id);if(!p||p.log[0]===today())return;const inDlg=$('#plant').open;change(`${p.name} watered. Next check ${fmt(add(today(),p.every),{weekday:'short',day:'numeric',month:'short'})}`,()=>{p.log.unshift(today());p.log=p.log.slice(0,40);p.snooze=''});if(inDlg)$('#plant').close()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target.tagName==='DIALOG'&&e.target.id==='plant'){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}return}
+ const d=b.dataset;
+ if(d.q){S.ans.push({q:d.q,a:d.a});save();renderKey();$('#key').scrollTop=0;$('#key h2').focus({preventScroll:true})}
+ else if('drop'in d){S.ans.splice(+d.drop,1);save();renderKey();$('#key h2').focus({preventScroll:true})}
+ else if(d.water)water(d.water);
+ else if(d.snooze){const p=S.plants.find(x=>x.id===d.snooze);change(`${p.name}: check again in 2 days`,()=>p.snooze=add(today(),2));$('#plant').close()}
+ else if(d.edit)openForm(null,d.edit);
+ else if(d.del){const p=S.plants.find(x=>x.id===d.del);$('#plant').close();change(`Removed ${p.name}`,()=>S.plants=S.plants.filter(x=>x!==p))}
+ else if('add'in d)openForm(d.add);
+ else if(d.mine)openPlant(null,d.mine);
+ else if(d.plant)openPlant(d.plant);
+ else if(d.view){S.view=d.view;save();render()}
+ else if(d.act==='undo')doUndo();
+ else if(d.act==='restart'){S.ans=[];save();renderKey();$('#key h2').focus({preventScroll:true})}
+ else if(d.act==='close')b.closest('dialog').close();
+ else if(b.id==='reset'){change('Sample plants restored',()=>{S.plants=sample().plants;S.ans=[]})}});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!document.querySelector('dialog[open]')&&undo.length){e.preventDefault();doUndo()}});
+let day=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&day!==today()){day=today();render()}});
+render();
+</script>
+</body>
+</html>

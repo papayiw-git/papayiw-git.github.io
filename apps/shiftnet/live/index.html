@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShiftNet: true profit for drivers</title>
+<meta name="description" content="Enter what a driving shift paid and what it cost, and see the profit you really kept, per shift and per hour.">
+<meta name="robots" content="noindex">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --concrete:#d9dedc; --slab:#eef1f0; --field:#fff; --line:#aeb8b5; --ink:#1b2223; --muted:#4d5857;
+  --sign:#0a5a3e; --sign-deep:#074630; --road:#2a2f31; --road-2:#363c3e; --paint:#f3f5f1; --yellow:#f4c21b;
+  --cost:#f08b45; --cost-ink:#9c3a0b; --kept:#43b582;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--concrete);color:var(--ink);font:400 15px/1.4 Overpass,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums lining-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+
+/* header */
+header{display:flex;align-items:center;gap:26px;height:58px;padding:0 24px;max-width:1360px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:900;letter-spacing:-.02em}
+.brand svg{width:29px;height:31px;display:block}
+nav{display:flex;align-self:stretch;gap:4px}
+nav button{border:0;background:none;padding:4px 12px 0;font-weight:700;color:var(--muted);border-bottom:4px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--sign)}
+nav button:hover{color:var(--ink)}
+.units{margin-left:auto;display:flex;border:2px solid var(--ink);border-radius:5px;overflow:hidden;padding:0}
+.seg{border:0;background:none;font-weight:700;padding:0 12px;min-height:32px;line-height:1}
+.seg[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg:focus-visible{outline-offset:-5px;box-shadow:none;outline-color:currentColor}
+
+main{max-width:1360px;margin:0 auto;padding:10px 24px 14px}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:336px minmax(0,1fr);gap:28px;align-items:stretch;min-height:min(calc(100vh - 122px),700px)}
+.result{grid-column:2;grid-row:1;display:flex;flex-direction:column;min-width:0}
+form{grid-column:1;grid-row:1;display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.f label,.f .lab{display:block;font-weight:700;font-size:13.5px;margin-bottom:3px}
+.box{display:flex;align-items:center;background:var(--field);border:1.5px solid #82908c;border-radius:5px;height:41px;overflow:hidden}
+.box:focus-within{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.box input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;outline:0;box-shadow:none!important;padding:3px 10px 0;font-weight:700;font-size:17px}
+.box .u{padding-top:3px;color:var(--muted);font-size:13.5px;white-space:nowrap}
+.box .u.pre{padding-left:10px;margin-right:-5px;font-size:16px}
+.box .u.post{padding-right:10px}
+.box input[type=date]{font-size:14.5px;padding-right:6px}
+.box input.txt{font-size:15px;font-weight:600}
+.bad .box{border-color:var(--cost-ink);box-shadow:0 0 0 1px var(--cost-ink)}
+.err{color:var(--cost-ink);font-weight:700;font-size:13px;line-height:1.25;margin-top:4px}
+.group{font-size:15px;font-weight:900;border-top:2px solid var(--ink);padding-top:8px;margin:5px 0 6px}
+.feebox .seg{align-self:stretch;min-height:0;border-left:1.5px solid #82908c;min-width:44px;padding:3px 0 0}
+.hint{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.3}
+.actions{display:flex;gap:10px;margin-top:auto;padding-top:8px}
+.go{flex:1;min-height:46px;border:0;border-radius:5px;background:var(--sign);color:#fff;font-weight:800;font-size:16.5px;padding:3px 16px 0}
+.go:hover{background:var(--sign-deep)}
+.plain{min-height:46px;border:2px solid var(--ink);background:none;border-radius:5px;font-weight:700;padding:2px 14px 0}
+.plain:hover{background:var(--slab)}
+.editing{background:var(--yellow);font-weight:700;padding:8px 12px 6px;border-radius:5px;margin-bottom:10px}
+
+/* the guide sign */
+.gantry{position:relative;padding:27px 0 26px}
+.gantry:before,.gantry:after{content:"";position:absolute;bottom:0;height:30px;width:15px;background:linear-gradient(90deg,#7c8784,#a9b3b0 40%,#66716e)}
+.gantry:before{left:13%}.gantry:after{right:13%}
+.exit{position:absolute;right:26px;top:0;height:32px;line-height:18px;background:var(--sign);color:#fff;border:2px solid #fff;border-bottom:0;border-radius:8px 8px 0 0;font-weight:700;font-size:14px;padding:6px 14px 0;box-shadow:0 0 0 3px var(--sign);z-index:1;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sign{position:relative;z-index:1;background:var(--sign);color:#fff;border-radius:16px;padding:5px;box-shadow:0 2px 0 #06392a,0 10px 18px -10px rgba(20,30,28,.6)}
+.face{border:3px solid #fff;border-radius:12px;padding:17px 28px 12px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:8px 36px;align-items:center}
+.net .k{font-weight:700;font-size:20px}
+.net .v{font-weight:800;font-size:clamp(50px,6.6vw,84px);line-height:1;letter-spacing:-.035em;padding-top:8px;white-space:nowrap}
+.net .v.long{font-size:clamp(40px,4.6vw,58px)}
+.dist div{display:flex;justify-content:space-between;gap:14px;align-items:baseline;font-size:20px;font-weight:700;padding:5px 0 0}
+.dist dd{margin:0;font-weight:800;font-size:27px;letter-spacing:-.02em;white-space:nowrap}
+.dist{margin:0}
+.loss .sign,.loss .exit{background:#f08a24;color:#17110b}
+.loss .face,.loss .exit{border-color:#17110b}
+.loss .sign{box-shadow:0 2px 0 #96500d,0 10px 18px -10px rgba(20,30,28,.6)}
+.loss .exit{box-shadow:0 0 0 3px #f08a24}
+
+/* the road */
+.road{flex:1;display:flex;flex-direction:column;background:
+  repeating-linear-gradient(93deg,rgba(255,255,255,.013) 0 2px,transparent 2px 5px),
+  linear-gradient(var(--road-2),var(--road) 30%);
+  color:var(--paint);border-top:5px solid var(--paint);box-shadow:0 -4px 0 #a4aeab;padding:16px 22px 12px;min-height:330px}
+.roadhead{display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;align-items:baseline}
+.roadhead h2{font-size:17px;font-weight:800}
+.roadhead p{color:#d2d8d4}
+.plot{position:relative;flex:1;min-height:236px;margin-top:6px}
+.bar,.amt,.cap,.join,.zero{position:absolute;transition:top .32s cubic-bezier(.2,.7,.2,1),height .32s cubic-bezier(.2,.7,.2,1),background-color .2s}
+.bar{background:var(--paint);border-radius:1px}
+.bar.cost{background:var(--cost)}
+.bar.keep{background:var(--kept)}
+.bar.keep.neg{background:var(--yellow)}
+.amt{font-weight:800;font-size:15.5px;text-align:center;white-space:nowrap;line-height:20px}
+.cap{bottom:0;text-align:center;font-size:14.5px;font-weight:600;line-height:1.15;height:32px;color:#e4e8e4;display:flex;align-items:center;justify-content:center;transition:none}
+.join{height:0;border-top:3px dashed var(--yellow)}
+.zero{left:0;right:0;height:2px;background:#8f9996}
+.stopped{position:absolute;inset:0 0 40px;display:grid;place-content:center;text-align:center;font-size:17px;font-weight:700;padding:20px}
+
+footer{max-width:1360px;margin:0 auto;padding:0 24px 18px;color:var(--muted);font-size:13.5px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between}
+.link{border:0;background:none;padding:6px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:inherit}
+.link:hover{color:var(--ink)}
+
+/* log */
+.log{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:32px;align-items:start}
+.log h1,.log h2{font-weight:900;letter-spacing:-.015em}
+.log h1{font-size:27px;line-height:1.15;max-width:24ch;padding-top:12px}
+.log h2{font-size:18px}
+.lede{color:var(--muted);margin:6px 0 16px;font-size:16px}
+.weeks{background:linear-gradient(var(--road-2),var(--road));color:var(--paint);border-block:5px solid var(--paint);box-shadow:0 -4px 0 #a4aeab,0 4px 0 #a4aeab}
+.weeks li+li{border-top:3px dashed rgba(243,245,241,.34)}
+.wk{display:grid;grid-template-columns:112px minmax(0,1fr) 92px 78px;gap:14px;align-items:center;width:100%;border:0;background:none;color:inherit;text-align:left;padding:4px 16px 2px;min-height:47px}
+.wk:hover{background:rgba(255,255,255,.06)}
+.wk[aria-pressed=true]{background:#454d4f;box-shadow:inset 7px 0 0 var(--yellow)}
+.wk:focus-visible{outline-color:var(--yellow);outline-offset:-4px;box-shadow:none}
+.wk b{font-weight:800;font-size:17px;text-align:right}.wk .ph{text-align:right;font-size:14.5px}
+.track{display:flex;height:18px}
+.track i{display:block;height:100%}
+.track .a{background:var(--kept)}.track .c{background:var(--cost)}
+.key{display:flex;gap:18px;font-size:13.5px;color:var(--muted);margin:12px 0 22px;flex-wrap:wrap}
+.key i{display:inline-block;width:14px;height:10px;margin-right:6px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px;align-items:end}
+.days div{text-align:center;font-size:13.5px;font-weight:700}
+.days .col{background:#95a29e;margin:3px 0 5px}
+.days .top .col{background:var(--sign)}
+.shead{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding-top:6px}
+.shifts{border-top:2px solid var(--ink)}
+.shifts li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0 6px}
+.shifts .t{font-weight:700;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shifts .d{color:var(--muted);font-size:13.5px}
+.shifts .m{text-align:right}
+.shifts .m b{font-size:18px;font-weight:800;display:block;line-height:1.2}
+.shifts .m b.neg{color:var(--cost-ink)}
+.ic{width:40px;height:40px;border:0;background:none;border-radius:5px;display:inline-grid;place-items:center;color:var(--muted)}
+.ic:hover{background:var(--slab);color:var(--ink)}
+.ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.empty{padding:26px 0;border-bottom:1px solid var(--line)}
+.empty p{margin-bottom:12px;font-size:16px}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;display:flex;align-items:center;gap:6px;padding:3px 6px 3px 18px;z-index:20;font-weight:600;width:max-content;max-width:calc(100vw - 24px);box-shadow:0 8px 24px -8px rgba(0,0,0,.6)}
+.toast button{border:0;background:none;color:var(--yellow);font-weight:800;min-height:44px;padding:3px 12px 0}
+.toast span{padding-top:3px}
+.toast button:focus-visible{outline-color:var(--yellow);box-shadow:none;outline-offset:-4px}
+.pocket{display:none}
+
+@media (max-width:860px){
+  header{padding:0 16px;gap:4px 10px;height:auto;flex-wrap:wrap;padding-top:8px}
+  nav{order:3;width:100%;height:46px;border-bottom:1px solid var(--line)}
+  nav button{flex:1}
+  .seg{min-height:44px;min-width:44px}
+  .units{border-width:1.5px}
+  main{padding:10px 16px 16px}
+  .calc{display:block;min-height:0}
+  .face{grid-template-columns:1fr;padding:14px 18px 10px;gap:4px}
+  .net{display:block}.net .k{font-size:17px}
+  .net .v,.net .v.long{font-size:clamp(40px,15vw,62px);padding-top:6px}
+  .dist div{font-size:16.5px;padding-top:1px}.dist dd{font-size:20px}
+  .gantry{padding-bottom:20px}
+  .road{margin:0 -16px;padding:13px 14px 10px;min-height:0}
+  .plot{height:222px;flex:none;min-height:0}
+  .amt{font-size:12px}.cap{font-size:12.5px}
+  .bar{border-radius:0}
+  form{padding-top:18px}
+  .box{height:46px}
+  .actions{display:none}
+  .actions.edit{display:flex}.actions.edit .go{display:none}
+  .pocket{display:flex;position:sticky;bottom:0;z-index:10;margin:0 -16px;background:var(--ink);color:#fff;padding:9px 16px;align-items:center;gap:12px;margin-top:14px}
+  .pocket .go{flex:none;background:#fff;color:var(--ink)}
+  .pocket p{flex:1;font-weight:800;font-size:22px;line-height:1.05;padding-top:3px}
+  .pocket small{display:block;font-weight:600;font-size:13px;color:#d2d8d4;margin-top:2px}
+  .log{display:block}
+  .log h1{font-size:24px;padding-top:6px}
+  .weeks{margin:0 -16px}
+  .wk{grid-template-columns:1fr auto auto;gap:3px 14px;padding:9px 16px 9px}
+  .wk .track{grid-column:1/-1;grid-row:2;height:12px}
+  .shead{margin-top:26px}
+  .ic{width:44px;height:44px}
+  .shifts li{gap:4px 6px}
+  footer{padding-bottom:14px}.link{min-height:44px}
+  .toast{bottom:78px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 29 31" aria-hidden="true"><path d="M4 1.5 9 4l5.500-2.500L20 4l5-2.500 3 6.500c-2 4 .6 7 0 11.500-.8 5.500-7 7.500-13.500 10.500C8 27 1.800 25 1 19.500.4 15 3 12 1 8z" fill="#0a5a3e"/><path d="M8.500 21.500h4V16h4v-5h4" fill="none" stroke="#fff" stroke-width="3"/></svg>ShiftNet</div>
+  <nav aria-label="Views">
+    <button type="button" data-view="calc">This shift</button>
+    <button type="button" data-view="log">Weeks and log</button>
+  </nav>
+  <div class="units" role="group" aria-label="Distance units">
+    <button type="button" class="seg" data-unit="mi" aria-label="Miles and gallons">Miles</button>
+    <button type="button" class="seg" data-unit="km" aria-label="Kilometers and liters">Km</button>
+  </div>
+</header>
+
+<main>
+  <section id="calc" class="calc" aria-label="Shift calculator">
+    <div class="result" id="result">
+      <div class="gantry">
+        <div class="exit" id="exit"></div>
+        <div class="sign"><div class="face">
+          <div class="net"><div class="k" id="netK">True profit</div><div class="v" id="netV"></div></div>
+          <dl class="dist">
+            <div><dt>Per hour</dt><dd id="perH"></dd></div>
+            <div><dt id="avgK">Your 4-week average</dt><dd id="avgH"></dd></div>
+            <div><dt id="perDK"></dt><dd id="perD"></dd></div>
+          </dl>
+        </div></div>
+      </div>
+      <div class="road">
+        <div class="roadhead"><h2>From gross to net</h2><p id="keep"></p></div>
+        <div class="plot" id="plot" role="img"></div>
+      </div>
+    </div>
+    <form id="form" novalidate autocomplete="off">
+      <h1 class="sr">Work out this shift</h1>
+      <div class="editing" id="editing" hidden></div>
+      <div class="row" id="r0"></div>
+      <h2 class="group">What it paid</h2>
+      <div class="row" id="r1"></div>
+      <h2 class="group">What it took</h2>
+      <div class="row" id="r2"></div><div class="row" id="r3"></div><div class="row" id="r4"></div>
+      <div id="r5"></div>
+      <div class="actions" id="actions"><button class="go" type="submit" id="save">Save shift</button><button class="plain" type="button" id="cancel" hidden>Cancel edit</button></div>
+    </form>
+    <div class="pocket"><p><span id="pocketV"></span><small id="pocketH"></small></p><button type="submit" form="form" class="go" id="save2">Save shift</button></div>
+  </section>
+
+  <section id="log" class="log" aria-label="Weeks and saved shifts" hidden>
+    <div>
+      <h1 id="weekH"></h1><p class="lede" id="weekP"></p>
+      <ul class="weeks" id="weeks"></ul>
+      <div class="key"><span><i style="background:var(--kept)"></i>Kept as profit</span><span><i style="background:var(--cost)"></i>Fees, fuel, wear and tolls</span></div>
+      <h2>Profit per hour by weekday</h2>
+      <div class="days" id="days"></div>
+    </div>
+    <div>
+      <div class="shead"><h2 id="shiftH"></h2><button type="button" class="link" id="showAll" hidden>Show all shifts</button></div>
+      <ul class="shifts" id="shifts"></ul>
+    </div>
+  </section>
+</main>
+<footer><span>Profit is before income tax. The platform fee percentage is taken from fares, not from tips.</span><button type="button" class="link" id="reset">Reset sample data</button></footer>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'shiftnet.v1', MI = 1.609344, GAL = 3.785411784, MPG = 100 * GAL / MI;
+const $ = id => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const icon = d => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return s.firstChild; };
+const PEN = 'M4 20l1-4L16.500 4.500l3 3L8 19z M14 7l3 3', BIN = 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10.500 11v5.500M13.500 11v5.500';
+
+/* ---------- dates: plain local YYYY-MM-DD strings ---------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date());
+const plus = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const monday = s => plus(s, -((parse(s).getDay() + 6) % 7));
+const nice = (s, o) => parse(s).toLocaleDateString('en-US', o || { weekday: 'short', month: 'short', day: 'numeric' });
+const range = m => { const e = plus(m, 6), a = nice(m, { month: 'short', day: 'numeric' }); return a + ' to ' + (m.slice(5, 7) === e.slice(5, 7) ? parse(e).getDate() : nice(e, { month: 'short', day: 'numeric' })); };
+
+/* ---------- money ---------- */
+const cents = x => Math.round((x + Number.EPSILON) * 100);
+const usd = (c, dp = 2) => (c < 0 && Math.round(c / (dp ? 1 : 100)) ? '\u2212' : '') + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+function work(s) {
+  const km = s.km || 0, fares = cents(s.fares || 0), tips = cents(s.tips || 0);
+  const fee = s.feeMode === 'pct' ? cents((s.fares || 0) * (s.fee || 0) / 100) : cents(s.fee || 0);
+  const fuel = cents(km * (s.l100 || 0) / 100 * (s.ppl || 0)), wear = cents(km * (s.wear || 0)), other = cents(s.other || 0);
+  const gross = fares + tips;
+  return { fares, tips, fee, fuel, wear, other, gross, net: gross - fee - fuel - wear - other };
+}
+const sum = list => list.reduce((a, s) => { const w = work(s); a.net += w.net; a.gross += w.gross; a.hours += s.hours; a.n++; return a; }, { net: 0, gross: 0, hours: 0, n: 0 });
+
+/* ---------- fields. Distances and fuel are always stored in metric, so switching units never changes the result ---------- */
+const id = x => x, F = {
+  date: { row: 'r0', label: 'Date', type: 'date' },
+  label: { row: 'r0', label: 'Name (optional)', type: 'text' },
+  fares: { row: 'r1', label: 'Fares', pre: '$', max: 100000, need: 'Enter the fares, or 0' },
+  tips: { row: 'r1', label: 'Tips', pre: '$', max: 100000 },
+  km: { row: 'r2', label: 'Distance', post: u => u, to: (v, u) => u === 'mi' ? v / MI : v, from: (v, u) => u === 'mi' ? v * MI : v, dp: 1, max: 3000, need: 'Enter the distance, or 0' },
+  hours: { row: 'r2', label: 'Hours online', post: () => 'h', max: 24, min: 1 / 60, need: 'Enter the hours', low: 'Must be more than 0' },
+  l100: { row: 'r3', label: 'Fuel economy', post: u => u === 'mi' ? 'mpg' : 'L/100 km', to: (v, u) => u === 'mi' ? MPG / v : v, from: (v, u) => u === 'mi' ? MPG / v : v, dp: 1, positive: true, need: 'Enter fuel economy', low: 'Must be more than 0' },
+  ppl: { row: 'r3', label: 'Fuel price', pre: '$', post: u => u === 'mi' ? '/ gal' : '/ L', to: (v, u) => u === 'mi' ? v * GAL : v, from: (v, u) => u === 'mi' ? v / GAL : v, dp: 3, max: 50, need: 'Enter the fuel price' },
+  wear: { row: 'r4', label: 'Wear', pre: '$', post: u => '/ ' + u, to: (v, u) => u === 'mi' ? v * MI : v, from: (v, u) => u === 'mi' ? v / MI : v, dp: 3, max: 20 },
+  other: { row: 'r4', label: 'Tolls and parking', pre: '$', max: 10000 },
+  fee: { row: 'r5', label: 'Platform fee', max: 100000 }
+};
+const NUM = Object.keys(F).filter(k => !F[k].type);
+function num(t) {
+  t = t.trim().replace(/^\$/, '').replace(/\s/g, '');
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) t = t.replace(/,/g, '');
+  else if (/^\d*,\d+$/.test(t)) t = t.replace(',', '.');
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+}
+const tidy = (v, dp) => { const s = v.toFixed(dp); return dp > 2 ? s.replace(/0$/, '') : dp === 1 ? s.replace(/\.0$/, '') : s; };
+function shown(k) {
+  const f = F[k], v = S.draft[k];
+  if (raw[k] != null) return raw[k];
+  if (v == null) return '';
+  if (f.type) return v;
+  if (f.pre && !f.to) return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  if (f.to) return tidy(f.to(v, S.units), f.dp);
+  return String(+v.toFixed(2));
+}
+function check(k, t) {
+  const f = F[k];
+  if (!t.trim()) return f.need ? { err: f.need } : { v: 0 };
+  let v = num(t);
+  if (Number.isNaN(v)) return { err: /^-/.test(t.trim()) ? 'Cannot be negative' : 'Use a number, like 12.50' };
+  if ((f.positive || f.min) && v <= 0) return { err: f.low };
+  if (f.from) v = f.from(v, S.units);
+  if (k === 'fee' && S.draft.feeMode === 'pct' && v > 100) return { err: 'A percentage goes up to 100' };
+  if (f.max && v > f.max) return { err: k === 'hours' ? 'A shift is 24 hours at most' : 'That looks too large' };
+  return { v };
+}
+
+/* ---------- state ---------- */
+const CAR = { l100: MPG / 31, ppl: 3.19 / GAL, wear: .12 / MI, feeMode: 'pct', fee: 25 };
+function sample() {
+  const t = today(), m0 = monday(t), out = [];
+  // weeks back, weekday (Monday 0), name, fares, tips, miles, hours, tolls
+  [[0,0,'Monday lunch run',92.4,14.5,46,4.25,0],[0,1,'Airport early',138.75,18,97,5.5,6.5],[0,2,'Breakfast orders',61.2,12.75,28,3,0],[0,3,'Dinner rush',118.3,33,52,4.75,0],[0,4,'Friday night',204.1,41.25,96,7.5,4],
+   [1,0,'Lunch and errands',84.6,11,51,4.5,0],[1,2,'Rainy dinner rush',131.9,38.5,49,4.5,0],[1,4,'Friday night',212.35,44,101,7.75,4],[1,5,'Stadium game',187.2,29.5,64,5.5,8],
+   [2,1,'Airport early',121.4,15.25,104,5.75,6.5],[2,3,'Dinner rush',109.8,27,55,4.5,0],[2,5,'Saturday late',176.55,36,88,6.5,0],
+   [3,0,'Slow Monday',58.25,6.5,62,5,0],[3,4,'Friday night',196.7,39.75,92,7,4],[3,6,'Sunday brunch orders',97.1,24,37,4,0],
+   [4,2,'Dinner rush',112.45,25.5,58,4.75,0],[4,4,'Friday night',188.9,35.25,99,7.25,4],[4,5,'Saturday late',169.3,31,91,6.25,0]]
+    .forEach(([w, d, label, fares, tips, mi, hours, other], i) => {
+      const date = plus(m0, d - 7 * w);
+      if (date < t) out.push({ id: 's' + i, date, label, fares, tips, km: mi * MI, hours, other, ...CAR });
+    });
+  return { v: 1, units: 'mi', shifts: out, editing: null, draft: { date: t, label: 'Evening shift', fares: 148.2, tips: 32.5, km: 84 * MI, hours: 6.5, other: 4, ...CAR } };
+}
+const okShift = s => s && typeof s.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.date) && ['fares', 'km', 'hours', 'l100', 'ppl'].every(k => Number.isFinite(s[k])) && s.hours > 0;
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1 && Array.isArray(s.shifts) && s.draft && s.draft.date) { s.shifts = s.shifts.filter(okShift); s.units = s.units === 'km' ? 'km' : 'mi'; return s; }
+  } catch (e) { /* storage blocked or damaged: use the sample */ }
+  return sample();
+}
+let S = load(), view = 'calc', week = null, raw = {}, errs = {}, touched = {}, undoState = null, toastT, liveT;
+function keepIt() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* the app still works for this visit */ } }
+const newDraft = () => { const d = S.draft; return { date: today(), label: '', fares: null, tips: null, km: null, hours: null, other: null, l100: d.l100, ppl: d.ppl, wear: d.wear, feeMode: d.feeMode, fee: d.fee }; };
+
+function toast(msg, before) {
+  clearTimeout(toastT); undoState = before || null;
+  const t = $('toast');
+  t.replaceChildren(h('span', {}, msg), before ? h('button', { type: 'button', onclick: undo }, 'Undo') : h('span', { style: 'width:10px' }));
+  t.hidden = false;
+  toastT = setTimeout(() => { t.hidden = true; }, before ? 9000 : 4000);
+}
+function undo() {
+  if (!undoState) return;
+  S = JSON.parse(undoState); undoState = null; raw = {}; errs = {}; touched = {};
+  if (week && !S.shifts.some(s => monday(s.date) === week)) week = null;
+  keepIt(); render(); toast('Undone');
+}
+const snap = () => JSON.stringify(S);
+
+/* ---------- form ---------- */
+function buildForm() {
+  for (const k in F) {
+    const f = F[k], date = f.type === 'date';
+    const input = h('input', { id: 'f-' + k, type: date ? 'date' : 'text', class: f.type === 'text' ? 'txt' : null, inputmode: f.type ? null : 'decimal', maxlength: date ? null : f.type ? 40 : 12, 'aria-describedby': 'e-' + k + (k === 'wear' ? ' hint-wear' : '') });
+    input.addEventListener('input', () => change(k, input.value));
+    input.addEventListener('blur', () => { touched[k] = true; if (!errs[k]) { delete raw[k]; if (!f.type) input.value = shown(k); } drawErrors(); });
+    const box = h('div', { class: 'box' + (k === 'fee' ? ' feebox' : '') }, f.pre && h('span', { class: 'u pre', 'aria-hidden': 'true' }, f.pre), input, f.post && h('span', { class: 'u post', id: 'u-' + k }));
+    if (k === 'fee') box.append(...[['pct', '%', 'Percent of fares'], ['usd', '$', 'Fixed dollar amount']].map(([m, c, l]) => h('button', { type: 'button', class: 'seg', 'data-fee': m, 'aria-label': l, onclick: () => { S.draft.feeMode = m; const r = check('fee', $('f-fee').value); setField('fee', r, $('f-fee').value); keepIt(); drawCalc(); } }, c)));
+    $(f.row).append(h('div', { class: 'f', id: 'w-' + k }, h('label', { for: 'f-' + k }, f.label), box, h('div', { class: 'err', id: 'e-' + k, hidden: true })));
+  }
+  $('r4').after(h('p', { class: 'hint', id: 'hint-wear', style: 'margin:-4px 0 9px' }, 'Wear is tires, oil, repairs and lost resale value.'));
+}
+function setField(k, r, text) {
+  if (r.err) { errs[k] = r.err; S.draft[k] = null; raw[k] = text; } else { delete errs[k]; S.draft[k] = r.v; raw[k] = text; }
+}
+function change(k, t) {
+  if (k === 'label') S.draft.label = t;
+  else if (k === 'date') { S.draft.date = t || null; if (!t) errs.date = 'Pick a date'; else if (t > today()) errs.date = 'This date is in the future'; else delete errs.date; touched.date = true; }
+  else { setField(k, check(k, t), t); if (t.trim() && errs[k]) touched[k] = true; }
+  keepIt(); drawCalc();
+}
+function recheck() {
+  errs = {};
+  for (const k of NUM) { const v = S.draft[k]; if (raw[k] != null) { const r = check(k, raw[k]); if (r.err) errs[k] = r.err; } else if (v == null && F[k].need) errs[k] = F[k].need; }
+  if (!S.draft.date) errs.date = 'Pick a date'; else if (S.draft.date > today()) errs.date = 'This date is in the future';
+}
+function drawErrors() {
+  for (const k in F) {
+    const e = touched[k] && errs[k];
+    $('w-' + k).classList.toggle('bad', !!e);
+    $('e-' + k).hidden = !e; $('e-' + k).textContent = e || '';
+    e ? $('f-' + k).setAttribute('aria-invalid', 'true') : $('f-' + k).removeAttribute('aria-invalid');
+  }
+}
+function submit(ev) {
+  ev.preventDefault(); recheck();
+  const bad = Object.keys(F).find(k => errs[k]);
+  if (bad) { for (const k in F) touched[k] = true; drawErrors(); $('f-' + bad).focus(); return; }
+  const before = snap(), d = { ...S.draft, tips: S.draft.tips || 0, other: S.draft.other || 0, wear: S.draft.wear || 0, fee: S.draft.fee || 0, label: S.draft.label.trim() };
+  const net = usd(work(d).net), ed = S.editing;
+  if (ed) { S.shifts = S.shifts.map(s => s.id === ed ? { ...d, id: ed } : s); S.editing = null; }
+  else S.shifts.push({ ...d, id: 's' + Date.now().toString(36) });
+  S.draft = newDraft(); raw = {}; touched = {}; week = null; view = 'log';
+  keepIt(); render(); scrollTo(0, 0);
+  toast(`${ed ? 'Shift updated' : 'Shift saved'}: ${net} profit`, before);
+}
+
+/* ---------- drawing ---------- */
+const STEPS = [['fares', 'Fares', 1], ['tips', 'Tips', 1], ['fee', 'Platform fee', -1], ['fuel', 'Fuel', -1], ['wear', 'Wear', -1], ['other', 'Tolls', -1], ['net', 'Profit', 0]];
+let parts = null;
+function drawPlot(w) {
+  const p = $('plot'), H = p.clientHeight, W = p.clientWidth;
+  if (!W) return;
+  if (!parts) {
+    parts = { zero: h('div', { class: 'zero' }), stop: h('div', { class: 'stopped' }), s: STEPS.map(([k, n, sg], i) => ({ bar: h('div', { class: 'bar' + (sg < 0 ? ' cost' : sg ? '' : ' keep') }), amt: h('div', { class: 'amt' }), cap: h('div', { class: 'cap' }, n), join: i < 6 ? h('div', { class: 'join' }) : null })) };
+    p.append(parts.zero, ...parts.s.flatMap(s => [s.join, s.bar, s.amt, s.cap].filter(Boolean)), parts.stop);
+  }
+  const on = !!w; parts.stop.hidden = on;
+  parts.stop.textContent = on ? '' : 'Fill in the missing numbers and the bars come back.';
+  for (const s of parts.s) for (const k of ['bar', 'amt', 'join']) if (s[k]) s[k].hidden = !on;
+  parts.zero.hidden = !on;
+  const col = W / 7, bw = Math.min(col * .68, 92), top = 24, bottom = 40;
+  parts.s.forEach((s, i) => { s.cap.style.left = col * i + 'px'; s.cap.style.width = col + 'px'; });
+  if (!on) { p.setAttribute('aria-label', 'Waterfall chart, waiting for missing numbers'); return; }
+  let run = 0; const lv = [0], spans = STEPS.map(([k, , sg]) => { const a = sg ? run : 0; run = sg ? run + sg * w[k] : run; lv.push(run); return [Math.max(a, run), Math.min(a, run), run]; });
+  const hi = Math.max(...lv, 1), lo = Math.min(...lv, 0), y = v => top + (hi - v) / (hi - lo) * (H - top - bottom);
+  const long = col < 64;
+  parts.zero.style.top = y(0) + 'px';
+  spans.forEach(([a, b, end], i) => {
+    const s = parts.s[i], [k, , sg] = STEPS[i], x = col * i + (col - bw) / 2, c = sg < 0 ? -w[k] : w[k];
+    Object.assign(s.bar.style, { left: x + 'px', width: bw + 'px', top: y(a) + 'px', height: Math.max(3, y(b) - y(a)) + 'px' });
+    s.bar.classList.toggle('neg', k === 'net' && w.net < 0);
+    s.amt.textContent = usd(c, long && Math.abs(c) >= 100000 ? 0 : 2);
+    Object.assign(s.amt.style, { left: col * i - 6 + 'px', width: col + 12 + 'px', top: y(a) - 22 + 'px' });
+    if (s.join) Object.assign(s.join.style, { left: x + bw + 'px', width: col - bw + 'px', top: y(end) - 1.5 + 'px' });
+  });
+  p.setAttribute('aria-label', 'Waterfall chart. ' + STEPS.map(([k, n, sg]) => `${n} ${sg < 0 ? 'minus ' : ''}${usd(w[k])}`).join(', ') + '.');
+}
+function drawCalc() {
+  recheck();
+  const d = S.draft, u = S.units, moneyOk = !NUM.some(k => k !== 'hours' && errs[k]), hoursOk = !errs.hours;
+  const w = moneyOk ? work(d) : null, ph = w && hoursOk ? w.net / d.hours : null;
+  const dist = d.km && w ? w.net / F.km.to(d.km, u) : null;
+  $('result').classList.toggle('loss', !!w && w.net < 0);
+  $('exit').textContent = d.date ? nice(d.date) + (d.label.trim() ? ': ' + d.label.trim() : '') : 'Pick a date';
+  $('netK').textContent = w && w.net < 0 ? 'You paid to drive' : 'True profit';
+  const nv = w ? usd(w.net) : '$\u2013'; $('netV').textContent = nv; $('netV').classList.toggle('long', nv.length > 7);
+  $('perH').textContent = ph == null ? '\u2013' : usd(Math.round(ph));
+  $('perDK').textContent = u === 'mi' ? 'Per mile' : 'Per kilometer';
+  $('perD').textContent = dist == null ? '\u2013' : usd(Math.round(dist));
+  const from = plus(today(), -28), a = sum(S.shifts.filter(s => s.date > from && s.date <= today() && s.id !== S.editing));
+  $('avgH').textContent = a.n ? usd(Math.round(a.net / a.hours)) : 'none yet';
+  $('keep').textContent = w && w.gross > 0 ? (w.net > 0 ? `You keep ${Math.round(w.net / w.gross * 100)}\u00a2 of every dollar taken in` : 'Costs were higher than what came in') : '';
+  $('pocketV').textContent = nv; $('pocketH').textContent = ph == null ? 'add hours for hourly' : usd(Math.round(ph)) + ' per hour';
+  for (const k of NUM) if (F[k].post) $('u-' + k).textContent = F[k].post(u);
+  document.querySelectorAll('[data-fee]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fee === d.feeMode));
+  drawErrors(); drawPlot(w);
+  clearTimeout(liveT);
+  liveT = setTimeout(() => { if (view === 'calc' && document.activeElement && document.activeElement.closest('form')) $('live').textContent = w ? `Profit ${usd(w.net)}${ph == null ? '' : ', ' + usd(Math.round(ph)) + ' per hour'}` : ''; }, 900);
+}
+function fillForm() { for (const k in F) $('f-' + k).value = shown(k) || ''; $('f-date').max = today(); }
+function drawLog() {
+  const t = today(), m0 = monday(t), wd = (parse(t).getDay() + 6) % 7;
+  const inWeek = m => S.shifts.filter(s => monday(s.date) === m);
+  const now = sum(inWeek(m0)), pm = plus(m0, -7), prev = sum(inWeek(pm).filter(s => s.date <= plus(pm, wd)));
+  $('weekH').textContent = now.n ? `${usd(now.net)} kept so far this week` : 'No shifts saved this week yet';
+  const day = nice(t, { weekday: 'long' }), diff = now.net - prev.net;
+  $('weekP').textContent = !S.shifts.length ? 'Save a shift and your weeks will line up here.' : prev.n ? `By ${day} last week it was ${usd(prev.net)}${now.n ? diff ? `, so you are ${usd(Math.abs(diff))} ${diff > 0 ? 'ahead' : 'behind'}.` : ', exactly the same.' : '.'}` : `Nothing was saved by ${day} last week to compare with.`;
+  const ms = [...Array(6)].map((_, i) => plus(m0, -7 * i));
+  if (week && !ms.includes(week)) ms[5] = week;
+  const rows = ms.map(m => ({ m, ...sum(inWeek(m)) })).filter((r, i) => r.n || i === 0), max = Math.max(1, ...rows.map(r => Math.max(r.gross, r.gross - r.net)));
+  $('weeks').replaceChildren(...rows.map(r => {
+    const costs = r.gross - r.net, a = Math.max(0, r.net) / max * 100, c = (r.net < 0 ? costs : r.gross - Math.max(0, r.net)) / max * 100;
+    return h('li', {}, h('button', { type: 'button', class: 'wk', 'aria-pressed': String(week === r.m), 'aria-label': `${range(r.m)}: ${usd(r.net)} profit from ${usd(r.gross)} taken in, ${r.n} shifts${r.hours ? ', ' + usd(Math.round(r.net / r.hours)) + ' per hour' : ''}`, onclick: () => { week = week === r.m ? null : r.m; drawLog(); document.querySelector(`.wk[data-m="${r.m}"]`).focus(); }, 'data-m': r.m },
+      h('span', {}, r.m === m0 ? 'This week' : range(r.m)), h('span', { class: 'track' }, h('i', { class: 'a', style: `width:${a}%` }), h('i', { class: 'c', style: `width:${c}%` })), h('b', {}, usd(r.net)), h('span', { class: 'ph' }, r.hours ? usd(Math.round(r.net / r.hours)) + '/h' : '\u2013')));
+  }));
+  const dd = [...Array(7)].map((_, i) => sum(S.shifts.filter(s => (parse(s.date).getDay() + 6) % 7 === i))).map(x => x.n ? x.net / x.hours : null), best = Math.max(...dd.map(x => x || 0));
+  $('days').replaceChildren(...dd.map((v, i) => h('div', { class: v && v === best ? 'top' : '' }, v == null ? '\u2013' : usd(Math.round(v)), h('div', { class: 'col', style: `height:${v > 0 ? Math.max(3, v / best * 96) : 2}px` }), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i])));
+  const list = S.shifts.filter(s => !week || monday(s.date) === week).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  $('shiftH').textContent = week ? (week === m0 ? 'Shifts this week' : 'Shifts, ' + range(week)) : `All shifts (${S.shifts.length})`;
+  $('showAll').hidden = !week;
+  $('shifts').replaceChildren(...(list.length ? list.map(s => {
+    const w = work(s), name = s.label || 'Shift', dst = F.km.to(s.km, S.units), dt = nice(s.date);
+    return h('li', {}, h('div', { style: 'min-width:0' }, h('div', { class: 't' }, name), h('div', { class: 'd' }, `${dt}, ${+s.hours.toFixed(2)} h, ${tidy(dst, 1)} ${S.units}`)),
+      h('div', { class: 'm' }, h('b', { class: w.net < 0 ? 'neg' : '' }, usd(w.net)), h('span', { class: 'd' }, usd(Math.round(w.net / s.hours)) + '/h')),
+      h('div', {}, h('button', { type: 'button', class: 'ic', 'aria-label': `Edit ${name}, ${dt}`, title: 'Edit', onclick: () => edit(s.id) }, icon(PEN)), h('button', { type: 'button', class: 'ic', 'aria-label': `Delete ${name}, ${dt}`, title: 'Delete', onclick: () => del(s.id) }, icon(BIN))));
+  }) : [h('li', { class: 'empty', style: 'display:block' }, h('p', {}, week ? 'No shifts in this week.' : 'Your log is empty. Work out a shift, then save it here.'), h('button', { type: 'button', class: 'plain', onclick: () => go('calc') }, 'Work out a shift'))]));
+}
+function edit(i) {
+  const s = S.shifts.find(x => x.id === i), { id: _, ...d } = s;
+  S.draft = d; S.editing = i; raw = {}; touched = {}; keepIt(); go('calc'); $('f-fares').focus({ preventScroll: true });
+}
+function del(i) {
+  const before = snap(), s = S.shifts.find(x => x.id === i);
+  S.shifts = S.shifts.filter(x => x.id !== i);
+  if (S.editing === i) { S.editing = null; S.draft = newDraft(); }
+  if (week && !S.shifts.some(x => monday(x.date) === week)) week = null;
+  keepIt(); render(); toast(`Deleted ${s.label || 'shift'}, ${nice(s.date)}`, before); const b = document.querySelector('#toast button'); b && b.focus({ preventScroll: true });
+}
+function go(v) { view = v; render(); scrollTo(0, 0); }
+function render() {
+  $('calc').hidden = view !== 'calc'; $('log').hidden = view !== 'log';
+  document.querySelectorAll('[data-view]').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  document.querySelectorAll('[data-unit]').forEach(b => b.setAttribute('aria-pressed', b.dataset.unit === S.units));
+  const e = S.editing && S.shifts.find(s => s.id === S.editing);
+  if (S.editing && !e) S.editing = null;
+  $('editing').hidden = $('cancel').hidden = !e; $('editing').textContent = e ? `Editing ${e.label || 'shift'}, ${nice(e.date)}` : '';
+  $('actions').classList.toggle('edit', !!e);
+  $('save').textContent = $('save2').textContent = e ? 'Update shift' : 'Save shift';
+  if (view === 'calc') { fillForm(); drawCalc(); } else drawLog();
+}
+
+buildForm();
+$('form').addEventListener('submit', submit);
+$('cancel').onclick = () => { S.editing = null; S.draft = newDraft(); raw = {}; touched = {}; keepIt(); go('log'); };
+$('showAll').onclick = () => { week = null; drawLog(); };
+$('reset').onclick = () => { const b = snap(); S = sample(); raw = {}; touched = {}; week = null; keepIt(); render(); toast('Sample data restored', b); };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
+document.querySelectorAll('[data-unit]').forEach(b => b.onclick = () => {
+  if (S.units === b.dataset.unit) return;
+  S.units = b.dataset.unit;
+  for (const k in raw) if (!errs[k]) delete raw[k];
+  keepIt(); render();
+});
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoState && !e.target.closest('input')) { e.preventDefault(); undo(); } });
+if (window.ResizeObserver) new ResizeObserver(() => { if (view === 'calc') drawCalc(); }).observe($('plot'));
+render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IsItExpired: keep, check or bin</title>
+<meta name="description" content="Enter a food, how it is stored and the date on the pack to get a cautious keep, check or bin answer.">
+<meta name="robots" content="noindex">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@800;900&family=Rethink+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10302b; --soft:#44605a; --cold:#dbe8e4; --cold2:#c8dad5; --line:#7d9891; --white:#fbfdfc;
+  --keep:#1c664a; --check:#f0b434; --bin:#ae2a1f;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cold);color:var(--ink);font:500 15px/1.4 "Rethink Sans",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,p,ul{margin:0;padding:0}
+ul{list-style:none}
+:focus-visible{outline:3px solid #0a63c9;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app{max-width:1360px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:20px;padding:10px 28px 8px}
+h1{font-size:21px;font-weight:800;letter-spacing:-.02em}
+header p{color:var(--soft);flex:1}
+.link{background:none;border:0;padding:8px 2px;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.link:hover{text-decoration-thickness:2px}
+
+main{display:grid;grid-template-columns:minmax(370px,410px) 1fr;padding:0 28px;grid-template-areas:"form head" "form body";grid-template-rows:auto 1fr}
+form{grid-area:form;background:var(--white);padding:16px 22px 16px;display:grid;grid-template-columns:1fr 1fr;gap:11px 14px;align-content:start}
+.full{grid-column:1/-1}
+label,legend,.lab{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-bottom:3px;padding:0}
+input[type=text],input[type=date],select{width:100%;height:38px;border:0;border-bottom:2px solid var(--ink);background:transparent;padding:0 2px;font-weight:600;font-size:16px;border-radius:0}
+select{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2310302b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 4px center;padding-right:22px;text-overflow:ellipsis}
+[aria-invalid=true]{border-color:var(--bin)!important}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.seg{display:flex;border:2px solid var(--ink)}
+.seg label{flex:1 1 auto;margin:0;position:relative}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{padding:0 5px;display:grid;place-items:center;height:34px;color:var(--ink);font-size:14.5px;white-space:nowrap}
+.seg label+label span{border-left:2px solid var(--ink)}
+.seg input:checked+span{background:var(--ink);color:#fff}
+.seg input:focus-visible+span{outline:3px solid #0a63c9;outline-offset:3px}
+.off{display:flex;gap:10px;align-items:center;margin:0;color:var(--ink);font-size:14px;line-height:1.3;cursor:pointer}
+.off input{width:20px;height:20px;accent-color:var(--bin);flex:none;margin:0}
+.err{color:var(--bin);font-size:13px;font-weight:600}
+.err:empty{display:none}
+.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:2px solid var(--ink);background:var(--ink);color:#fff;font-weight:700;padding:0 18px;height:42px}
+.btn:hover{background:#1d4a42}
+.btn.alt{background:none;color:var(--ink);padding:0 14px}
+.btn.alt:hover{background:var(--cold)}
+
+.verdict{display:contents}
+.vh,.vb{background:var(--vc);color:var(--vi);transition:background-color .25s}
+.vh{grid-area:head;padding:14px 32px 0;position:relative}
+.vb{grid-area:body;padding:8px 32px 18px;display:grid;grid-template-columns:1fr 190px;grid-template-rows:1fr auto;gap:12px 28px}
+.k{--vc:var(--keep);--vi:#fff}.c{--vc:var(--check);--vi:#1f1a08}.b{--vc:var(--bin);--vi:#fff}.n{--vc:var(--cold2);--vi:var(--ink)}
+.vh .what{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.vh .word{font-size:clamp(84px,10.4vw,132px);line-height:1;font-weight:800;letter-spacing:-.025em;margin:-4px 0 6px -5px}
+.vh .say{font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.n .word{font-size:58px;letter-spacing:-.04em}
+.why{display:grid;gap:8px;align-content:start;max-width:60ch}
+.why li{padding-left:18px;position:relative}
+.why li::before{content:"";position:absolute;left:0;top:.55em;width:8px;height:3px;background:currentColor}
+.why li:first-child{font-weight:700}
+.pack{align-self:end;margin-top:-190px;text-align:center;position:relative}
+.pack svg{width:190px;height:190px;display:block;margin:0 auto}
+.stamp{font:900 19px/1.15 Doto,monospace;letter-spacing:.02em;margin-top:8px;text-transform:uppercase}
+.tracks{grid-column:1/-1;display:grid;gap:7px;font-size:13.5px;font-weight:600}
+.tr{display:grid;grid-template-columns:108px 1fr 190px;gap:0 14px;align-items:center}
+.tr .rail{height:14px;position:relative;border-bottom:2px solid color-mix(in srgb,currentColor 45%,transparent)}
+.tr .fill{position:absolute;bottom:-2px;height:8px;background:currentColor}
+.tr .now{position:absolute;bottom:-6px;width:3px;height:20px;background:currentColor;margin-left:-1px;outline:2px solid var(--vc)}
+.tr .end{text-align:left}
+
+.shelfwrap{padding:12px 28px 22px;flex:1}
+.shead{display:flex;align-items:baseline;gap:14px;margin-bottom:2px}
+.shead .link{padding:0 2px}
+.shead h2{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.shead p{flex:1;color:var(--soft);font-size:14px}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+#shelf li{display:flex}
+.it{flex:1;min-width:0;background:none;border:0;padding:8px 0 0;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
+.it svg{width:88px;height:88px;display:block;transition:transform .2s}
+.it:hover svg{transform:translateY(-4px)}
+.it .edge{align-self:stretch;height:9px;background:linear-gradient(#fff 0 3px,#a9c3bc 3px 9px);margin-bottom:0}
+.it .tag{align-self:stretch;margin:0 5px;padding:4px 4px 6px;background:var(--vc);color:var(--vi);font-weight:700;font-size:14px;line-height:1.2}
+.it .nm{font-size:13.5px;line-height:1.2;padding:6px 6px 8px;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it[aria-pressed=true] .nm{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.empty{padding:26px 0;max-width:52ch}
+.empty .btn{margin-top:12px}
+.gen{color:var(--soft);font-size:13.5px;padding:0 28px 16px;max-width:110ch}
+
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;display:flex;align-items:center;gap:16px;padding:6px 8px 6px 18px;min-height:52px;max-width:calc(100vw - 24px);z-index:9;box-shadow:0 0 0 3px var(--cold)}
+#toast[hidden]{display:none}
+#toast button{background:#fff;color:var(--ink);border:0;height:40px;padding:0 16px;font-weight:700}
+dialog{border:0;padding:0;width:min(780px,calc(100vw - 24px));max-height:min(86vh,720px);background:var(--white);color:var(--ink)}
+dialog::backdrop{background:rgba(10,34,30,.6)}
+.dg{padding:24px 28px 28px}
+.dg h2{font-size:24px;letter-spacing:-.02em;margin-bottom:8px}
+.dg h2:focus{outline:0}
+.dg p{margin:0 0 12px;max-width:68ch}
+.dg table{border-collapse:collapse;width:100%;margin:6px 0 16px;font-size:14.5px}
+.dg th,.dg td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--cold2);vertical-align:top}
+.dg th{font-weight:700}
+
+@media (max-width:860px){
+  body{padding-bottom:0}
+  header{padding:4px 16px 6px;flex-wrap:wrap;gap:0 14px}
+  header h1{flex:1}
+  header p{order:3;flex:0 0 100%;font-size:13px}
+  .link{min-height:44px;font-size:14px}
+  main{display:flex;flex-direction:column;padding:0}
+  .vh{order:0;position:sticky;top:0;z-index:4;padding:8px 16px 10px;display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center}
+  .vh .what{grid-column:1/-1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vh .word{font-size:52px;margin:0 0 4px -2px}
+  .n .word{font-size:30px;letter-spacing:-.03em}
+  .vh .say{font-size:16.5px}
+  .vb{order:1;padding:6px 16px 16px;grid-template-columns:1fr 106px;gap:14px 12px}
+  .pack{margin:0;align-self:start}
+  .pack svg{width:88px;height:88px}
+  .stamp{font-size:14px;letter-spacing:0}
+  .tr{grid-template-columns:88px 1fr;gap:2px 10px}
+  .tr .end{grid-column:2}
+  form{order:2;padding:18px 16px 20px;gap:14px}
+  input[type=text],input[type=date],select{height:44px}
+  .seg span{height:44px}
+  .off{min-height:44px}
+  .btn{height:48px}
+  .shelfwrap{padding:18px 10px}
+  .shead{padding:0 6px;flex-wrap:wrap;gap:0 12px}
+  #shelf{grid-template-columns:repeat(3,1fr)}
+  .gen{padding:0 16px 20px}
+  .dg{padding:18px 16px}
+  #toast button{height:44px}
+  #toast{width:calc(100vw - 24px);justify-content:space-between}
+}
+@media (max-width:360px){form{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>IsItExpired</h1>
+  <p>General food safety guidance. When in doubt, throw it out.</p>
+  <button class="link" id="openGuide" type="button">How it decides</button>
+  <button class="link" id="reset" type="button">Reset sample data</button>
+</header>
+<main>
+  <form id="f" novalidate aria-label="Food details">
+    <div class="full"><label for="name">Food</label><input type="text" id="name" maxlength="60" autocomplete="off" placeholder="What is it?" aria-describedby="eName"><div class="err" id="eName"></div></div>
+    <div class="full"><label for="cat">Type of food</label><select id="cat"></select></div>
+    <fieldset class="full"><legend>Where it is kept</legend><div class="seg" id="store">
+      <label><input type="radio" name="store" value="fridge"><span>Fridge</span></label><label><input type="radio" name="store" value="freezer"><span>Freezer</span></label><label><input type="radio" name="store" value="room"><span>Room temp</span></label></div></fieldset>
+    <fieldset><legend>Date type on pack</legend><div class="seg">
+      <label><input type="radio" name="kind" value="use"><span>Use by</span></label><label><input type="radio" name="kind" value="best"><span>Best before</span></label></div></fieldset>
+    <div><label for="date">Printed date</label><input type="date" id="date" aria-describedby="eDate"></div>
+    <div class="err full" id="eDate"></div>
+    <fieldset><legend id="openLeg">Opened?</legend><div class="seg">
+      <label><input type="radio" name="open" value="0"><span>Sealed</span></label><label><input type="radio" name="open" value="1"><span id="openWord">Opened</span></label></div></fieldset>
+    <div id="openedBox"><label for="opened" id="openedLab">Opened on</label><input type="date" id="opened" aria-describedby="eOpened"></div>
+    <div class="err full" id="eOpened"></div>
+    <label class="off full"><input type="checkbox" id="off"><span>Something is off: mold, slime, bad smell, or a swollen or leaking pack</span></label>
+    <div class="acts full"><button class="btn" id="save">Put on shelf</button><button class="btn alt" type="button" id="del">Remove</button><button class="btn alt" type="button" id="fresh">New item</button></div>
+  </form>
+  <section class="verdict" id="v" aria-label="Answer"></section>
+</main>
+<section class="shelfwrap" aria-labelledby="sh"><div class="shead"><h2 id="sh">Your shelf</h2><p id="sum"></p><button class="link" type="button" id="clear">Clear shelf</button></div><ul id="shelf"></ul></section>
+<p class="gen">General guidance only, not a safety guarantee. It cannot know how your food was handled. Infants, pregnant people, older adults and anyone with a weakened immune system should be stricter. When in doubt, throw it out.</p>
+</div>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<dialog id="guide" aria-labelledby="gt"><div class="dg"></div></dialog>
+
+<script>
+"use strict";
+/* ---------- drawings: one 100 x 100 box each, all standing on y = 99 ---------- */
+const S='stroke="#10302b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+const tray=(inner,c="#fbfdfc")=>`<rect x="8" y="38" width="84" height="60" rx="7" fill="${c}" ${S}/><rect x="16" y="46" width="68" height="37" rx="4" fill="#cfe0dc" ${S}/>${inner}<path d="M30 91h40" ${S}/>`;
+const ART={
+ milk:`<path d="M27 40 37 18h26l10 22v58H27z" fill="#fbfdfc" ${S}/><path d="M37 8h26v10H37z" fill="#5f97ad" ${S}/><path d="M27 40h46M37 18l8 22" fill="none" ${S}/><path d="M28 66c12-9 20 8 44-3v34H28z" fill="#5f97ad"/><path d="M27 40v58h46V40" fill="none" ${S}/>`,
+ yogurt:`<path d="M20 36h60l-9 62H29z" fill="#fbfdfc" ${S}/><path d="M23 56h54l-4 25H27z" fill="#d99aa0"/><path d="M20 36h60l-9 62H29z" fill="none" ${S}/><path d="M15 28h70v8H15z" fill="#b9cdd0" ${S}/><path d="M85 32l8 5" ${S}/>`,
+ soft:`<path d="M10 66v22c0 6 18 10 40 10s40-4 40-10V66" fill="#f6efd9" ${S}/><ellipse cx="50" cy="66" rx="40" ry="13" fill="#fbf7ea" ${S}/><path d="M50 66 86 60M50 66l24 10" fill="none" ${S}/><path d="M50 66l24 10v20" fill="none" ${S}/>`,
+ hard:`<path d="M8 72 78 44l14 22v32H8z" fill="#e9b94c" ${S}/><path d="M8 72 78 44l14 22z" fill="#f4d483" ${S}/><circle cx="34" cy="84" r="5" fill="#c8942b"/><circle cx="66" cy="80" r="6" fill="#c8942b"/><circle cx="80" cy="90" r="3" fill="#c8942b"/>`,
+ eggs:`<g fill="#dfb48c" ${S}><path d="M16 66c0-14 5-23 11-23s11 9 11 23z"/><path d="M39 66c0-14 5-23 11-23s11 9 11 23z"/><path d="M62 66c0-14 5-23 11-23s11 9 11 23z"/></g><path d="M7 64h86l-6 34H13z" fill="#9fb4ae" ${S}/><path d="M27 64v12M50 64v12M73 64v12" ${S}/>`,
+ poultry:tray(`<path d="M26 66c0-10 11-15 20-12 8 3 10 9 18 12l7-2c4 0 5 4 2 6 2 4-3 7-6 3l-5-1c-8 2-10 6-19 6-10 0-17-5-17-12z" fill="#eeb79c" ${S}/>`),
+ mince:tray(`<g fill="none" stroke="#b7483c" stroke-width="6" stroke-linecap="round"><path d="M24 55c7-5 10 5 17 0s10 5 17 0 10 5 17 0M24 65c7-5 10 5 17 0s10 5 17 0 10 5 17 0M24 75c7-5 10 5 17 0s10 5 17 0 10 5 17 0"/></g>`),
+ cuts:tray(`<path d="M24 62c2-11 17-13 28-10 12 3 24 4 24 13S63 79 52 77 22 74 24 62z" fill="#f7e6da" ${S}/><path d="M31 63c2-6 13-7 21-5 9 2 17 3 17 7s-9 7-18 6-22-2-20-8z" fill="#c4574a"/>`),
+ fish:tray(`<path d="M24 65c8-12 27-13 38-3l12-8v22l-12-8c-11 9-30 8-38-3z" fill="#7fa9b8" ${S}/><circle cx="34" cy="63" r="2" fill="#10302b"/><path d="M42 57c4 5 4 11 0 16" fill="none" ${S}/>`),
+ bacon:tray(`<g ${S}><rect x="22" y="50" width="56" height="8" fill="#c4574a"/><rect x="22" y="60" width="56" height="8" fill="#c4574a"/><rect x="22" y="70" width="56" height="8" fill="#c4574a"/></g><path d="M24 54h52M24 64h52M24 74h52" stroke="#f7e6da" stroke-width="2.4"/>`),
+ deli:tray(`<g fill="#e3a28f" ${S}><circle cx="35" cy="65" r="13"/><circle cx="50" cy="65" r="13"/><circle cx="65" cy="65" r="13"/></g>`),
+ ready:`<path d="M12 52h76l-8 46H20z" fill="#fbfdfc" ${S}/><path d="M17 63h66l-4 23H21z" fill="#86a873"/><path d="M12 52h76l-8 46H20z" fill="none" ${S}/><path d="M8 42h84v10H8z" fill="#10302b" ${S}/><path d="M34 74h32" stroke="#fbfdfc" stroke-width="3"/>`,
+ produce:`<path d="M50 45c-9-9-33-7-33 18 0 20 14 35 24 35 4 0 5-2 9-2s5 2 9 2c10 0 24-15 24-35 0-25-24-27-33-18z" fill="#86a873" ${S}/><path d="M50 45c0-9 2-15 7-20" fill="none" ${S}/><path d="M56 32c4-11 14-13 23-11-2 9-12 15-23 11z" fill="#4f7d4b" ${S}/><path d="M27 62c0-7 4-11 9-12" fill="none" stroke="#dbe8cf" stroke-width="3" stroke-linecap="round"/>`,
+ bread:`<path d="M14 58c-12-12 2-26 18-24h36c16-2 30 12 18 24v40H14z" fill="#d9a566" ${S}/><path d="M32 46l8 12M48 44l8 12M64 44l8 12" ${S}/><path d="M14 78h72v20H14z" fill="#fbfdfc" ${S}/>`,
+ tins:`<path d="M22 26v64c0 5 12 8 28 8s28-3 28-8V26" fill="#b9cdd0" ${S}/><path d="M22 40c0 5 12 8 28 8s28-3 28-8v38c0 5-12 8-28 8s-28-3-28-8z" fill="#b7483c" ${S}/><ellipse cx="50" cy="26" rx="28" ry="8" fill="#dfe9e8" ${S}/><circle cx="50" cy="67" r="9" fill="#f7e6da"/>`,
+ dry:`<path d="M22 22h56l5 76H17z" fill="#c9a57a" ${S}/><path d="M22 10h56v12H22z" fill="#fbfdfc" ${S}/><rect x="31" y="46" width="38" height="38" rx="3" fill="#f6efd9" ${S}/><g stroke="#e0a63b" stroke-width="5" stroke-linecap="round"><path d="M38 56l9 5M54 53l8 7M39 71l8-5M54 77l9-6"/></g>`,
+ jar:`<path d="M28 34c-6 3-8 8-8 14v42c0 5 3 8 8 8h44c5 0 8-3 8-8V48c0-6-2-11-8-14z" fill="#e9b94c" ${S}/><path d="M26 20h48v14H26z" fill="#10302b" ${S}/><path d="M20 56h60v26H20z" fill="#fbfdfc" ${S}/><path d="M34 69h32" ${S}/>`,
+ formula:`<path d="M18 34v56c0 5 14 8 32 8s32-3 32-8V34" fill="#fbfdfc" ${S}/><path d="M18 58c20 12 40-8 64 3v16c0 5-14 8-32 8s-32-3-32-8z" fill="#c8dad5"/><path d="M18 34v56c0 5 14 8 32 8s32-3 32-8V34" fill="none" ${S}/><path d="M14 22h72v12H14z" fill="#5f97ad" ${S}/>`
+};
+ART.frozen=`<path d="M18 24h64l4 74H14z" fill="#5f97ad" ${S}/><path d="M16 12h68v12H16z" fill="#fbfdfc" ${S}/><path d="M24 17h52" stroke="#10302b" stroke-width="1.6" stroke-dasharray="3 3"/><rect x="27" y="54" width="46" height="32" rx="4" fill="#fbfdfc" ${S}/><g fill="#86a873" stroke="#10302b" stroke-width="1.6"><circle cx="38" cy="64" r="5"/><circle cx="50" cy="62" r="5"/><circle cx="62" cy="65" r="5"/><circle cx="44" cy="75" r="5"/><circle cx="57" cy="76" r="5"/></g><path d="M50 30v18M42 34.500l16 9M58 34.500l-16 9" stroke="#fbfdfc" stroke-width="3" stroke-linecap="round"/>`;
+const pic=x=>art(x.cat==="produce"&&x.store==="freezer"?"frozen":x.cat);
+const art=k=>`<svg viewBox="0 0 100 100" aria-hidden="true">${ART[k]}</svg>`;
+
+/* ---------- food types. win = days in the fridge once opened [ideal, limit] ----------
+   Numbers follow the USDA / FDA cold storage chart and AskUSDA dairy guidance.
+   max = longest published fridge time for a sealed pack; used once best-before has passed. */
+const CATS={
+ milk:{n:"Milk",chill:1,win:[7,7],max:7,look:"sour smell, lumps or a swollen carton"},
+ yogurt:{n:"Yogurt",chill:1,win:[7,14],max:14,look:"mold, fizzing or a domed lid"},
+ soft:{n:"Soft cheese (brie, ricotta, cottage)",chill:1,win:[7,7],max:7,look:"mold that is not part of the cheese, slime or a sharp smell"},
+ hard:{n:"Hard cheese (cheddar and similar)",chill:1,win:[21,28],max:180,look:"mold, slime or a bitter smell"},
+ eggs:{n:"Eggs in shell",max:35,look:"cracked shells, slime on the shell or any bad smell. Cook until yolk and white are firm"},
+ poultry:{n:"Raw poultry",chill:1,high:1,raw:1,win:[1,2]},
+ mince:{n:"Raw ground meat or sausage",chill:1,high:1,raw:1,win:[1,2]},
+ cuts:{n:"Raw steaks, chops or roasts",chill:1,high:1,raw:1,win:[3,5]},
+ fish:{n:"Raw fish or shellfish",chill:1,high:1,raw:1,win:[1,2]},
+ bacon:{n:"Bacon",chill:1,high:1,win:[7,7]},
+ deli:{n:"Sliced deli meat",chill:1,high:1,win:[3,5]},
+ ready:{n:"Deli salad or ready meal",chill:1,high:1,win:[3,4]},
+ produce:{n:"Fruit or vegetables",look:"mold, slime, leaking juice or a fermented smell",cut:1},
+ bread:{n:"Bread and bakery",look:"mold anywhere. If you find any, bin the whole loaf"},
+ tins:{n:"Canned food",win:[3,4],look:"bulging, leaking, deep dents or rust. Never taste food from a can like that"},
+ dry:{n:"Dry goods (pasta, rice, flour)",look:"insects, damp clumps or a stale, oily smell"},
+ jar:{n:"Sauces and condiments",look:"mold, a popped lid or gas escaping when you open it"},
+ formula:{n:"Powdered infant formula",high:1}
+};
+const FREEZE=["milk","hard","poultry","mince","cuts","fish","bacon","deli","ready","bread"];
+
+/* ---------- dates as whole day numbers, so clock changes never matter ---------- */
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
+const num=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");if(!m)return null;const n=Date.UTC(+m[1],m[2]-1,+m[3])/864e5;return +m[1]>=2000&&+m[1]<2100&&iso(n)===s?n:null};
+const nice=(n,y)=>{const d=new Date(n*864e5);return MON[d.getUTCMonth()]+" "+d.getUTCDate()+(y||d.getUTCFullYear()!==new Date().getFullYear()?", "+d.getUTCFullYear():"")};
+const days=n=>n+(n===1?" day":" days");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+
+/* ---------- the decision. Every rule can only make the answer stricter. ---------- */
+function judge(x,T=today()){
+  const c=CATS[x.cat],p=num(x.date),o=x.open?num(x.opened):null,left=p-T,R=[];
+  const add=(l,t)=>R.push({l,t});
+  const use=x.kind==="use",fridge=x.store==="fridge",frz=x.store==="freezer",room=x.store==="room";
+  let turn=left;                                       /* days until the answer changes */
+  if(x.off)add(2,"Mold, slime, a bad smell or a damaged pack outranks any date. Do not taste it to check.");
+  if(use){
+    if(left<0)add(2,`The use-by date passed ${days(-left)} ago. A use-by date is about safety, and harmful bacteria may not change the look, smell or taste.`+(frz?" Freezing before the date can extend it, but this app cannot confirm when it was frozen.":""));
+    else add(0,`The use-by date is ${left?nice(p)+", "+days(left)+" away":"today"}. That is the last day to eat it, if it was stored as the label says.`);
+  }else if(left>=0)add(0,`The best-before date is ${left?nice(p):"today"}. It is about quality, and it assumes the storage on the label.`);
+  else if(x.cat==="formula")add(2,"Never use infant formula past its printed date. Nutrients and quality are no longer assured.");
+  else if(frz)add(1,`Best before passed ${days(-left)} ago. Food held at 0°F (-18°C) stays safe while quality fades, but only if it was frozen in good time.`);
+  else if(c.high)add(2,`The date passed ${days(-left)} ago, and this is a high-risk chilled food. Published fridge times are too short to stretch.`);
+  else if(c.max&&-left>c.max)add(2,`Best before passed ${days(-left)} ago. That is longer than the whole published fridge life of about ${days(c.max)}.`);
+  else add(1,`Best before passed ${days(-left)} ago. That date is about quality, so it is not an automatic bin, but it needs a proper look.`);
+
+  if(room){
+    if(c.chill)add(2,"This food belongs in the fridge. Perishable food should not sit out for more than 2 hours, or 1 hour above 90°F (32°C).");
+    else if(x.cat==="tins"&&x.open)add(2,"Once a can is open, treat the food as perishable: no more than 2 hours out of the fridge.");
+    else if(c.cut&&x.open)add(2,"Cut fruit and vegetables should go in the fridge within 2 hours.");
+    else if(x.cat==="eggs")add(1,"Eggs sold refrigerated must stay refrigerated: bin them after 2 hours out. Only eggs sold unchilled can wait at room temperature.");
+    else if(x.cat==="jar"&&x.open)add(1,"Read the label. If it says to refrigerate after opening, bin it.");
+  }
+  if(frz){
+    if(x.cat==="tins"&&!x.open)add(1,"Cans can swell and split their seams when frozen. Bin it if the can is bulging or the seam has broken.");
+    if(x.cat==="eggs")add(1,"Eggs should not be frozen in the shell. Bin any that cracked.");
+    if(!["tins","eggs","formula"].includes(x.cat))add(0,"Freezing pauses the clock, it does not reset it. Thaw in the fridge and eat within 24 hours of defrosting.");
+  }
+  if(x.cat==="formula"&&!room)add(1,"Powdered formula should be kept somewhere cool and dry, not in the fridge or freezer.");
+  if(x.open){
+    const d=T-o;
+    if(x.cat==="formula"){d>30?add(2,`Opened ${days(d)} ago. Use powdered formula within 1 month of opening.`):add(0,"Use powdered formula within 1 month of opening.");turn=Math.min(turn,30-d)}
+    else if(c.win){
+      const [a,b]=c.win,span=a===b?days(b):`${a} to ${b} days`;
+      if(fridge){
+        const ago=d?`Opened ${days(d)} ago.`:"Opened today.";
+        if(d>b)add(2,`${ago} The published fridge time once open is ${span}.`);
+        else if(d>a)add(1,`${ago} You are inside the final stretch of the published ${span}, so bin it after ${nice(o+b)}.`);
+        else add(0,`${ago} The published fridge time once open is ${span}.`);
+        turn=Math.min(turn,d>a?b-d:a-d);
+      }else if(frz&&d>b)add(1,`Opened ${days(d)} ago. Only keep it if it was frozen within ${span} of opening.`);
+    }
+    else if(c.cut&&fridge)add(1,"Once cut, fruit and vegetables spoil faster and this app has no single published day count to give you.");
+    else if(x.cat==="jar"&&fridge)add(1,"Follow the “use within” days on the label once open. Bin it if that time has passed.");
+    else if(x.cat==="dry")add(0,"Keep it sealed, cool and dry once open.");
+  }else if(c.raw&&fridge&&left>c.win[1])add(1,`At home, raw food of this kind is meant to be cooked or frozen within ${c.win[0]} to ${c.win[1]} days of buying it, even if the date is later.`);
+
+  const l=Math.max(...R.map(r=>r.l));R.sort((a,b)=>b.l-a.l);
+  const look=l===1?(c.look||"slime, color change, a sour smell or a leaking pack"):"";
+  let say,tag,rank;
+  if(l===2){say=x.off?"Do not eat it, and do not taste it.":"Do not eat it, even if it smells fine.";tag="Bin it";rank=-1e4+left;add(2,"Wrap it, bin it, then wash your hands and wipe down where it sat.")}
+  else if(l===1){say="Look it over before you decide. Unsure? Bin it.";
+    const soon=R[0].t.startsWith("Opened")&&fridge&&turn>=0;tag=soon?(turn?"Check, "+days(turn):"Last day"):"Check first";rank=soon?turn:2.5}
+  else{
+    const f=fridge&&!x.open&&FREEZE.includes(x.cat);
+    say=turn===0?(f?"Last day. Eat, cook or freeze it today.":"Last day. Eat it today."):turn<=3?`Use it within ${days(turn)}.`:`Good until ${nice(T+turn)}.`;
+    tag=turn===0?"Eat today":turn===1?"1 day left":turn<=60?turn+" days left":Math.floor(turn/30.44)+" months left";rank=turn;
+    if(!use&&turn===left){say=turn?turn<=3?`At its best for ${days(turn)} more.`:`At its best until ${nice(p)}.`:"At its best today. Give it a check after that.";if(!turn)tag="Best today"}}
+  return{l,R,look,say,tag,rank,p,o,T,left,fridge,c};
+}
+const WORD=["Keep","Check","Bin"],CLS=["k","c","b"];
+
+/* ---------- state ---------- */
+const KEY="is-it-expired:v1";
+let items=[],sel=null,undo=null,timer,memOnly=false;
+const sample=()=>{const T=today();let i=0;const m=(name,cat,store,kind,d,opened)=>({id:"s"+(++i),name,cat,store,kind,date:iso(T+d),open:opened!=null,opened:opened!=null?iso(T-opened):"",off:false});
+ return[m("Chicken thighs","poultry","fridge","use",-1),m("Cod fillets","fish","fridge","use",0),m("Sliced turkey","deli","fridge","use",6,4),m("Whole milk","milk","fridge","use",3,5),m("Greek yogurt","yogurt","fridge","best",-4),m("Penne","dry","room","best",-21,60),m("Free-range eggs","eggs","fridge","best",11),m("Mature cheddar","hard","fridge","best",40,9),m("Garden peas","produce","freezer","best",210),m("Chopped tomatoes","tins","room","best",420)]};
+const ok=x=>x&&typeof x.name==="string"&&CATS[x.cat]&&num(x.date)!=null&&["use","best"].includes(x.kind)&&["fridge","freezer","room"].includes(x.store)&&(!x.open||num(x.opened)!=null);
+function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(a))return a.filter(ok)}catch(e){}return sample()}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){memOnly=true}}
+
+/* ---------- form ---------- */
+const $=s=>document.querySelector(s),f=$("#f"),rad=n=>f.querySelector(`[name=${n}]:checked`).value,setR=(n,v)=>f.querySelector(`[name=${n}][value="${v}"]`).checked=true;
+$("#cat").innerHTML=Object.entries(CATS).map(([k,c])=>`<option value="${k}">${esc(c.n)}</option>`).join("");
+const read=()=>({name:$("#name").value.trim(),cat:$("#cat").value,store:rad("store"),kind:rad("kind"),date:$("#date").value,open:rad("open")==="1",opened:rad("open")==="1"?$("#opened").value:"",off:$("#off").checked});
+function fill(x){$("#name").value=x.name;$("#cat").value=x.cat;setR("store",x.store);setR("kind",x.kind);$("#date").value=x.date;setR("open",x.open?1:0);$("#opened").value=x.opened||"";$("#off").checked=!!x.off;errs({})}
+const blank=()=>({name:"",cat:"milk",store:"fridge",kind:"use",date:"",open:false,opened:"",off:false});
+function errs(e){for(const [id,box] of [["name","eName"],["date","eDate"],["opened","eOpened"]]){$("#"+box).textContent=e[id]||"";e[id]?$("#"+id).setAttribute("aria-invalid","true"):$("#"+id).removeAttribute("aria-invalid")}}
+function check(x,full){const e={};
+  if(full&&!x.name)e.name="Give it a name so you can find it on the shelf.";
+  if((full||x.date||$("#date").validity.badInput)&&num(x.date)==null)e.date="Enter the full date printed on the pack.";
+  if(x.open){const o=num(x.opened);if(o==null){if(full||x.date)e.opened="Enter the day it was opened."}else if(o>today())e.opened="The opening date cannot be in the future."}
+  return e}
+
+/* ---------- drawing the page ---------- */
+function rail(label,a,b,lo,hi,T,end){const q=n=>Math.max(0,Math.min(100,(n-lo)/(hi-lo)*100));
+  return `<div class="tr"><span>${label}</span><div class="rail"><i class="fill" style="left:${q(a)}%;width:${q(b)-q(a)}%"></i><i class="now" style="left:${q(T)}%"></i></div><span class="end">${end}</span></div>`}
+let lastWord="";
+function verdict(){
+  const x=read(),e=check(x,false),v=$("#v");errs(e);
+  $("#openedBox").style.visibility=x.open?"visible":"hidden";
+  const cut=x.cat==="produce";$("#openWord").textContent=cut?"Cut":"Opened";$("#openedLab").textContent=cut?"Cut on":"Opened on";$("#openLeg").textContent=cut?"Whole or cut?":"Opened?";f.querySelector("[name=open][value='0']+span").textContent=cut?"Whole":"Sealed";
+  $("#del").hidden=$("#fresh").hidden=!sel;$("#save").textContent=sel?"Save changes":"Put on shelf";
+  const who=esc(x.name||CATS[x.cat].n);
+  if(!x.off&&(num(x.date)==null||e.opened)){
+    v.className="verdict n";v.innerHTML=`<div class="vh"><p class="what">${who}</p><p class="word">Add the date</p><p class="say">${e.opened?esc(e.opened):"Copy it from the pack, and pick whether it says use by or best before."}</p></div><div class="vb"><ul class="why"><li>Use by is about safety. Nothing gets a pass after it.</li><li>Best before is about quality. After it, the food needs a check.</li></ul><div class="pack">${pic(x)}</div></div>`;say("");return}
+  const has=num(x.date)!=null&&!e.opened;
+  const j=has?judge(x):{l:2,R:[{t:"Mold, slime, a bad smell or a damaged pack outranks any date. Do not taste it to check."}],say:"Do not eat it, and do not taste it.",look:""};
+  let tracks="";
+  if(has){const {T,p,o,c}=j,lim=x.open&&j.fridge&&c.win?o+c.win[1]:null,pts=[T,p];if(o!=null)pts.push(o);if(lim)pts.push(lim);
+    let lo=Math.min(...pts),hi=Math.max(...pts);if(hi===lo){lo-=3;hi+=3}const pad=(hi-lo)*.04;lo-=pad;hi+=pad;
+    const d=j.left;tracks=`<div class="tracks" role="img" aria-label="Timeline from the dates you entered">`+rail(x.kind==="use"?"Use by":"Best before",Math.min(T,p),Math.max(T,p),lo,hi,T,`${nice(p)}${d<0?", "+days(-d)+" ago":d?", in "+days(d):", today"}`)
+     +(lim?rail("Once opened",o,lim,lo,hi,T,`limit ${nice(lim)}`):"")+`</div>`}
+  v.className="verdict "+CLS[j.l];
+  v.innerHTML=`<div class="vh"><p class="what">${who}</p><p class="word">${WORD[j.l]}</p><p class="say">${j.say}</p></div><div class="vb"><ul class="why">${j.R.map(r=>`<li>${esc(r.t)}</li>`).join("")}${j.look?`<li>Bin it if you find ${esc(j.look)}.</li>`:""}</ul><div class="pack">${pic(x)}${has?`<p class="stamp">${x.kind==="use"?"Use by":"Best before"}<br>${nice(j.p,1)}</p>`:""}</div>${tracks}</div>`;
+  say(`${WORD[j.l]}. ${j.say}`)}
+function say(t){if(t!==lastWord){lastWord=t;$("#live").textContent=t}}
+function shelf(){
+  const a=items.map(x=>({x,j:judge(x)})).sort((a,b)=>a.j.rank-b.j.rank||a.x.name.localeCompare(b.x.name)),n=[0,0,0];a.forEach(i=>n[i.j.l]++);
+  $("#sum").textContent=items.length?`Most urgent first. ${n[2]} to bin, ${n[1]} to check, ${n[0]} to keep.`+(memOnly?" Storage is blocked here, so this list lasts until you close the page.":""):"";
+  $("#clear").hidden=!items.length;$("#shelf").style.display=items.length?"":"block";
+  $("#shelf").innerHTML=items.length?a.map(({x,j})=>`<li><button type="button" class="it ${CLS[j.l]}" data-id="${esc(x.id)}" aria-pressed="${x.id===sel}">${pic(x)}<span class="edge"></span><span class="tag">${j.tag}</span><span class="nm">${esc(x.name)}</span></button></li>`).join(""):`<li class="empty"><div><p>The shelf is empty. Fill in the food details above and put your first item on it, or bring the samples back.</p><button type="button" class="btn" id="again">Reset sample data</button></div></li>`;
+  return a}
+function all(){verdict();return shelf()}
+function pick(id){sel=id;const x=items.find(i=>i.id===id);fill(x||blank());all()}
+function toast(t,fn){undo=fn;$("#toast span").textContent=t;$("#toast button").hidden=!fn;$("#toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("#toast").hidden=true,8000)}
+function snap(){const a=JSON.stringify(items),s=sel,d=read();return()=>{items=JSON.parse(a);sel=s;persist();fill(d);all()}}
+const dirty=()=>{const x=sel?items.find(i=>i.id===sel):blank(),r=read();return Object.keys(r).some(k=>(r[k]||"")!==(x[k]||""))};
+
+f.addEventListener("input",e=>{if(e.target.name==="open"&&e.target.value==="1"&&!$("#opened").value)$("#opened").value=iso(today());
+  if(e.target.id==="cat"){const c=e.target.value;if(["tins","dry","bread","formula","jar"].includes(c)){if(rad("open")==="0"||c==="dry"||c==="formula")setR("store","room")}else if(CATS[c].chill||c==="eggs")rad("store")==="room"&&setR("store","fridge")}
+  verdict()});
+f.addEventListener("submit",e=>{e.preventDefault();const x=read(),er=check(x,true);if(Object.keys(er).length){verdict();errs(er);$("#"+Object.keys(er)[0]).focus();return}
+  const back=snap(),was=sel;if(sel)items=items.map(i=>i.id===sel?{...x,id:sel}:i);else{sel="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);items.push({...x,id:sel})}
+  persist();all();toast(`${x.name} ${was?"saved":"is on the shelf"}.`,back)});
+$("#del").onclick=()=>{const back=snap(),x=items.find(i=>i.id===sel);items=items.filter(i=>i.id!==sel);persist();const a=shelf();pick(a.length?a[0].x.id:null);toast(`${x.name} removed.`,back);$("#name").focus({preventScroll:true})};
+function leave(id){const back=dirty()?snap():null,nm=read().name||"this item";pick(id);if(back)toast(`Unsaved edits to ${nm} were dropped.`,back)}
+$("#fresh").onclick=()=>{leave(null);$("#name").focus()};
+$("#shelf").onclick=e=>{const b=e.target.closest(".it");if(b){leave(b.dataset.id);$(`.it[data-id="${b.dataset.id}"]`).focus({preventScroll:true});if(innerWidth<=860)$(".app").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}else if(e.target.id==="again")reset()};
+function reset(){const back=snap();items=sample();persist();sel=null;const a=shelf();pick(a[0].x.id);toast("Sample data restored.",back)}
+$("#reset").onclick=reset;
+$("#clear").onclick=()=>{const back=snap();items=[];persist();pick(null);toast("Shelf cleared.",back)};
+$("#toast button").onclick=()=>{$("#toast").hidden=true;const u=undo;undo=null;u&&u()};
+
+const rows=[["Milk","About 1 week"],["Yogurt","1 to 2 weeks"],["Soft cheese","1 week"],["Hard cheese","3 to 4 weeks opened, 6 months sealed"],["Eggs in shell","3 to 5 weeks from purchase"],["Raw poultry, ground meat, sausage","1 to 2 days"],["Raw fish and shellfish","1 to 2 days"],["Raw steaks, chops, roasts","3 to 5 days"],["Bacon","1 week"],["Sliced deli meat","3 to 5 days once opened"],["Deli salad, ready meal","3 to 4 days"],["Canned food, opened","3 to 4 days (acidic foods such as tomatoes can last 5 to 7)"]];
+$("#guide .dg").innerHTML=`<h2 id="gt" tabindex="-1" autofocus>How it decides</h2><p>The strictest rule wins. A passed use-by date is always Bin, however the food looks and wherever it was kept. So are signs of spoilage, and chilled food left at room temperature.</p><p>A passed best-before date means Check, because that date is about quality. It becomes Bin for high-risk chilled food, for infant formula, and when more time has passed than the food’s published fridge life.</p><p>Opened packs also get the fridge times below, counted from the day you opened them. The answer turns to Check after the shorter time and Bin after the longer one.</p><table><thead><tr><th>Food in the fridge, 40°F (4°C) or below</th><th>Published time</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</tbody></table><p>Fridge times come from consumer guidance by the US Department of Agriculture (USDA) and the US Food and Drug Administration (FDA). The use-by and best-before rules, and the 24 hours after defrosting, follow the UK Food Standards Agency (FSA). None of them endorse this app.</p><p>Local rules and labels differ. If the label is stricter than this app, follow the label.</p><button class="btn" type="button" id="shut">Close</button>`;
+$("#openGuide").onclick=()=>$("#guide").showModal();$("#shut").onclick=()=>$("#guide").close();
+$("#guide").onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
+let day=today();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&today()!==day){day=today();all()}});
+
+items=load();{const a=shelf();pick(a.length?a[0].x.id:null)}
+</script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParkPin: where did I leave the car?</title>
+<meta name="description" content="Save the level, zone and bay, then follow the drawn walking route back to your car.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c1d1b;--soft:#51544f;--wall:#f1f1ed;--air:#e3e4df;--line:#c3c5be;--lv:#e2a622;--on:#1c1d1b;--err:#9b2416}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:400 15px/1.4 Overpass,"Arial Narrow",Arial,sans-serif;color:var(--ink);background:var(--air);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app{display:grid;grid-template-columns:352px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:100vh;min-height:620px}
+.side{grid-row:1/4;display:flex;flex-direction:column;min-height:0;background:var(--wall);border-right:4px solid var(--ink)}
+/* the painted sign */
+.sign{background:var(--lv);color:var(--on);padding:16px 22px 14px;flex:none;transition:background .35s}
+.sign :focus-visible{outline-color:var(--on)}
+.brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700}
+.brand h1{font-size:17px;font-weight:900;letter-spacing:-.01em}
+.brand span{font-size:14px;text-align:right;overflow-wrap:anywhere;line-height:1.2}
+.big{display:flex;align-items:flex-end;justify-content:space-between;margin:14px 0 6px}
+.bay{font-size:114px;font-weight:900;line-height:.8;letter-spacing:-.055em;padding-top:10px;margin-left:-5px}
+.lvl{width:74px;text-align:center;border:4px solid currentColor;padding:7px 0 0;font-weight:700;font-size:14px;line-height:1}
+.lvl b{display:block;font-weight:900;font-size:44px;line-height:1.05;letter-spacing:-.03em}
+.none{font-size:42px;font-weight:900;line-height:1;letter-spacing:-.03em;margin:26px 0 12px}
+.clock{display:flex;justify-content:space-between;align-items:baseline;border-top:4px solid currentColor;padding-top:11px;margin-top:10px}
+.clock b{font-size:27px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.clock span{font-size:14px;font-weight:600}
+.body{overflow:auto;padding:14px 22px 18px;flex:1;min-height:0}
+.acts{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:12px}
+.b{min-height:42px;border:2px solid var(--ink);background:transparent;padding:4px 14px 2px;font-weight:700;border-radius:3px}
+.b:hover{background:#dcddd6}.b.k{background:var(--ink);color:#fff}.b.k:hover{background:#3b3d39}
+.t{border:0;background:none;padding:6px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;min-height:32px}
+.t:hover{text-decoration-thickness:3px}
+.row{border-top:1px solid var(--line);padding:9px 0}
+.row dt{font-weight:700;display:flex;justify-content:space-between;gap:10px}
+.row dd{color:var(--soft);overflow-wrap:anywhere}
+.row dd strong{color:var(--ink)}
+.row .warn{color:var(--err)}
+.past{border-top:4px solid var(--ink);padding-top:10px;margin-top:6px}
+.past h2{font-size:15px;font-weight:900}
+.past li{display:grid;grid-template-columns:58px 1fr auto;gap:0 10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.past .go{grid-column:1/3;display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;border:0;background:none;text-align:left;padding:4px 0;min-height:44px}
+.past .go:hover .pl{text-decoration:underline}
+.past .code{font-weight:900;font-size:20px;letter-spacing:-.03em;border-left:6px solid var(--c);padding-left:7px;line-height:1.2}
+.past .pl{font-weight:700;display:block;line-height:1.2;overflow-wrap:anywhere}.past small{font-size:13px;color:var(--soft)}
+.ic{width:36px;height:40px;border:0;background:none;padding:9px;border-radius:3px}.ic:hover{background:#dcddd6}.ic svg{display:block;width:18px;height:22px}
+.ic svg,.mini{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.foot{padding-top:12px;font-size:13px;color:var(--soft)}
+/* plan */
+.bar{display:flex;gap:10px 26px;justify-content:space-between;padding:14px 22px 0;flex-wrap:wrap}
+fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:10px;min-width:0}
+legend{float:left;font-weight:700;font-size:14px;padding:0}
+.seg{display:flex}
+.seg label{position:relative;margin-left:-2px}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg span{display:grid;place-items:center;min-width:42px;height:40px;padding:3px 12px 0;border:2px solid var(--ink);font-weight:700;background:var(--wall);white-space:nowrap}
+.seg input:hover+span{background:#d6d7d0}
+.seg input:checked+span{background:var(--ink);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px;z-index:1;position:relative}
+.seg .lv input:checked+span{background:var(--c);color:var(--o)}
+.seg .car span::after{content:"";width:18px;height:4px;background:currentColor;margin-top:-6px}
+.plan{min-height:0;padding:10px 18px 4px;display:grid;place-items:center;position:relative}
+.plan svg{display:block;width:100%;height:100%}
+.bayg{cursor:pointer;outline:none}
+.bayg .hit{fill:transparent}
+.bayg:hover .hit{fill:#fff;fill-opacity:.5}
+.bayg:focus-visible .hit{stroke:#1c1d1b;stroke-width:4}
+.bayg text{font-weight:700;fill:#454843}
+.bayg.on .hit{fill:var(--lv)}.bayg.on text{fill:var(--on);font-weight:900}
+svg text{font-family:Overpass,Arial,sans-serif;text-anchor:middle}
+.r1{fill:none;stroke:#1c1d1b;stroke-width:13;stroke-linejoin:round;stroke-linecap:round}
+.r2{fill:none;stroke:var(--rt);stroke-width:7;stroke-linejoin:round;stroke-linecap:round}
+.draw{stroke-dasharray:1;stroke-dashoffset:0;animation:draw .9s cubic-bezier(.5,0,.2,1)}
+@keyframes draw{from{stroke-dashoffset:1}}
+.way{padding:0 22px 14px;min-height:128px}
+.wayin{border-top:4px solid var(--ink);padding-top:10px}
+.wh{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:42px;flex-wrap:wrap}
+.wh h2{font-size:20px;font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.wh p{color:var(--soft);font-size:14px}
+.pick{display:flex;gap:8px}.pick .n{width:42px;padding:4px 0 2px}
+.steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:18px;margin-top:6px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:14.5px;line-height:1.3}
+.steps li::before{content:counter(s);font-weight:900;font-size:26px;line-height:.95;letter-spacing:-.03em}
+/* form */
+dialog{border:4px solid var(--ink);padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);background:var(--wall);color:var(--ink);border-radius:0}
+dialog::backdrop{background:rgba(28,29,27,.62)}
+form{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:18px 22px 20px}
+form h2{grid-column:1/-1;font-size:24px;font-weight:900;letter-spacing:-.02em}
+.f{grid-column:span 2;display:grid;gap:3px;align-content:start;font-weight:700;font-size:14px}.f.w{grid-column:1/-1}.f.h{grid-column:span 3}
+.f input,.f select,.f textarea{width:100%;min-width:0;min-height:44px;border:2px solid var(--ink);background:#fff;border-radius:0;padding:8px 10px 6px;font-weight:400;font-size:16px}
+.f textarea{min-height:62px;resize:vertical;display:block}
+.ck{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px;border-top:1px solid var(--line);padding-top:6px}
+.ck input{width:22px;height:22px;accent-color:var(--ink)}
+.er{grid-column:1/-1;color:var(--err);font-weight:700}
+.fa{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.fa .b{min-height:46px}
+.toast{position:fixed;left:0;bottom:0;width:348px;justify-content:space-between;min-height:62px;background:var(--ink);color:#fff;padding:8px 10px 8px 18px;display:flex;gap:16px;align-items:center;z-index:9;max-width:calc(100vw - 24px)}
+.toast button{border:2px solid #fff;background:none;color:#fff;font-weight:700;min-height:44px;padding:3px 16px 1px}
+.toast button:hover{background:#fff;color:var(--ink)}.toast :focus-visible{outline-color:#fff}
+@media(min-height:900px) and (min-width:900px){.app{grid-template-columns:400px minmax(0,1fr)}.toast{width:396px}.bay{font-size:136px}.steps li{font-size:17px}}
+@media(max-width:860px){
+ .app{display:flex;flex-direction:column;height:auto;min-height:0}
+ .side{display:contents}.sign{order:0;padding:12px 16px}.bar{order:1;padding:14px 16px 0;flex-direction:column;gap:10px}
+ .plan{order:2;padding:12px 10px}.plan svg{height:auto;max-width:560px}.way{order:3;padding:0 16px 14px}.body{order:4;padding:12px 16px 90px;overflow:visible;background:var(--wall);border-top:4px solid var(--ink)}
+ .big{margin:8px 0 2px}.bay{font-size:98px}.lvl{width:66px}.lvl b{font-size:38px}
+ fieldset{display:block}legend{float:none;margin-bottom:4px}.seg label{flex:1}.seg span{height:46px;padding:3px 4px 0;font-size:15px}
+ .steps{grid-auto-flow:row;gap:10px;font-size:16px}.steps li{font-size:16px;grid-template-columns:24px 1fr}
+ .b,.t,.ic{min-height:44px}.ic{width:44px;height:44px;padding:11px 13px}.b.n,.pick .n{width:46px}
+ .f{grid-column:span 3}.f.t3{grid-column:span 2}form{padding:16px}
+ .picking .way{position:sticky;bottom:0;background:var(--air);z-index:4;padding-bottom:10px;min-height:0}
+ .picking .steps{display:none}.picking .pick{width:100%}.picking .pick .k{flex:1}
+ .toast{left:12px;right:12px;bottom:12px;width:auto}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <aside class="side" aria-label="Your car">
+  <div class="sign" id="sign"></div>
+  <div class="body" id="body"></div>
+ </aside>
+ <div class="bar">
+  <fieldset><legend>Level</legend><div class="seg" id="levels"></div></fieldset>
+  <fieldset><legend>Coming from</legend><div class="seg" id="doors"></div></fieldset>
+ </div>
+ <main class="plan" id="plan" aria-label="Garage floor plan"></main>
+ <section class="way" aria-label="Walking route"><div class="wayin" id="way"></div></section>
+</div>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate></form></dialog>
+<div class="toast" id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<script>
+'use strict';
+const KEY='parkpin.v1',$=s=>document.querySelector(s),MIN=6e4;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LV={B2:['#23486c','#fff'],B1:['#8f3a25','#fff'],1:['#1f5b49','#fff'],2:['#e2a622','#1c1d1b'],3:['#2c6976','#fff']},LVS=['B2','B1','1','2','3'];
+const lname=l=>l[0]=='B'?'Basement '+l[1]:'Level '+l;
+
+/* ---- floor geometry, in metres: x to the east, y to the south ---- */
+const ROW={A:{y:2,front:7,aisle:10},B:{y:13,front:13,aisle:10},C:{y:18,front:23,aisle:26},D:{y:29,front:29,aisle:26}};
+const DOOR={lift:{name:'Main lifts',take:'Take the main lifts',door:[26,7],at:[26,10]},west:{name:'West stair',take:'Take the west stair',door:[3,7],at:[3,10]},east:{name:'East stair',take:'Take the east stair',door:[49,29],at:[49,26]}};
+const LINK=[3,26,49],BAYS=[];
+for(const z of 'ABCD'){let n=0;for(let m=0;m<5;m++)for(let i=0;i<3;i++){if(z=='A'&&m==2)continue;if((z=='B'||z=='C')&&m==2&&i==1)continue;BAYS.push({z,n:++n,x:6.25+m*8+i*2.5,id:z+n})}}
+const bayOf=(z,n)=>BAYS.find(b=>b.z==z&&b.n==n),count=z=>BAYS.filter(b=>b.z==z).length;
+function route(doorKey,b){ // shortest walk over the aisles and the three north-south links
+ const d=DOOR[doorKey],r=ROW[b.z],bx=b.x+1.25,N=[d.at,[bx,r.aisle]];
+ for(const x of LINK)for(const y of [10,26])N.push([x,y]);
+ const D=N.map(()=>1/0),P=[],seen=[];D[0]=0;
+ for(;;){let u=-1;N.forEach((_,i)=>{if(!seen[i]&&D[i]<1/0&&(u<0||D[i]<D[u]))u=i});if(u<0)break;seen[u]=1;
+  N.forEach((q,i)=>{const p=N[u];if((p[1]==q[1])||(p[0]==q[0]&&LINK.includes(p[0]))){const c=D[u]+Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]);if(c<D[i]-1e-9){D[i]=c;P[i]=u}}})}
+ const mid=[];for(let i=1;i!=null;i=P[i])mid.unshift(N[i]);
+ const raw=[d.door,...mid,[bx,r.front]],pts=[];
+ for(const p of raw){const a=pts.at(-1),b0=pts.at(-2);if(a&&a[0]==p[0]&&a[1]==p[1])continue;if(b0&&(b0[0]==a[0]&&a[0]==p[0]||b0[1]==a[1]&&a[1]==p[1]))pts.pop();pts.push(p)}
+ return pts}
+function steps(doorKey,b,level){
+ const p=route(doorKey,b),out=[];let total=0,prev;
+ for(let i=1;i<p.length;i++){const dx=Math.sign(p[i][0]-p[i-1][0]),dy=Math.sign(p[i][1]-p[i-1][1]),m=Math.round(Math.abs(p[i][0]-p[i-1][0])+Math.abs(p[i][1]-p[i-1][1]));total+=m;
+  const turn=prev?(prev[0]*dy-prev[1]*dx>0?'right':'left'):'',x=p[i][0],y=p[i][1];
+  const along=dx?(y==10?'the A and B aisle':'the C and D aisle'):x==26?'the middle walkway':x==3?'the west cross aisle':'the east cross aisle';
+  if(i==1)out.push(`${DOOR[doorKey].take} to ${lname(level)}, then walk ${m} m straight ahead${m>3?' along '+along:' to the aisle'}.`);
+  else if(i==p.length-1)out.push(`Bay ${b.id} is on your ${turn}, ${m} m from the middle of the aisle.`);
+  else out.push(`Turn ${turn} and walk ${m} m along ${along}.`);
+  prev=[dx,dy]}
+ return{list:out,total,pts:p}}
+
+/* ---- state ---- */
+const uid=()=>Math.random().toString(36).slice(2,9);
+function sample(){const now=Date.now(),day=(d,h,m)=>{const t=new Date();t.setDate(t.getDate()-d);t.setHours(h,m,0,0);return+t};
+ const fee=(rate,free,cap)=>({on:true,sym:'$',rate,free,cap});
+ return{door:'lift',cars:[
+ {id:uid(),place:'Harbour Row Garage',level:'2',z:'C',n:11,note:'Beside the column with the dented corner guard. Ticket is in the sun visor.',start:now-107*MIN,end:null,fee:fee(2.5,15,18),geo:null},
+ {id:uid(),place:'Station Yard Parking',level:'B1',z:'A',n:9,note:'Low ceiling, watch the roof box.',start:day(2,8,40),end:day(2,17,25),fee:fee(2,0,14),geo:null},
+ {id:uid(),place:'Harbour Row Garage',level:'3',z:'D',n:4,note:'',start:day(6,18,10),end:day(6,20,55),fee:fee(2.5,15,18),geo:null},
+ {id:uid(),place:'Clinic on Mill Lane',level:'1',z:'B',n:2,note:'Free for the first two hours with a stamped ticket.',start:day(13,10,5),end:day(13,11,20),fee:fee(3,120,20),geo:null}]}}
+let S,mem;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.cars)||!DOOR[S.door]||S.cars.some(c=>!LV[c.level]||!bayOf(c.z,c.n)||!c.fee))S=sample();
+const save=()=>{mem=JSON.stringify(S);try{localStorage.setItem(KEY,mem)}catch(e){}};
+const active=()=>S.cars.find(c=>!c.end);
+let view={level:active()?.level||'1',sel:null,past:null},focusBay=null,geoMsg='',geoBusy=false,here=null;
+let timer;
+function toast(msg,undo){const t=$('#toast');t.firstChild.textContent=msg;const b=t.lastChild;b.hidden=!undo;b.onclick=()=>{S=JSON.parse(undo);save();home();t.hidden=true;render();$('#sign').querySelector('button,[tabindex]')?.focus()};t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,9000)}
+function change(msg,fn){const before=JSON.stringify(S);fn();save();render();toast(msg,before)}
+function home(){view={level:active()?.level||view.level,sel:null,past:null}}
+
+/* ---- time and money ---- */
+const dur=ms=>{const m=Math.max(0,Math.floor(ms/MIN)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?`${d} d ${h} h`:h?`${h} h ${m%60} min`:`${m} min`};
+const clock=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+function when(t){const a=new Date(t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);const d=Math.round((b-a)/864e5);return d==0?'today':d==1?'yesterday':new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}
+function fee(c,now=Date.now()){const f=c.fee,mins=Math.max(0,((c.end||now)-c.start)/MIN),bill=mins-f.free;
+ if(bill<=0)return{sum:0,why:`Inside the ${f.free} free minutes`,next:c.end?null:Math.ceil(-bill)};
+ let days=f.cap>0?Math.floor(bill/1440):0,h=Math.ceil((bill-days*1440)/60-1e-9),part=h*f.rate,capped=f.cap>0&&part>f.cap;
+ const sum=days*f.cap+(capped?f.cap:part),free=f.free?`after ${f.free} free min`:'';
+ const why=[days?`${days} full day${days>1?'s':''} at ${money(f,f.cap)}`:'',h?capped?`daily maximum ${money(f,f.cap)}`:`${h} started hour${h>1?'s':''} x ${money(f,f.rate)}`:''].filter(Boolean).join(' + ')+(free?', '+free:'');
+ return{sum,why,next:c.end||capped?null:Math.ceil(h*60+days*1440-bill)}}
+const money=(f,v)=>f.sym+v.toFixed(2);
+
+/* ---- drawing ---- */
+const mq=matchMedia('(max-width:860px)');
+function draw(anim){
+ const tall=mq.matches,K=10,P=(x,y)=>tall?[(36-y)*K,x*K]:[x*K,y*K],f=n=>+n.toFixed(1);
+ const R=(x,y,w,h,a='')=>{const p=P(x,y),q=P(x+w,y+h);return`<rect x="${f(Math.min(p[0],q[0]))}" y="${f(Math.min(p[1],q[1]))}" width="${f(Math.abs(p[0]-q[0]))}" height="${f(Math.abs(p[1]-q[1]))}" ${a}/>`};
+ const L=(pts,a='')=>`<path d="M${pts.map(p=>P(...p).map(f).join(' ')).join('L')}" ${a}/>`;
+ const T=(x,y,s,size,a='')=>{const p=P(x,y);return`<text x="${f(p[0])}" y="${f(p[1]+size*.36)}" font-size="${size}" ${a}>${s}</text>`};
+ // core labels turn with the plan so they stay inside their rooms
+ const TR=(x,y,t,size,a)=>{const p=P(x,y);return tall?`<text transform="translate(${f(p[0]-size*.36)} ${f(p[1])}) rotate(90)" font-size="${size}" ${a}>${t}</text>`:T(x,y,t,size,a)};
+ const paint='fill="none" stroke="#fbfbf7" stroke-width="2.2"',wall='#3c3e3a';
+ let s='';
+ s+=R(0,1,52,34,'fill="#c9cbc4"');
+ for(let m=0;m<=5;m++)s+=L([[6+m*8,1],[6+m*8,35]],'stroke="#bcbeb6" stroke-width="1.2" fill="none"');
+ s+=L([[0,18],[52,18]],'stroke="#bcbeb6" stroke-width="1.2" fill="none"');
+ // aisles, darker from tyre wear
+ s+=R(0,7,52,6,'fill="#b4b7af"')+R(0,23,52,6,'fill="#b4b7af"')+R(0,13,6,10,'fill="#b4b7af"')+R(46,13,6,10,'fill="#b4b7af"');
+ // painted arrows, clear of the walking line
+ const arrow=(x,y,d)=>L([[x-1.6*d,y],[x+1.4*d,y]],'fill="none" stroke="#dcded7" stroke-width="3"')+L([[x+.6*d,y-.75],[x+1.9*d,y],[x+.6*d,y+.75]],'fill="#dcded7"');
+ for(const y of [10,26])for(const x of [16,36])s+=arrow(x,y-1.9,-1)+arrow(x,y+1.9,1);
+ // middle walkway
+ s+=R(24.75,13,2.5,10,'fill="#dfe0da"');for(let i=0;i<8;i++)s+=R(25,13.3+i*1.25,2,.62,'fill="#fbfbf7"');
+ for(const y of [7.5,23.5])for(let i=0;i<4;i++)s+=R(25,y+i*1.4,2,.7,'fill="#e6e7e1"');
+ // zone letters painted on the floor
+ for(const [z,y] of [['A',8.4],['B',11.7],['C',24.4],['D',27.7]])for(const x of [9.6,42.4])s+=T(x,y,z,tall?26:24,'font-weight="900" fill="#eceee7"');
+ // bays
+ const c=target(),route_=c&&c.level==view.level?steps(S.door,bayOf(c.z,c.n),c.level):null;
+ let g='';
+ for(const b of BAYS){const y=ROW[b.z].y,up=b.z=='B'||b.z=='D',on=c&&c.level==view.level&&c.z==b.z&&c.n==b.n;
+  const back=up?y+5:y,front=up?y:y+5,wx=up?y+4.25:y+.5,acc=b.id=='A6'||b.id=='A7';
+  g+=`<g class="bayg${on?' on':''}" data-b="${b.id}" role="button" tabindex="-1" aria-pressed="${!!on}" aria-label="Bay ${b.id}${acc?', accessible':''}">`+R(b.x+.1,y+.1,2.3,4.8,'class="hit"')+L([[b.x,front],[b.x,back],[b.x+2.5,back],[b.x+2.5,front]],paint+' pointer-events="none"');
+  if(!on)g+=R(b.x+.45,wx,1.6,.28,'fill="#8f938b" pointer-events="none"');
+  if(acc&&!on)g+=wheel(P(b.x+1.25,y+2.1));
+  g+=T(b.x+1.25,on?y+2.5:up?y+1.05:y+3.95,on&&c.car?'':b.id,tall?11.5:10.5,'pointer-events="none"')+'</g>'}
+ s+=g;
+ // columns
+ for(let m=0;m<=5;m++)for(const y of [2.2,17.55,33])s+=R(5.75+m*8,y,.5,.9,`fill="${wall}"`);
+ // cores: lifts, stairs, cycle stands, ramp
+ const V=LV[view.level];
+ s+=R(22.2,1,7.6,6,`fill="${wall}"`)+R(22.7,1.5,2.7,2.6,'fill="#a7aaa2"')+R(26.6,1.5,2.7,2.6,'fill="#a7aaa2"');
+ for(const x of [22.7,26.6])s+=L([[x,1.5],[x+2.7,4.1]],'stroke="#3c3e3a" stroke-width="1.6"')+L([[x+2.7,1.5],[x,4.1]],'stroke="#3c3e3a" stroke-width="1.6"');
+ s+=TR(26,5.2,'LIFTS',tall?12:13,'font-weight="900" fill="#fff"');
+ const stair=(y,name,d)=>{const x=y<9?.4:46.4;let o=R(x,y,5.2,5,`fill="${wall}"`)+R(x+.4,y+(d>0?.4:2),4.4,2.6,'fill="#a7aaa2"');for(let i=1;i<9;i++)o+=L([[x+.4+i*.49,y+(d>0?.4:2)],[x+.4+i*.49,y+(d>0?3:4.6)]],'stroke="#3c3e3a" stroke-width="1.3"');return o+TR(x+2.6,y+(d>0?3.72:1.3),'STAIR',10.5,'font-weight="900" fill="#fff"')};
+ s+=stair(2,'w',1)+stair(29,'e',-1);
+ for(let i=0;i<5;i++)s+=L([[1+i,31.2],[1+i,33.4]],'stroke="#7d8179" stroke-width="3" stroke-linecap="round" fill="none"');
+ s+=TR(3,29.9,'Cycles',10.5,'font-weight="700" fill="#454843"');
+ s+=R(52,7,5.6,22,'fill="#a7aaa2"');for(let i=0;i<14;i++)s+=L([[52,8+i*1.5],[57.6,8+i*1.5]],'stroke="#999c94" stroke-width="1.4"');
+ s+=L([[52,18],[57.6,18]],`stroke="${wall}" stroke-width="3"`);
+ for(const [y,d] of [[13.8,-1],[22.4,1]])s+=L([[54.8,y-2.2*d],[54.8,y+1.4*d]],'stroke="#fbfbf7" stroke-width="4" fill="none"')+L([[53.7,y+.9*d],[54.8,y+2.7*d],[55.9,y+.9*d]],'fill="#fbfbf7"');
+ const i=LVS.indexOf(view.level);s+=T(54.8,9.3,i<4?'Up':'Roof',12,'font-weight="900" fill="#1c1d1b"')+T(54.8,27.1,i?'Down':'Street',12,'font-weight="900" fill="#1c1d1b"');
+ // walls
+ s+=L([[52,7],[52,1],[0,1],[0,35],[52,35],[52,29]],`fill="none" stroke="${wall}" stroke-width="7" stroke-linejoin="miter"`)+L([[52,7],[57.6,7],[57.6,29],[52,29]],`fill="none" stroke="${wall}" stroke-width="5"`)+L([[52,11],[52,25]],`stroke="${wall}" stroke-width="5"`);
+ // doors
+ for(const k in DOOR){const [x,y]=DOOR[k].door,on=k==S.door;s+=R(x-1.2,y-.25,2.4,.5,`fill="${on?V[0]:'#fbfbf7'}" stroke="#1c1d1b" stroke-width="1.5"`)}
+ if(route_){const d=route_.pts.map(p=>P(...p).map(f).join(' ')).join('L'),a=anim?'draw':'';
+  s+=`<g pointer-events="none"><path class="r1 ${a}" pathLength="1" d="M${d}"/><path class="r2 ${a}" pathLength="1" d="M${d}"/>`;
+  const st=P(...route_.pts[0]);s+=`<circle cx="${st[0]}" cy="${st[1]}" r="7.5" fill="#1c1d1b"/><circle cx="${st[0]}" cy="${st[1]}" r="3.4" fill="#fff"/></g>`;
+  if(c.car){const b=bayOf(c.z,c.n),q=P(b.x+1.25,ROW[c.z].y+2.5),nose=(c.z=='A'||c.z=='C'?0:180)+(tall?90:0);s+=car(q,nose)}}
+ const vb=tall?'6 -4 350 584':'-6 4 590 352';
+ $('#plan').innerHTML=`<svg viewBox="${vb}" role="group" aria-label="Plan of ${lname(view.level)}. Use the arrow keys to move between bays and Enter to choose one." style="--rt:${V[0]=='#e2a622'?V[0]:'#fff'}">${s}</svg>`;
+ const start=c&&c.level==view.level?c.z+c.n:'A1',el=$(`[data-b="${focusBay||start}"]`);el.setAttribute('tabindex','0')}
+const wheel=p=>`<g transform="translate(${p[0]} ${p[1]}) scale(.62)" fill="none" stroke="#fbfbf7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><circle cx="-1" cy="-11" r="2" fill="#fbfbf7"/><path d="M-1-6v8h7l4 8M-1-2h6M-5-1a7.500 7.500 0 1 0 9 10"/></g>`;
+const car=(p,r)=>`<g transform="translate(${p[0]} ${p[1]}) rotate(${r})" pointer-events="none"><path d="M-8.500-19Q-7.500-22.500 0-22.500T8.500-19Q9.600-10 9.400 0T8.700 19Q7 22 0 22T-8.700 19Q-9.400 10-9.400 0T-8.500-19Z" fill="#fbfbf7" stroke="#1c1d1b" stroke-width="1.8"/><path d="M-7-9.500Q0-13.500 7-9.500L5.900-3.500Q0-5-5.900-3.500ZM-6 11.500Q0 13 6 11.500L6.800 16.500Q0 18.500-6.800 16.500ZM-7.900-6.500L-6.700-1.500V9L-7.900 13ZM7.900-6.500L6.700-1.500V9L7.900 13Z" fill="#343a3b"/><path d="M-9.300-7l-2.200 1.300M9.300-7l2.200 1.300" stroke="#1c1d1b" stroke-width="2.200" stroke-linecap="round"/><path d="M-6.500-20.300l2.500-.8M6.500-20.300l-2.500-.8" stroke="#8a8d86" stroke-width="1.600"/></g>`;
+function target(){ // what the plan points at: tapped bay, a past stay, or the parked car
+ if(view.sel)return{...view.sel,car:false};
+ const p=view.past&&S.cars.find(c=>c.id==view.past);if(p)return{level:p.level,z:p.z,n:p.n,car:true,past:p};
+ const a=active();return a?{level:a.level,z:a.z,n:a.n,car:true}:null}
+
+/* ---- panels ---- */
+const I={edit:'<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 18l1-4L14 4l3 3L7 17zM12 6l3 3"/></svg>',del:'<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 6h14M8 6V3h4v3M5 6l1 13h8l1-13M8.500 10v5M11.500 10v5"/></svg>'};
+function render(anim=true){
+ const a=active(),v=LV[a?a.level:view.level],now=Date.now(),root=document.documentElement.style;
+ const pl=LV[view.level];$('#plan').style.setProperty('--lv',pl[0]);$('#plan').style.setProperty('--on',pl[1]);
+ root.setProperty('--lv',v[0]);root.setProperty('--on',v[1]);
+ $('#app').classList.toggle('picking',!!view.sel);
+ $('#sign').innerHTML=`<div class="brand"><h1>ParkPin</h1><span>${a?esc(a.place):''}</span></div>`+(a?`<div class="big"><div class="bay"><span class="vh">Your car is in bay </span>${a.z}${a.n}</div><div class="lvl">Level<b>${a.level}</b></div></div><div class="clock"><b id="el">${dur(now-a.start)}</b><span>since ${clock(a.start)} ${when(a.start)}</span></div>`:`<p class="none">No car parked</p><div class="clock"><span>Choose a level, then tap your bay on the plan.</span></div>`);
+ let h='';
+ if(a){h+=`<div class="acts"><button class="b k" data-do="leave">I found it</button><button class="b" data-do="edit" data-id="${a.id}">Edit</button><button class="b" data-do="del" data-id="${a.id}" aria-label="Delete this stay">Delete</button></div><dl>
+ <div class="row"><dt>Note${a.note?'':` <button class="t" data-do="edit" data-id="${a.id}">Add a note</button>`}</dt><dd>${a.note?esc(a.note):'Nothing written down yet.'}</dd></div>
+ <div class="row" id="fee">${feeRow(a)}</div><div class="row">${geoRow(a)}</div></dl>`}
+ else h+=`<div class="acts"><button class="b k" data-do="new">Enter the bay by hand</button></div>`;
+ const past=S.cars.filter(c=>c.end).sort((x,y)=>y.end-x.end);
+ h+=`<section class="past" aria-label="Past stays"><h2>Past stays</h2>${past.length?'<ul>'+past.map(c=>`<li style="--c:${LV[c.level][0]}"><button class="go" data-do="past" data-id="${c.id}" aria-label="Show ${esc(c.place)}, ${lname(c.level)}, bay ${c.z}${c.n} on the plan"><span class="code">${c.z}${c.n}</span><span><span class="pl">${esc(c.place)}</span><small>${lname(c.level)}, ${when(c.start)}, ${dur(c.end-c.start)}${c.fee.on?', '+esc(money(c.fee,fee(c).sum)):''}</small></span></button><span style="white-space:nowrap"><button class="ic" data-do="edit" data-id="${c.id}" aria-label="Edit ${esc(c.place)} stay">${I.edit}</button><button class="ic" data-do="del" data-id="${c.id}" aria-label="Delete ${esc(c.place)} stay">${I.del}</button></span></li>`).join('')+'</ul>':'<p class="foot">Stays you end will be listed here.</p>'}</section>
+ <div class="foot">Every garage uses this same drawn layout, so distances are a guide. Your data stays in this browser. <button class="t" data-do="reset">Reset sample data</button></div>`;
+ $('#body').innerHTML=h;
+ $('#levels').innerHTML=LVS.map(l=>`<label class="lv${a&&a.level==l?' car':''}" style="--c:${LV[l][0]};--o:${LV[l][1]}"><input type="radio" name="lv" value="${l}" ${l==view.level?'checked':''} aria-label="${lname(l)}${a&&a.level==l?', your car is here':''}"><span>${l}</span></label>`).join('');
+ $('#doors').innerHTML=Object.keys(DOOR).map(k=>`<label><input type="radio" name="door" value="${k}" ${k==S.door?'checked':''}><span>${DOOR[k].name}</span></label>`).join('');
+ way();draw(anim)}
+function feeRow(a){if(!a.fee.on)return`<dt>Parking fee <button class="t" data-do="edit" data-id="${a.id}">Set a rate</button></dt><dd>Not being estimated.</dd>`;
+ const x=fee(a);return`<dt>Estimated fee <span>${esc(money(a.fee,x.sum))}</span></dt><dd>${esc(x.why)}.${x.next!=null&&a.fee.rate?` ${x.sum?'Next hour':'Charging'} starts in ${x.next} min.`:''}</dd>`}
+function geoRow(a){const g=a.geo;let m=geoMsg?`<span class="${geoMsg[0]=='!'?'warn':''}">${esc(geoMsg.replace(/^!/,''))}</span>`:'';
+ if(geoBusy)m='Asking your browser for a position...';
+ if(!g)return`<dt>Outdoor position <button class="t" data-do="geo" ${geoBusy?'disabled':''}>Save where I am</button></dt><dd role="status">${m||'Optional. Works best near an open side or outside.'}</dd>`;
+ return`<dt>Outdoor position <button class="t" data-do="far" ${geoBusy?'disabled':''}>How far am I?</button></dt><dd role="status"><strong>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</strong>, within ${Math.round(g.acc)} m. ${m} <button class="t" data-do="nogeo">Remove</button></dd>`}
+function way(){const t=target(),a=active();let h='';
+ if(t&&t.level==view.level){const r=steps(S.door,bayOf(t.z,t.n),t.level),sec=r.total/1.3,time=sec<55?'under a minute':`about ${Math.round(sec/60)} min`;
+  const same=a&&view.sel&&a.level==t.level&&a.z==t.z&&a.n==t.n;
+  h=`<div class="wh"><div><h2>${view.sel?'Bay':t.past?'You were in':'Walk to'} ${t.z}${t.n}, ${lname(t.level)}</h2><p>${r.total} m on this level, ${time} on foot</p></div>`;
+  if(view.sel)h+=`<div class="pick"><button class="b n" data-do="nudge" data-d="-1" aria-label="Previous bay"><svg class="mini" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><path d="M9 2L3 8l6 6"/></svg></button><button class="b n" data-do="nudge" data-d="1" aria-label="Next bay"><svg class="mini" width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><path d="M3 2l6 6-6 6"/></svg></button><button class="b k" data-do="${a?'move':'park'}">${a?'Move car here':'Park here'}</button><button class="b" data-do="back">Cancel</button></div>`;
+  else if(t.past)h+=`<div class="pick"><button class="b" data-do="back">${a?'Back to my car':'Close'}</button></div>`;
+  h+=`</div><ol class="steps">${r.list.map(s=>`<li>${s}</li>`).join('')}</ol>`}
+ else if(a)h=`<div class="wh"><div><h2>Your car is not on this level</h2><p>It is in bay ${a.z}${a.n} on ${lname(a.level)}. Tap any bay here to look at its route.</p></div><button class="b k" data-do="back">Show my car</button></div>`;
+ else h=`<div class="wh"><div><h2>Tap the bay you parked in</h2><p>The walking route from the ${DOOR[S.door].name.toLowerCase()} appears as soon as you choose one.</p></div></div>`;
+ $('#way').innerHTML=h}
+
+/* ---- actions ---- */
+const blankFee=()=>{const l=[...S.cars].sort((a,b)=>b.start-a.start)[0];return l?{...l.fee}:{on:false,sym:'$',rate:2,free:0,cap:0}};
+const DO={
+ leave(){const a=active();change(`Stay ended after ${dur(Date.now()-a.start)}`,()=>{a.end=Math.max(Date.now(),a.start);geoMsg='';here=null;view.sel=null;view.past=null})},
+ del(d){const c=S.cars.find(x=>x.id==d.id);change(`Deleted ${c.z}${c.n} at ${c.place}`,()=>{S.cars=S.cars.filter(x=>x!=c);if(!c.end)geoMsg='';view.past=null})},
+ edit(d){openForm(S.cars.find(x=>x.id==d.id))},
+ new(){openForm(null,{level:view.level,z:'A',n:1})},
+ park(){openForm(null,view.sel)},
+ move(){const a=active(),s=view.sel;change(`Car moved to ${s.z}${s.n}, ${lname(s.level)}`,()=>{Object.assign(a,s);home()})},
+ back(){home();render()},
+ past(d){const c=S.cars.find(x=>x.id==d.id);view={level:c.level,sel:null,past:c.id};focusBay=null;render();if(mq.matches)$('#plan').scrollIntoView({behavior:'auto',block:'start'})},
+ nudge(d){const i=BAYS.findIndex(b=>b.z==view.sel.z&&b.n==view.sel.n),b=BAYS[(i+ +d.d+BAYS.length)%BAYS.length];pick(b);$(`[data-do=nudge][data-d="${d.d}"]`).focus()},
+ reset(){change('Sample data restored',()=>{S=sample();geoMsg='';home()})},
+ geo(){locate(p=>{const a=active();if(!a)return;change('Position saved',()=>{a.geo=p;geoMsg=''})})},
+ nogeo(){change('Position removed',()=>{active().geo=null;geoMsg=''})},
+ far(){locate(p=>{const g=active()?.geo;if(!g)return;const r=Math.PI/180,q=Math.sin((p.lat-g.lat)*r/2)**2+Math.cos(p.lat*r)*Math.cos(g.lat*r)*Math.sin((p.lng-g.lng)*r/2)**2,m=12742000*Math.asin(Math.sqrt(q)),
+  b=(Math.atan2(Math.sin((g.lng-p.lng)*r)*Math.cos(g.lat*r),Math.cos(p.lat*r)*Math.sin(g.lat*r)-Math.sin(p.lat*r)*Math.cos(g.lat*r)*Math.cos((g.lng-p.lng)*r))/r+360)%360;
+  geoMsg=m<=p.acc+g.acc?`You are within the margin of error of it, so use the plan from here.`:`${m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km'} to the ${['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(b/45)%8]} in a straight line.`;render(false)})}};
+function locate(ok){if(!navigator.geolocation){geoMsg='!This browser cannot share a position. The level and bay are saved as usual.';return render(false)}
+ geoBusy=true;geoMsg='';render(false);
+ const no=e=>{geoBusy=false;geoMsg='!'+(e&&e.code==1?'Location is switched off for this page. That is fine: the level and bay are saved as usual.':e&&e.code==3?'No position after 12 seconds. Try again nearer an open side.':'Your device could not get a position here. The level and bay are saved as usual.');render(false)};
+ try{navigator.geolocation.getCurrentPosition(p=>{geoBusy=false;ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy})},no,{enableHighAccuracy:true,timeout:12000,maximumAge:0})}catch(e){no(e)}}
+function pick(b){view.sel={level:view.level,z:b.z,n:b.n};view.past=null;focusBay=b.id;render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b){const f=b.dataset,had=document.activeElement==b;DO[f.do](f);if(had&&!document.contains(b)&&!$('#dlg').open){const n=[...document.querySelectorAll(`[data-do="${f.do}"]`)].find(x=>x.dataset.id==f.id&&x.dataset.d==f.d)||$('#body button');n?.focus({preventScroll:true})}return}
+ const g=e.target.closest('.bayg');if(g){pick(BAYS.find(x=>x.id==g.dataset.b));$(`[data-b="${g.dataset.b}"]`).focus({preventScroll:true})}});
+document.addEventListener('change',e=>{const n=e.target.name;if(n=='lv'){view={level:e.target.value,sel:null,past:null};focusBay=null;render();$('[name=lv]:checked').focus()}else if(n=='door'){S.door=e.target.value;save();render();$('[name=door]:checked').focus()}});
+$('#plan').addEventListener('keydown',e=>{const g=e.target.closest('.bayg');if(!g)return;
+ if(e.key=='Enter'||e.key==' '){e.preventDefault();const id=g.dataset.b;pick(BAYS.find(x=>x.id==id));$(`[data-b="${id}"]`).focus({preventScroll:true});return}
+ const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!v)return;e.preventDefault();
+ const mid=el=>{const r=el.querySelector('.hit').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]},o=mid(g);let best,bd=1/0;
+ for(const el of document.querySelectorAll('.bayg')){const m=mid(el),dx=m[0]-o[0],dy=m[1]-o[1],al=dx*v[0]+dy*v[1],ac=Math.abs(dx*v[1])+Math.abs(dy*v[0]);if(al<4)continue;const d=al+ac*4;if(d<bd){bd=d;best=el}}
+ if(best){g.setAttribute('tabindex','-1');best.setAttribute('tabindex','0');focusBay=best.dataset.b;best.focus()}});
+
+/* ---- form ---- */
+const local=t=>{const d=new Date(t-new Date(t).getTimezoneOffset()*MIN);return d.toISOString().slice(0,16)};
+let editing=null;
+function openForm(c,at){editing=c;const v=c||{place:active()?'':S.cars[0]?.place||'',note:'',start:Date.now(),fee:blankFee(),...at},f=v.fee;
+ const op=(l,s,n=x=>x)=>l.map(x=>`<option value="${x}" ${x==s?'selected':''}>${n(x)}</option>`).join('');
+ $('#form').innerHTML=`<h2 id="dt">${c?'Edit stay':'Save this bay'}</h2>
+ <label class="f w">Garage or place<input name="place" maxlength="60" value="${esc(v.place)}" autocomplete="off"></label>
+ <label class="f t3">Level<select name="level">${op(LVS,v.level)}</select></label><label class="f t3">Zone<select name="z">${op([...'ABCD'],v.z)}</select></label><label class="f t3">Bay<select name="n"></select></label>
+ <label class="f ${c&&c.end?'h':'w'}">Parked at<input name="start" type="datetime-local" value="${local(v.start)}"></label>${c&&c.end?`<label class="f h">Left at<input name="end" type="datetime-local" value="${local(c.end)}"></label>`:''}
+ <label class="f w">Note<textarea name="note" maxlength="200" rows="2" placeholder="A landmark, or where the ticket is">${esc(v.note)}</textarea></label>
+ <label class="ck"><input type="checkbox" name="on" ${f.on?'checked':''}>Estimate the parking fee</label>
+ <label class="f h fe">Rate per started hour<input name="rate" type="number" inputmode="decimal" min="0" step="0.01" value="${f.rate}"></label><label class="f h fe">Currency sign<input name="sym" maxlength="4" value="${esc(f.sym)}"></label>
+ <label class="f h fe">Free minutes first<input name="free" type="number" inputmode="numeric" min="0" step="1" value="${f.free}"></label><label class="f h fe">Daily maximum, 0 for none<input name="cap" type="number" inputmode="decimal" min="0" step="0.01" value="${f.cap}"></label>
+ <p class="er" role="alert"></p><div class="fa"><button type="button" class="b" id="cancel">Cancel</button><button class="b k">${c?'Save changes':'Save bay'}</button></div>`;
+ const F=$('#form').elements,bays=n=>{F.n.innerHTML=op(Array.from({length:count(F.z.value)},(_,i)=>i+1),Math.min(n,count(F.z.value)))},fe=()=>document.querySelectorAll('.fe').forEach(x=>x.hidden=!F.on.checked);
+ bays(v.n);fe();F.z.onchange=()=>bays(+F.n.value);F.on.onchange=fe;$('#cancel').onclick=()=>$('#dlg').close();$('#dlg').showModal();F.place.focus()}
+$('#form').onsubmit=e=>{e.preventDefault();const F=e.target.elements,bad=(m,el)=>{$('.er').textContent=m;el.focus()};
+ const start=+new Date(F.start.value),end=F.end?+new Date(F.end.value):null,num=k=>F[k].value.trim()===''?0:+F[k].value;
+ if(!F.place.value.trim())return bad('Give the place a name so you can recognise it later.',F.place);
+ if(!start)return bad('Enter the date and time you parked.',F.start);
+ if(start>Date.now()+MIN)return bad('The parked time is in the future. Check the date.',F.start);
+ if(F.end&&(!end||end<start))return bad('The leaving time must be after the parked time.',F.end);
+ if(F.end&&end>Date.now()+MIN)return bad('The leaving time is in the future. Check the date.',F.end);
+ if(F.on.checked)for(const k of ['rate','free','cap'])if(!(num(k)>=0&&num(k)<=100000))return bad('Fee numbers must be zero or more.',F[k]);
+ const v={place:F.place.value.trim(),level:F.level.value,z:F.z.value,n:+F.n.value,note:F.note.value.trim(),start:editing&&local(editing.start)==F.start.value?editing.start:Math.min(start,Date.now())};
+ v.fee=F.on.checked?{on:true,sym:F.sym.value.trim(),rate:num('rate'),free:num('free'),cap:num('cap')}:{...(editing?.fee||blankFee()),on:false};
+ if(end)v.end=local(editing.end)==F.end.value?editing.end:end;
+ const c=editing;$('#dlg').close();
+ change(c?'Changes saved':`Saved bay ${v.z}${v.n}, ${lname(v.level)}`,()=>{if(c)Object.assign(c,v);else{S.cars.unshift({id:uid(),end:null,geo:null,...v});geoMsg=''}if(c&&c.end)view={level:c.level,sel:null,past:c.id};else home();focusBay=null})};
+mq.addEventListener('change',()=>draw(false));
+setInterval(()=>{if(document.hidden)return;const a=active();if(!a)return;const el=$('#el');if(el)el.textContent=dur(Date.now()-a.start);const f=$('#fee');if(f&&!f.contains(document.activeElement))f.innerHTML=feeRow(a)},10000);
+render();
+</script>
+</body>
+</html>

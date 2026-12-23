@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packwise: a packing list that explains itself</title>
+<meta name="description" content="Describe the trip and get a packing list with quantities, reasons and a running weight against your baggage limit.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hepta+Slab:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16253b;--soft:#52627a;--page:#f7f9fb;--rule:#d5dde6;--blue:#27476e;--pale:#e3eaf2;--red:#b23a2b;--slab:"Hepta Slab",Rockwell,Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:400 15px/1.45 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.page{max-width:1320px;margin:auto;padding:0 32px 60px}
+.top{display:flex;align-items:center;gap:10px;padding:14px 0 0}
+.top h1{font:600 18px/1 var(--slab);margin-right:auto;letter-spacing:-.02em}
+.btn{min-height:40px;border:1px solid #93a3b7;background:#fff;border-radius:9px;padding:6px 14px;font-weight:600}
+.btn:hover{background:var(--pale);border-color:var(--blue)}
+.btn.k{background:var(--blue);border-color:var(--blue);color:#fff}.btn.k:hover{background:var(--ink)}
+select.btn{max-width:230px;padding-right:8px}
+.say{font:400 23.5px/1.6 var(--slab);letter-spacing:-.03em;padding:16px 0 18px;text-wrap:pretty}
+.say button{font:inherit;letter-spacing:inherit;border:0;background:linear-gradient(var(--pale),var(--pale)) 0 90%/100% 44% no-repeat;padding:0 3px;color:var(--blue);font-weight:600;border-radius:3px;text-align:left}
+.say span{white-space:nowrap}.say span button{white-space:normal}.say button:hover{background-size:100% 88%}.say button[aria-expanded=true]{background:var(--blue);color:#fff}
+.ed{background:var(--pale);border-radius:14px;padding:18px 20px;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:14px 26px;align-items:flex-end}
+.ed h2{font:600 17px/1.3 var(--slab);flex:1 1 100%;letter-spacing:-.02em}
+.ed p{flex:1 1 100%;color:#3e4e66;font-size:14px}.ed .er{color:#96281b;font-weight:600;font-size:15px}.ed .er:empty{display:none}
+.fld{display:grid;gap:4px;font-weight:600;font-size:14px}
+.fld input,.fld select{min-height:44px;border:1px solid #7f91a8;border-radius:9px;background:#fff;padding:6px 11px;font-weight:400;font-size:16px;min-width:0;width:100%}
+.opts{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0;flex:1 1 100%;min-width:0}
+.opts legend{font-weight:600;font-size:14px;padding:0 0 6px}
+.opt{position:relative}.opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opt span{display:block;min-height:44px;border:1px solid #93a3b7;border-radius:9px;background:#fff;padding:10px 14px;font-weight:600;line-height:1.4}
+.opt small{display:block;font-size:13px;font-weight:400}
+.opt input:hover+span{border-color:var(--ink)}.opt input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.opt input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+.stp{display:inline-flex;align-items:center;border:1px solid #b4c0ce;border-radius:9px;background:#fff}
+.stp button{width:32px;height:34px;border:0;background:none;font-size:19px;line-height:1;border-radius:8px;color:var(--blue)}
+.stp button:hover:not(:disabled){background:var(--pale)}.stp button:disabled{color:#a9b5c3;cursor:default}
+.stp output,.stp b{min-width:26px;text-align:center;font-weight:700}
+.ed .stp button{width:44px;height:44px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:44px;align-items:start}
+/* list */
+.tool{display:flex;gap:8px;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.tool p{margin-right:auto;font-weight:600}
+.cat{padding-top:22px;scroll-margin-top:10px}
+.cat h3{font:600 19px/1.2 var(--slab);letter-spacing:-.025em;display:flex;align-items:baseline;gap:9px;padding-bottom:7px}
+.cat h3::before{content:"";width:13px;height:13px;border-radius:3px;background:var(--c);align-self:center}
+.cat h3 span{font:500 14px "Instrument Sans",sans-serif;letter-spacing:0;color:var(--soft);margin-left:auto}
+.it{display:grid;grid-template-columns:30px minmax(0,1fr) auto 68px 40px;gap:0 12px;align-items:center;border-top:1px solid var(--rule);padding:8px 0;min-height:56px}
+.it input{appearance:none;width:24px;height:24px;margin:0;border:2px solid #6c7f97;border-radius:6px;background:#fff;cursor:pointer;display:grid;place-items:center;position:relative}
+.it input::before{content:"";position:absolute;inset:-12px}
+.it input:hover{border-color:var(--ink)}
+.it input:checked{background:var(--blue);border-color:var(--blue)}
+.it input:checked::after{content:"";width:6px;height:12px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(43deg)}
+.it label{cursor:pointer;display:block;font-weight:600;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.it.ok label b{text-decoration:line-through;text-decoration-thickness:1px}.it.ok label{color:var(--soft)}
+.it label b{font-weight:600}
+.it p{font-size:14px;color:var(--soft);line-height:1.35}.it p em{font-style:normal;font-weight:600;color:var(--red)}
+.it .g{text-align:right;font-weight:500;line-height:1.2}.it .g small{display:block;color:var(--soft);font-size:13px}
+.more{width:40px;height:40px;border:0;background:none;border-radius:9px;display:grid;place-items:center;color:var(--soft)}.more:hover{background:var(--pale);color:var(--ink)}
+.more svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gone{margin-top:20px;color:var(--soft);font-size:14px}.lnk{border:0;background:none;padding:6px 2px;font-weight:600;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.lnk:hover{color:var(--ink);text-decoration-thickness:2px}
+.nil{padding:34px 0;color:var(--soft)}.nil h2{font:600 23px/1.3 var(--slab);color:var(--ink);letter-spacing:-.03em;margin-bottom:6px}.nil .btn{margin-top:14px;color:var(--ink)}
+/* case */
+.case{position:sticky;top:14px}
+.case svg{display:block;width:100%;height:auto;max-height:max(330px,calc(100vh - 350px));min-height:300px;margin:auto}
+.case svg text{font-family:"Instrument Sans",sans-serif}
+.cube{cursor:pointer}.cube:hover .edge{stroke-width:3}
+.nums .kg{color:var(--ink);font:600 33px/1.1 var(--slab);letter-spacing:-.045em;margin-top:12px}.kg small{font-size:17px;font-weight:400;letter-spacing:-.02em}
+.over .nums .kg{color:var(--red)}
+.nums p{font-size:14px;color:var(--soft)}.nums p.st{color:var(--ink);font-weight:600;font-size:15px}.over p.st{color:var(--red)!important}
+.tip{border-top:1px solid var(--rule);margin-top:9px;padding-top:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.35}
+.tip .btn{white-space:nowrap;min-height:36px;padding:3px 12px}
+.foot{margin-top:34px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px;color:var(--soft)}
+dialog{border:0;border-radius:16px;padding:0;color:var(--ink);background:#fff;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 20px);box-shadow:0 24px 70px rgba(10,24,44,.35)}
+dialog::backdrop{background:rgba(22,37,59,.5)}
+dialog form{padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+dialog h2{font:600 21px/1.2 var(--slab);letter-spacing:-.03em}
+.w{grid-column:1/-1}.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}.ck input{width:21px;height:21px;accent-color:var(--blue)}
+.er{color:#96281b;font-weight:600}.fa{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.fa .l{margin-right:auto}.fa .btn{min-height:44px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:11px;padding:7px 7px 7px 18px;display:flex;gap:16px;align-items:center;max-width:calc(100vw - 20px);z-index:5;box-shadow:0 10px 30px rgba(10,24,44,.3)}
+.toast button{border:0;background:#fff;color:var(--ink);font-weight:700;border-radius:7px;min-height:44px;padding:0 16px}.toast :focus-visible{outline-color:#fff}
+.pr{display:none}
+@media(max-width:860px){
+ .page{padding:0 16px 90px}.top{flex-wrap:wrap}.top h1{flex:1 1 100%;margin:0}.top select{flex:1;min-width:0;max-width:none}.btn{min-height:44px}
+ .say{font-size:19px;line-height:1.75;padding:12px 0 14px}
+ .say button{padding:3px 3px}
+ .cols{grid-template-columns:minmax(0,1fr);gap:20px}.case{order:-1;position:static;display:grid;grid-template-columns:128px minmax(0,1fr);gap:0 16px;align-items:center}
+ .case svg{min-height:0}.case .cl{display:none}.nums .kg{font-size:28px;margin:0}.tips{grid-column:1/-1;margin-top:6px}
+ .it{grid-template-columns:30px minmax(0,1fr) 44px;gap:4px 10px;padding:10px 0}
+ .it .tx{grid-column:2}.it .more{grid-column:3;grid-row:1;width:44px;height:44px}.it .q{grid-column:2;grid-row:2;justify-self:start}.it .g{grid-column:2;grid-row:2;justify-self:end;text-align:right}
+ .stp button{width:44px;height:44px}.tip .btn{min-height:44px}.lnk{min-height:44px}
+ .tool{flex-wrap:wrap}.tool p{flex:1 1 100%}.tool .btn{flex:1}
+ .ed{padding:16px 14px;gap:14px}.ed .fld{flex:1 1 40%}.ed .fld.w{flex-basis:100%}.opt{flex:1 1 44%}.opt span{height:100%}
+}
+@media(prefers-reduced-motion:no-preference){.fill{transition:height .35s,y .35s}}
+@media print{
+ @page{margin:14mm}
+ body{background:#fff;font-size:10.5pt}.page{padding:0;max-width:none}
+ .top,.tool,.case,.ed,.toast,.foot,.more,.gone,.stp button,dialog{display:none!important}
+ .cols{display:block}.say{font-size:14pt;line-height:1.4;padding:0 0 8pt}.say button{background:none;padding:0;color:inherit}.pr{display:block;font-weight:600;margin-bottom:6pt}
+ #list{columns:2;column-gap:24pt}.cat{padding-top:10pt}.cat h3{break-after:avoid;font-size:12pt}.cat h3::before{display:none}
+ .it{break-inside:avoid;min-height:0;padding:4pt 0;grid-template-columns:16pt 1fr auto 44pt}.it p{font-size:8.5pt}.it label{font-size:10.5pt}.it input{width:11pt;height:11pt;border-radius:2pt;border-width:1pt}
+ .it input:checked{background:#fff}.it input:checked::after{border-color:#000;width:3pt;height:6pt}.stp{border:0}.stp b::before{content:"x "}
+}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+ <header class="top"><h1>Packwise</h1><label class="vh" for="trips">Trip</label><select class="btn" id="trips"></select><button class="btn" data-do="new">New trip</button><button class="btn" data-do="print" id="pb">Print list</button></header>
+ <div id="say"></div><div id="ed"></div>
+ <p class="pr" id="pr"></p>
+ <div class="cols" id="cols"><main><div class="tool" id="tool"></div><div id="list"></div></main><aside class="case" id="case" aria-label="Suitcase weight"></aside></div>
+ <footer class="foot">Weights are typical household figures, so check the closed bag on a scale. You choose the climate; Packwise does not look up a forecast. Lists stay in this browser. <button class="lnk" data-do="reset">Reset sample data</button></footer>
+</div>
+<dialog id="dlg" aria-labelledby="dt"><form id="form" novalidate></form></dialog>
+<div class="toast" id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<script>
+'use strict';
+const KEY='packwise.v1',$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>Math.random().toString(36).slice(2,9);
+const CL=[['hot','hot','above 28 °C','above 82 °F'],['warm','warm','20 to 28 °C','68 to 82 °F'],['mild','mild','12 to 20 °C','54 to 68 °F'],['cool','cool','5 to 12 °C','41 to 54 °F'],['cold','cold','-5 to 5 °C','23 to 41 °F'],['freezing','freezing','below -5 °C','below 23 °F']];
+const RAIN={dry:'dry',some:'showery',wet:'rainy'};
+const ACT={hike:['Hiking','hiking'],swim:['Swimming','swimming'],smart:['Smart dinner','a smart dinner'],work:['Work','work'],photo:['Photography','photography'],run:['Running or gym','running'],snow:['Snow sports','snow sports'],camp:['Camping','camping']};
+const CAT={clothes:['Clothes','#27476e'],outer:['Coats and shoes','#6f8fb0'],act:['For the activities','#c2604b'],baby:['Baby','#d3ab97'],wash:['Wash bag','#7fa5a6'],tech:['Tech','#16253b'],docs:['Papers and money','#a3977f'],extra:['Extras','#75825f']};
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)},iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,D8=s=>new Date(s+'T12:00');
+const nights=t=>Math.round((D8(t.end)-D8(t.start))/864e5);
+const mk=o=>({id:uid(),name:'New trip',climate:'mild',rain:'some',start:day(14),end:day(17),adults:1,children:0,babies:0,acts:[],wash:0,abroad:false,bags:1,limit:20,tare:3,done:{},over:{},hide:[],extra:[],...o});
+function sample(){const a=mk({name:'Lakes in the north',climate:'cool',rain:'wet',start:day(12),end:day(18),adults:2,children:1,acts:['hike','smart'],abroad:true,bags:2,limit:20,tare:2.8});
+ a.extra=[{id:uid(),cat:'extra',name:'Paperback for the train',qty:2,each:280,worn:false},{id:uid(),cat:'extra',name:'Birthday present for Nora',qty:1,each:650,worn:false}];
+ const b=mk({name:'Coast weekend',climate:'hot',rain:'dry',start:day(33),end:day(36),adults:2,acts:['swim'],bags:1,limit:15,tare:2.4});
+ for(const id of ['passport','insure','cards','under','tops','sleep','brush','meds'])a.done[id]=1e3;
+ const it=build(a);for(const id in a.done)a.done[id]=it.find(x=>x.id==id)?.qty||0;
+ return{cur:a.id,trips:[a,b]}}
+
+/* ---- the rules: every item says how its number was reached ---- */
+const pl=(n,w,p)=>`${n} ${n==1?w:p||w+'s'}`,kids=n=>pl(n,'child','children');
+function build(t){const a=t.adults,c=t.children,b=t.babies,P=a+c,N=nights(t),D=N+1,W=t.wash?Math.min(D,t.wash):D,k=CL.findIndex(x=>x[0]==t.climate),has=x=>t.acts.includes(x),wet=t.rain=='wet',rain=t.rain!='dry',out=[];
+ const cover=W<D?`washing every ${t.wash} days, so ${W} days of wear`:`${D} days of wear`;
+ // per person: [adult count, grams], [child count, grams]
+ const per=(id,cat,name,A,C,why,worn=false)=>{const qty=a*A[0]+c*C[0],g=a*A[0]*A[1]+c*C[0]*C[1];if(!qty)return;
+  const who=a&&c?(A[0]==C[0]?`${A[0]} each`:`${A[0]} per adult, ${C[0]} per child`):`${a?A[0]:C[0]} each`;out.push({id,cat,name,qty,each:g/qty,why:`${P>1?who+': ':''}${why}`,worn})};
+ const one=(id,cat,name,qty,each,why,worn=false)=>{if(qty>0)out.push({id,cat,name,qty,each,why,worn})};
+ const cl=Math.ceil;
+ per('under','clothes','Underwear',[W+1,60],[W+2,40],cover+', with spares');
+ const sk=k<2?cl(W/2):W,hk=has('hike')?1:0;per('socks','clothes','Socks, pairs',[sk+hk,55],[sk+hk,35],(k<2?'sandals cover half the days':cover)+(hk?', plus a dry pair for the trail':''));
+ if(k==0)per('tops','clothes','T-shirts',[W+1,160],[W+1,100],cover+', plus one because heat means a change');
+ else if(k<3)per('tops','clothes',k==1?'T-shirts':'Tops',[W,170],[W,105],cover);
+ else per('tops','clothes','Long-sleeved tops',[cl(W*2/3),210],[W,130],'two for every 3 days under layers'+(c?', one a day for children':''));
+ if(k<2){per('shorts','clothes','Shorts or skirts',[cl(W/2),220],[cl(W/2),130],'one for every 2 days');per('trous','clothes','Light trousers',[1,300],[1,180],'for evenings and the journey')}
+ else per('trous','clothes','Trousers',[cl(W/3),480],[cl(W/2),260],'one for every 3 days'+(c?', every 2 for children':''));
+ per('sleep','clothes','Sleepwear',[1,300],[1,200],'one set is enough');
+ if(k)per('fleece','clothes',k==1?'Light jumper':'Fleece or jumper',[k>3?2:1,400],[k>3?2:1,250],k>3?'a second layer while one airs':k==1?'for cooler evenings':'the main warm layer');
+ if(k>3)per('therm','clothes','Thermal base layers',[cl(W/(k==5?2:3)),320],[cl(W/(k==5?2:3)),200],`one set for every ${k==5?2:3} days in ${CL[k][1]} weather`);
+ per('shoes','outer','Walking shoes',[1,750],[1,420],'the pair you travel in',true);
+ if(k>2)per('coat','outer',k==3?'Warm jacket':'Insulated coat',[1,k==3?800:1200],[1,k==3?450:700],'bulky, so wear it on the way',true);
+ if(rain)per('rainj','outer','Rain jacket',[1,350],[1,220],wet?`${k==5?'snow':'rain'} on most days`:k==5?'some snow is likely':'showers are likely');
+ if(rain&&k<5)one('umb','outer','Compact umbrella',wet?a:cl(a/2),300,wet?'one per adult in steady rain':'one between two adults');
+ if(k>2)per('hat','outer','Hat and gloves',[1,150],[1,100],`mornings are raw at ${CL[k][2]}`);
+ if(k<2){per('sunhat','outer','Sun hat',[1,100],[1,70],'strong sun');per('sandal','outer','Sandals',[1,450],[1,250],'for the heat'+(has('swim')?' and the water':''))}
+ else if(wet&&!hk)per('pair2','outer','Second pair of shoes',[1,750],[1,420],'so a wet pair can dry');
+ if(hk){per('boots','act','Hiking boots, pairs',[1,1100],[1,650],'hiking'+(wet?' on wet ground':''));if(wet)per('rtrous','act','Waterproof trousers',[1,300],[1,180],k==5?'hiking in snow':'hiking in steady rain');one('dayp','act','Day pack',a,550,'hiking: one per adult');per('bottle','act','Water bottle',[1,150],[1,120],'hiking: carry it empty through security');one('blister','act','Blister plasters',1,40,'hiking: one pack to share')}
+ if(has('swim')){per('swimw','act','Swimwear',[D>3?2:1,160],[D>3?2:1,90],D>3?'swimming: one dries while you wear the other':'swimming');per('towel','act','Quick-dry towel',[1,260],[1,260],'swimming')}
+ if(has('smart')){per('smart','act','Smart outfit',[1,750],[1,400],'one smart dinner');per('smarts','act','Smart shoes, pairs',[1,800],[1,400],'one smart dinner')}
+ if(has('work')){one('laptop','tech','Laptop and charger',1,1900,'work: one between you');one('shirts','act','Work shirts',a*cl(W/2),230,`work: ${cl(W/2)} per adult, one for every 2 days`)}
+ if(has('photo')){one('camera','tech','Camera and lens',1,950,'photography');one('batt','tech','Spare batteries and cards',1,120,'photography: keep batteries in hand baggage')}
+ if(has('run')){const r=cl(W/3);one('runk','act','Running kit, sets',a*r,320,`running: ${r} per adult, one for every 3 days`);one('runs','act','Running shoes, pairs',a,600,'running: one per adult')}
+ if(has('snow')){per('snows','act','Snow jacket and trousers',[1,1800],[1,1100],'snow sports');per('gog','act','Goggles and snow gloves',[1,380],[1,260],'snow sports');per('snsock','act','Long snow socks, pairs',[2,110],[2,70],'snow sports: swap daily')}
+ if(has('camp')){one('tent','act','Tent',cl((P+b)/3),2700,`camping: a 3-person tent for ${P+b}`);per('sbag','act','Sleeping bag',[1,k>2?1600:1000],[1,k>2?1100:750],'camping'+(k>2?': a warm one for these nights':''));per('mat','act','Sleeping mat',[1,500],[1,400],'camping');per('torch','act','Head torch',[1,90],[1,80],'camping');one('stove','act','Cooking set',1,900,'camping: one to share')}
+ if(b){const n=Math.min(D,3);one('nappy','baby','Nappies',b*n*7,35,`${b>1?'per baby, ':''}7 a day for ${D>3?'the first 3 days, then buy there':pl(n,'day')}`);one('wipes','baby','Wipes, packs',b*cl(D/4),400,'one pack for every 4 days');one('bclo','baby','Baby outfits',b*(W+cl(W/2)),130,'three for every 2 days, spills included');one('bfeed','baby','Feeding kit',b,450,'one per baby');one('bmat','baby','Changing mat',1,220,'folds flat');if(k>2)one('bsuit','baby','Padded baby suit',b,700,'worn on the way',true)}
+ per('brush','wash','Toothbrush',[1,20],[1,15],'one per person');one('paste','wash','Toothpaste',cl((P+b)/4),100,'one tube for up to 4 people');
+ one('soap','wash','Shampoo and soap',cl(P*D/21),240,`one 200 ml bottle for every 21 person-days; you have ${P*D}`);one('deo','wash','Deodorant',a,70,'one per adult');
+ if(k<2||has('snow')||has('hike')||has('swim')){const s=k==0?10:k==1?16:30;one('sun','wash','Sunscreen',cl(P*D/s),230,`one 200 ml bottle for every ${s} person-days ${k<2?'in this sun':'outdoors'}`)}
+ if(k<2&&rain||hk&&k<3)one('bug','wash','Insect repellent',1,130,'warm and damp, or out on trails');
+ if(k>3)one('lip','wash','Lip balm',P,10,'cold, dry air: one each');
+ one('meds','wash','Medicines and first aid',1,300,'regular prescriptions, painkillers, plasters');if(t.wash&&W<D)one('suds','wash','Travel detergent',1,100,`you plan to wash every ${t.wash} days`);
+ one('phone','tech','Phone charger',a,110,'one per adult');one('bank','tech','Power bank',cl(a/2),220,'one between two adults; hand baggage only');
+ if(t.abroad)one('adapt','tech','Plug adaptor',cl(a/2),110,'abroad: skip it if the sockets match yours');if(c)one('play','extra','Games for the journey',c,250,'one per child');
+ if(t.abroad){one('passport','docs','Passport',P+b,35,'abroad: everyone needs one, babies too');one('insure','docs','Insurance papers',1,20,'abroad: policy number and phone line')}else one('photoid','docs','Photo ID',a,10,'one per adult');
+ one('cards','docs','Bank card and cash',a,30,'one set per adult');one('tick','docs','Tickets and bookings',1,40,'printed, in case a phone dies');
+ for(const x of out){x.sug={qty:x.qty,each:x.each,worn:x.worn,name:x.name};const o=t.over[x.id];if(o){Object.assign(x,o);x.own=1;if(o.qty!=null&&o.qty!=x.sug.qty)x.why=`Your number; the suggestion was ${x.sug.qty}`}}
+ for(const e of t.extra)out.push({...e,mine:1,why:'Added by you'});
+ return out.filter(x=>!t.hide.includes(x.id))}
+const weigh=l=>l.reduce((s,x)=>s+(x.worn?0:x.qty*x.each),0),isDone=(t,x)=>x.qty>0&&(t.done[x.id]||0)>=x.qty;
+// differences are taken between rounded totals so the figures on screen always add up
+const gross=t=>Math.round((weigh(build(t))+t.bags*t.tare*1000)/100)*100;
+const kg=g=>(g/1000).toFixed(1)+' kg',wt=g=>g>=1000?kg(g):Math.round(g)+' g';
+
+/* ---- state ---- */
+let S;try{S=JSON.parse(localStorage.getItem(KEY));if(S.trips.some(t=>!(nights(t)>=0)||!CL.some(c=>c[0]==t.climate)))S=null;else S.trips.forEach(build)}catch(e){S=null}
+if(!S)S=sample();
+let open='',left=false,timer,err='';
+const T=()=>S.trips.find(t=>t.id==S.cur)||S.trips[0],save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function toast(m,undo){const b=$('#toast');b.firstChild.textContent=m;b.lastChild.onclick=()=>{S=JSON.parse(undo);err='';b.hidden=true;save();render()};b.hidden=false;clearTimeout(timer);timer=setTimeout(()=>b.hidden=true,8000)}
+function change(fn,msg){const was=JSON.stringify(S),t0=T(),w0=t0&&gross(t0);fn(T());save();render();if(msg===false)return;
+ const t=T(),d=t&&t0?gross(t)-w0:0;toast(msg||(Math.abs(d)<50?'List updated, weight unchanged':`List updated, ${kg(Math.abs(d))} ${d>0?'heavier':'lighter'}`),was)}
+
+/* ---- view ---- */
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const people=t=>list([t.adults&&pl(t.adults,'adult'),t.children&&kids(t.children),t.babies&&pl(t.babies,'baby','babies')].filter(Boolean));
+const dates=t=>{const a=D8(t.start),b=D8(t.end),f=(d,o)=>d.toLocaleDateString('en-GB',o);return t.start==t.end?f(a,{day:'numeric',month:'long'}):`${f(a,a.getMonth()==b.getMonth()&&a.getFullYear()==b.getFullYear()?{day:'numeric'}:{day:'numeric',month:'long'})} to ${f(b,{day:'numeric',month:'long'})}`};
+function render(){const key=document.activeElement?.dataset?.f,t=T();
+ $('#trips').innerHTML=S.trips.map(x=>`<option value="${x.id}" ${x==t?'selected':''}>${esc(x.name)}</option>`).join('');$('#trips').hidden=$('#pb').hidden=$('#cols').hidden=!t;
+ if(!t){$('#ed').innerHTML='';$('#say').innerHTML='<div class="nil"><h2>No trips yet</h2>Describe where you are going and the list writes itself.<br><button class="btn" data-do="new">Start a trip</button></div>';return}
+ const c=CL.find(x=>x[0]==t.climate),n=nights(t),B=(k,s,p='',f=k)=>`<span><button data-do="open" data-k="${k}" data-f="o${f}" aria-expanded="${open==k}" aria-controls="ed">${s}</button>${p}</span>`;
+ $('#say').innerHTML=`<h2 class="say">${B('trip',esc(t.name),',')} ${B('trip',dates(t),':','dates')} ${n?pl(n,'night'):'a day trip'} somewhere ${B('climate',`${c[1]} and ${c[0]=='freezing'?{dry:'dry',some:'snowy at times',wet:'snowy'}[t.rain]:RAIN[t.rain]}`)} for ${B('people',people(t),',')} with ${B('acts',t.acts.length?list(t.acts.map(x=>ACT[x][1])):'nothing special planned',',')} ${B('wash',t.wash?`washing every ${t.wash} days`:'no laundry')} and ${B('bags',`${pl(t.bags,'bag')} of ${t.limit} kg`,'.')}</h2>`;
+ $('#ed').innerHTML=open?`<section class="ed" aria-label="Trip details">${ED[open](t)}<p class="er" role="alert">${err}</p><button class="btn k" data-do="open" data-k="" data-f="close">Done</button></section>`:'';
+ const L=build(t),dn=L.filter(x=>isDone(t,x)).length,show=left?L.filter(x=>!isDone(t,x)):L;
+ $('#tool').innerHTML=`<p role="status">${dn} of ${L.length} packed</p><button class="btn" data-do="left" data-f="left" aria-pressed="${left}">${left?'Show everything':'Show what is left'}</button><button class="btn k" data-do="add" data-f="add">Add an item</button>`;
+ let h='';for(const k in CAT){const xs=show.filter(x=>x.cat==k);if(!xs.length)continue;const all=L.filter(x=>x.cat==k);
+  h+=`<section class="cat" id="c-${k}" style="--c:${CAT[k][1]}"><h3>${CAT[k][0]}<span>${all.filter(x=>isDone(t,x)).length} of ${all.length} packed, ${wt(weigh(all))}</span></h3><ul>`+xs.map(x=>{const ok=isDone(t,x),had=t.done[x.id]||0,nm=esc(x.name);
+   return`<li class="it${ok?' ok':''}"><input type="checkbox" id="i-${x.id}" data-t="${x.id}" data-f="t${x.id}" ${ok?'checked':''} ${x.qty?'':'disabled'}><div class="tx"><label for="i-${x.id}"><b>${nm}</b></label><p>${had&&!ok&&x.qty?`<em>${had} packed, ${x.qty-had} to go.</em> `:''}${esc(x.why[0].toUpperCase()+x.why.slice(1))}</p></div><div class="stp q" role="group" aria-label="Quantity of ${nm}"><button data-do="q" data-id="${x.id}" data-d="-1" data-f="m${x.id}" aria-label="One fewer ${nm}" ${x.qty?'':'disabled'}>-</button><b>${x.qty}</b><button data-do="q" data-id="${x.id}" data-d="1" data-f="p${x.id}" aria-label="One more ${nm}">+</button></div><div class="g">${wt(x.qty*x.each)}${x.worn?'<small>worn</small>':''}</div><button class="more" data-do="edit" data-id="${x.id}" data-f="e${x.id}" aria-label="Edit ${nm}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4L14 3l3 3L7 16zM12 5l3 3"/></svg></button></li>`}).join('')+'</ul></section>'}
+ if(!show.length)h=L.length?'<div class="nil"><h2>Everything is packed</h2>Close the zip and weigh the bag.</div>':'<div class="nil"><h2>The list is empty</h2>Add an item, or put the removed suggestions back.</div>';
+ const base=t.hide.length?build({...t,hide:[],extra:[],over:{}}).filter(x=>t.hide.includes(x.id)):[];
+ if(base.length)h+=`<p class="gone">Removed: ${base.map(x=>esc(x.name)).join(', ')}. <button class="lnk" data-do="back">Put back</button></p>`;
+ $('#list').innerHTML=h;bag(t,L);$('#pr').textContent=`${dates(t)} ${D8(t.end).getFullYear()}. ${kg(weigh(L)+t.bags*t.tare*1000)} of ${t.bags*t.limit} kg including empty bags.`;
+ if(key)document.querySelector(`[data-f="${key}"]`)?.focus({preventScroll:true})}
+
+function squarify(items,x,y,w,h){ // area in proportion to weight, tiles kept close to square
+ const out=[],sum=items.reduce((s,i)=>s+i.v,0);if(!sum)return out;const q=items.map(i=>({...i,a:i.v/sum*w*h}));
+ while(q.length){const s=Math.min(w,h);let row=[],best=1/0;
+  while(q.length){const r=[...row,q[0]],A=r.reduce((n,i)=>n+i.a,0),bad=Math.max(...r.map(i=>Math.max(s*s*i.a/A/A,A*A/s/s/i.a)));if(bad>best)break;best=bad;row=r;q.shift()}
+  const A=row.reduce((n,i)=>n+i.a,0),th=A/s;let o=0;
+  for(const i of row){const l=i.a/th;out.push(w>=h?{...i,x,y:y+o,w:th,h:l}:{...i,x:x+o,y,w:l,h:th});o+=l}
+  if(w>=h){x+=th;w-=th}else{y+=th;h-=th}}
+ return out}
+function bag(t,L){const tare=t.bags*t.tare*1000,lim=t.bags*t.limit*1000,net=weigh(L),tot=net+tare,room=Math.max(1,lim-tare),over=tot>lim+.5,free=lim-tot,worn=L.reduce((s,x)=>s+(x.worn?x.qty*x.each:0),0);
+ const X=26,Y=46,W=288,H=330,fh=H*Math.min(1,net/room),it=Object.keys(CAT).map(k=>{const xs=L.filter(x=>x.cat==k);return{k,v:weigh(xs),p:weigh(xs.filter(x=>isDone(t,x)))}}).filter(i=>i.v>0).sort((a,b)=>b.v-a.v);
+ const cubes=squarify(it,X,Y+H-fh,W,fh).map(r=>{const g=2.5,x=r.x+g,y=r.y+g,w=Math.max(1,r.w-2*g),h=Math.max(1,r.h-2*g),f=r.p/r.v,c=CAT[r.k],rx=Math.min(9,w/3,h/3),n=c[0],tw=n.length*6.5+18,fit=w>tw+4&&h>46,sm=!fit&&w>56&&h>28;
+  return`<g class="cube" data-do="jump" data-k="${r.k}"><title>${n}: ${kg(r.v)}, ${Math.round(f*100)}% packed by weight</title><clipPath id="k${r.k}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/></clipPath><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="#fff"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${c[1]}" opacity=".24"/><g clip-path="url(#k${r.k})"><rect class="fill" x="${x}" y="${y+h*(1-f)}" width="${w}" height="${h*f}" fill="${c[1]}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#weave)"/></g><rect class="edge" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${c[1]}" stroke-width="1.6"/>${w>30&&h>30?`<rect x="${x+5}" y="${y+5}" width="${w-10}" height="${h-10}" rx="${Math.max(2,rx-4)}" fill="none" stroke="${c[1]}" stroke-dasharray="4 3" opacity=".6"/>`:''}
+  ${fit?`<g class="cl"><rect x="${x+w/2-tw/2}" y="${y+h/2-19}" width="${tw}" height="38" rx="3" fill="#fff" stroke="#16253b" stroke-opacity=".25"/><text x="${x+w/2}" y="${y+h/2-3}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#16253b">${n}</text><text x="${x+w/2}" y="${y+h/2+12}" text-anchor="middle" font-size="12" fill="#3e4e66">${kg(r.v)}</text></g>`:sm?`<g class="cl"><rect x="${x+w/2-23}" y="${y+h/2-9}" width="46" height="18" rx="3" fill="#fff"/><text x="${x+w/2}" y="${y+h/2+4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#16253b">${kg(r.v)}</text></g>`:''}</g>`}).join('');
+ const sh=over?'#b23a2b':'#8d3528',top=H-fh;
+ let s=`<svg viewBox="0 0 340 404" role="img" aria-label="Open suitcase. Packing cubes fill ${Math.min(100,Math.round(net/room*100))} percent of the weight allowance."><defs><pattern id="tick" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#f3f0e8"/><path d="M3 0V12M5.500 0V12" stroke="#6a83a3" stroke-width=".9"/><path d="M9.500 0V12" stroke="#27476e" stroke-width="2"/></pattern><pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#fff" stroke-width=".7" opacity=".2"/></pattern><linearGradient id="in" x2="0" y2="1"><stop stop-color="#16253b" stop-opacity=".38"/><stop offset="1" stop-color="#16253b" stop-opacity="0"/></linearGradient></defs>
+ <path d="M124 26V12a8 8 0 0 1 8-8h76a8 8 0 0 1 8 8v14" fill="none" stroke="#16253b" stroke-width="9"/><rect x="114" y="18" width="20" height="12" rx="2" fill="#a9b0b8"/><rect x="206" y="18" width="20" height="12" rx="2" fill="#a9b0b8"/>
+ <rect x="32" y="388" width="34" height="14" rx="5" fill="#16253b"/><rect x="274" y="388" width="34" height="14" rx="5" fill="#16253b"/>
+ <rect x="6" y="26" width="328" height="368" rx="30" fill="${sh}"/><rect x="10" y="30" width="320" height="360" rx="26" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.5"/><rect x="15" y="35" width="310" height="350" rx="21" fill="none" stroke="#e4c9b4" stroke-width="4" stroke-dasharray="2.500 2.500"/>
+ <rect x="20" y="40" width="300" height="340" rx="16" fill="url(#tick)"/><rect x="20" y="40" width="300" height="16" rx="12" fill="url(#in)"/>${cubes}`;
+ if(top>40)s+=`<g class="cl"><rect x="118" y="${Y+top/2-14}" width="104" height="28" rx="4" fill="#fff" stroke="#16253b" stroke-opacity=".3"/><text x="170" y="${Y+top/2+5}" text-anchor="middle" font-size="13.500" font-weight="700" fill="#16253b">${kg(free)} free</text></g>`;
+ s+='</svg>';
+ const tips=[];
+ if(!t.wash&&nights(t)>=4){const g=gross(t)-gross({...t,wash:4});if(g>400)tips.push([`Washing clothes every 4 days saves ${kg(g)}.`,'wash4','Do that'])}
+ const wear=L.filter(x=>['boots','fleece','snows','smarts'].includes(x.id)&&!x.worn).sort((a,b)=>b.qty*b.each-a.qty*a.each)[0];
+ if(wear&&(over||free<3000||tips.length))tips.push([`Travelling in the ${esc(wear.name.replace(', pairs','').toLowerCase())} saves ${kg(gross(t)-gross(((c)=>(patch(c,wear.id,{worn:true}),c))(JSON.parse(JSON.stringify(t)))))}.`,'wear','Wear them',wear.id]);
+ $('#case').className='case'+(over?' over':'');
+ $('#case').innerHTML=s+`<div class="nums"><p class="kg">${kg(tot)} <small>of ${+(lim/1000).toFixed(1)} kg</small></p><p class="st" role="status">${over?`${kg(tot-lim)} over the limit`:`${kg(free)} to spare`}</p><p>Includes ${pl(t.bags,'empty bag')}, ${kg(tare)}.${worn?` Leaves out ${kg(worn)} you wear.`:''}</p></div><div class="tips">${tips.map(x=>`<div class="tip"><span>${x[0]}</span><button class="btn" data-do="${x[1]}" data-id="${x[3]||''}">${x[2]}</button></div>`).join('')}</div>`}
+
+/* ---- trip editors ---- */
+const num=(k,l,v,min,max)=>`<div class="fld"><span id="l-${k}">${l}</span><div class="stp" role="group" aria-labelledby="l-${k}"><button data-do="n" data-k="${k}" data-d="-1" data-f="${k}-" aria-label="Fewer ${l.toLowerCase()}" ${v<=min?'disabled':''}>-</button><output>${v}</output><button data-do="n" data-k="${k}" data-d="1" data-f="${k}+" aria-label="More ${l.toLowerCase()}" ${v>=max?'disabled':''}>+</button></div></div>`;
+const rad=(k,v,on,l,s,type='radio')=>`<label class="opt"><input type="${type}" name="${k}" value="${v}" data-s="${k}" data-f="${k}${v}" ${on?'checked':''}><span>${l}${s?`<small>${s}</small>`:''}</span></label>`;
+const LIM={adults:[0,8],children:[0,8],babies:[0,4],bags:[1,8]};
+const ED={
+ trip:t=>`<h2>Trip and dates</h2><label class="fld w" style="flex:1 1 240px">Name<input data-s="name" data-f="name" maxlength="40" value="${esc(t.name)}"></label><label class="fld">Leave<input type="date" data-s="start" data-f="start" value="${t.start}"></label><label class="fld">Return<input type="date" data-s="end" data-f="end" value="${t.end}"></label><fieldset class="opts"><legend>Destination</legend>${rad('abroad','0',!t.abroad,'In my country')}${rad('abroad','1',t.abroad,'Abroad')}</fieldset><button class="btn" data-do="deltrip">Delete this trip</button>`,
+ climate:t=>`<h2>What will it be like there?</h2><fieldset class="opts"><legend>Daytime temperature</legend>${CL.map(c=>rad('climate',c[0],t.climate==c[0],c[1][0].toUpperCase()+c[1].slice(1),c[2]+'<br>'+c[3])).join('')}</fieldset><fieldset class="opts"><legend>Rain</legend>${rad('rain','dry',t.rain=='dry','Dry')}${rad('rain','some',t.rain=='some','Some showers')}${rad('rain','wet',t.rain=='wet','Rain or snow most days')}</fieldset><p>Pick the coldest you expect to be outside in. This is your own estimate, not a forecast.</p>`,
+ people:t=>`<h2>Who is going?</h2>${num('adults','Adults',t.adults,t.children?0:1,8)}${num('children','Children',t.children,t.adults?0:1,8)}${num('babies','Babies',t.babies,0,4)}`,
+ acts:t=>`<h2>What will you do?</h2><fieldset class="opts"><legend class="vh">Activities</legend>${Object.keys(ACT).map(k=>rad('acts',k,t.acts.includes(k),ACT[k][0],'','checkbox')).join('')}</fieldset>`,
+ wash:t=>`<h2>Will you wash clothes on the way?</h2><fieldset class="opts"><legend class="vh">Laundry</legend>${rad('wash',0,!t.wash,'No laundry','clothes for every day')}${rad('wash',4,t.wash==4,'Every 4 days','lightest')}${rad('wash',7,t.wash==7,'Every 7 days','one weekly wash')}</fieldset><p>Underwear, socks, tops and trousers are counted up to the next wash instead of the whole trip.</p>`,
+ bags:t=>`<h2>Baggage limit</h2>${num('bags','Bags',t.bags,1,8)}<label class="fld">Limit per bag, kg<input type="number" inputmode="decimal" min="1" max="50" step="0.5" data-s="limit" data-f="limit" value="${t.limit}"></label><label class="fld">Empty bag, kg<input type="number" inputmode="decimal" min="0" max="10" step="0.1" data-s="tare" data-f="tare" value="${t.tare}"></label><p>Weight is added up across all bags, so spread it evenly when you pack. Your ticket states the real limit.</p>`};
+function set(k,el){const t=T();let v=el.value;const fail=(m)=>{err=m;$('.ed .er').textContent=m};err='';
+ if(k=='name'){v=v.trim();if(!v)return fail('Give the trip a name.')}
+ if(k=='start'||k=='end'){if(!v)return fail('Choose a full date.');let o={...t,[k]:v};if(k=='start'&&nights(o)<0){const d=D8(v);d.setDate(d.getDate()+nights(t));o.end=iso(d)}
+  if(nights(o)<0)return fail('The return date is before you leave. Nothing was changed.');if(nights(o)>90)return fail('Trips can be up to 90 nights. Nothing was changed.');return change(x=>Object.assign(x,{start:o.start,end:o.end}))}
+ if(k=='limit'||k=='tare'){v=+v;const lo=k=='limit'?1:0,hi=k=='limit'?50:10;if(el.value===''||!(v>=lo&&v<=hi))return fail(`Enter a number from ${lo} to ${hi}.`);if((k=='tare'?v:t.tare)>=(k=='limit'?v:t.limit))return fail('The empty bag must weigh less than the limit.')}
+ if(k=='wash')v=+v;if(k=='abroad')v=v=='1';
+ change(x=>{if(k=='acts')x.acts=Object.keys(ACT).filter(a=>a==v?el.checked:x.acts.includes(a));else x[k]=v},k=='name'?'Trip renamed':'')}
+
+/* ---- actions ---- */
+const patch=(t,id,o)=>{const e=t.extra.find(x=>x.id==id);if(e)Object.assign(e,o);else t.over[id]={...t.over[id],...o}};
+const DO={
+ open(d){const k=d.k;open=open==k?'':k;err='';render();if(!open)$('#say button').focus({preventScroll:true})},
+ new(){const n=mk({});change(()=>{S.trips.push(n);S.cur=n.id;open='trip'},'Trip added');$('[data-s=name]').select()},
+ deltrip(){const t=T();change(()=>{S.trips=S.trips.filter(x=>x!=t);S.cur=S.trips[0]?.id;open=''},`Deleted ${t.name}`)},
+ print(){window.print()},left(){left=!left;render()},
+ add(){form(null)},edit(d){form(build(T()).find(x=>x.id==d.id))},
+ q(d){const x=build(T()).find(x=>x.id==d.id),q=Math.min(999,Math.max(0,x.qty+ +d.d));change(t=>patch(t,d.id,{qty:q}),`${x.name}: ${q}`)},
+ n(d){const [a,b]=LIM[d.k];change(t=>t[d.k]=Math.min(b,Math.max(a,t[d.k]+ +d.d)))},
+ back(){change(t=>t.hide=[],'Suggestions put back')},
+ wash4(){change(t=>t.wash=4)},wear(d){change(t=>patch(t,d.id,{worn:true}))},
+ jump(d){left=false;render();$('#c-'+d.k)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},
+ reset(){change(()=>{S=sample();open='';left=false},'Sample data restored')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)DO[b.dataset.do](b.dataset)});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(e.target.id=='trips'){S.cur=e.target.value;open='';save();render()}else if(d.t){const x=build(T()).find(x=>x.id==d.t),on=e.target.checked;change(t=>{if(on)t.done[d.t]=x.qty;else delete t.done[d.t]},on&&left?`Packed ${x.name}`:false)}else if(d.s)set(d.s,e.target)});
+let cur=null;
+function form(x){cur=x;$('#form').innerHTML=`<h2 id="dt" class="w">${x?'Edit item':'Add an item'}</h2><label class="fld w">Item<input name="name" maxlength="60" value="${x?esc(x.name):''}" autocomplete="off"></label><label class="fld">Quantity<input name="qty" type="number" inputmode="numeric" min="1" max="999" value="${x?x.qty:1}"></label><label class="fld">Grams each<input name="each" type="number" inputmode="numeric" min="0" max="50000" value="${x?Math.round(x.each):''}" placeholder="250"></label>
+ ${!x||x.mine?`<label class="fld w">Goes with<select name="cat">${Object.keys(CAT).map(k=>`<option value="${k}" ${k==(x?x.cat:'extra')?'selected':''}>${CAT[k][0]}</option>`).join('')}</select></label>`:''}
+ <label class="ck w"><input type="checkbox" name="worn" ${x&&x.worn?'checked':''}>Worn or carried on me, not in the bag</label><p class="er w" role="alert"></p>
+ <div class="fa w">${x?'<button type="button" class="btn l" id="rm">Remove</button>':''}${x&&x.own?'<button type="button" class="btn" id="sg">Use suggestion</button>':''}<button type="button" class="btn" id="cx">Cancel</button><button class="btn k">${x?'Save':'Add'}</button></div>`;
+ const D=$('#dlg');$('#cx').onclick=()=>D.close();
+ if(x)$('#rm').onclick=()=>{D.close();change(t=>{if(x.mine)t.extra=t.extra.filter(e=>e.id!=x.id);else t.hide.push(x.id)},`Removed ${x.name}`)};
+ if($('#sg'))$('#sg').onclick=()=>{D.close();change(t=>delete t.over[x.id],`${x.name} is back to the suggestion`)};
+ D.showModal();$('#form').elements.name.focus()}
+$('#form').onsubmit=e=>{e.preventDefault();const F=e.target.elements,bad=(m,el)=>{$('#form .er').textContent=m;el.focus()},n=F.name.value.trim(),q=+F.qty.value,g=F.each.value===''?0:+F.each.value;
+ if(!n)return bad('Give the item a name.',F.name);if(!Number.isInteger(q)||q<1||q>999)return bad('Quantity must be a whole number from 1 to 999.',F.qty);if(!(g>=0&&g<=50000))return bad('Weight must be from 0 to 50,000 g.',F.each);
+ const x=cur;$('#dlg').close();const o={name:n,qty:q,worn:F.worn.checked};if(!x||g!=Math.round(x.each))o.each=g;
+ if(F.cat)o.cat=F.cat.value;
+ if(x&&!x.mine){const p={};for(const k in o)if(o[k]!=x[k])p[k]=o[k];if(Object.keys(p).length)change(t=>patch(t,x.id,p),`Saved ${n}`)}
+ else change(t=>{if(x)patch(t,x.id,o);else t.extra.push({id:uid(),...o})},x?`Saved ${n}`:`Added ${n}`)};
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Jelly / Lock.  (Material Studies)
+  Design decisions the brief left open
+  1. The gates lift vertically (guillotine gates, which are used on real canals in England). The front of the block is cut
+     away, so a swinging gate would sweep into the boat or hide the cross-section. A lifting gate keeps the step in water
+     level and the 0..1 opening readable from the default camera angle.
+  2. The pump is permanently coupled to the windmill shaft, so pumpRate is the true pumping rate at the current sail speed
+     (level per simulated second). During "filling" the chamber rises at exactly pumpRate; in every other stage the pumped
+     water circulates back to the lower canal. With no wind the chamber never fills and the lock waits.
+  3. Draining follows Torricelli's law: flow varies with the square root of the level difference. Both canals are treated as
+     large reservoirs at constant level.
+  4. trips = completed round trips, lockfuls = completed fills or drains (2 per round trip).
+  5. The jelly wobble runs in real time, independent of Speed and Pause, so it always settles in 2-4 seconds and the block
+     can still be poked while time is stopped.
+  6. Tap the block = wobble, drag the block = tilt, drag empty space = orbit, two fingers or wheel = zoom.
+     Reset restores every default, including the camera and sliders.
+-->
+<head>
+<link rel="icon" href="../../../assets/favicon.webp" type="image/webp">
+<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jelly / Lock. Material Studies</title>
+
+<style>
+:root{--ink:#1d2a17;--soft:#4c5a43;--line:rgba(29,42,23,.16);--lime:#6f9c08;--water:#167f94;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+--sans:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe3d3;color:var(--ink);font-family:var(--sans);overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#c.on{cursor:pointer}canvas#c.drag{cursor:grabbing}
+header{position:fixed;left:44px;top:34px;pointer-events:none;max-width:330px}
+.series{font-size:13px;color:var(--soft);margin:0 0 10px}
+h1{font:italic 400 clamp(84px,9.4vw,136px)/.8 var(--serif);letter-spacing:-.045em;margin:0}
+h1 span{display:block}h1 span+span{padding-left:.36em}h1 i{color:var(--lime);font-weight:400;letter-spacing:0}
+.desc{font-size:14.5px;line-height:1.65;color:#34422b;margin:26px 0 0;max-width:244px}
+.panel{position:fixed;right:28px;top:50%;transform:translateY(-50%);width:304px;padding:20px;border-radius:20px;
+background:rgba(250,252,244,.62);-webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);
+border:1px solid rgba(255,255,255,.75);box-shadow:0 18px 50px -18px rgba(50,70,20,.35)}
+.grab{display:none}
+.stage{font-size:17px;line-height:1.45;font-weight:600;margin:0;min-height:49px;text-wrap:balance}
+.why{font-size:13px;line-height:1.5;color:var(--soft);margin:6px 0 0;min-height:39px}
+.bar{height:5px;border-radius:5px;background:rgba(29,42,23,.12);overflow:hidden;margin:10px 0 0}
+.bar b{display:block;height:100%;width:100%;background:var(--water);transform-origin:0 50%;transform:scaleX(0)}
+svg.sec{display:block;width:100%;height:auto;margin:14px 0 4px}
+.nums{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:10px 0 12px}
+.nums div{padding:9px 0 8px}.nums div+div{border-left:1px solid var(--line);padding-left:12px}
+.nums strong{display:block;font:italic 400 27px/1 var(--serif);font-variant-numeric:tabular-nums lining-nums}
+.nums span{font-size:12px;color:var(--soft);display:block;margin-top:4px;white-space:nowrap}
+label{display:grid;grid-template-columns:1fr auto;font-size:14px;align-items:baseline;margin-top:4px}
+label output{font-variant-numeric:tabular-nums;color:var(--soft);font-size:13px}
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:30px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p,50%),rgba(29,42,23,.18) var(--p,50%))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(29,42,23,.18)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.btns{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}
+button{font:600 14px var(--sans);color:var(--ink);height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.6);cursor:pointer;transition:background .15s,transform .1s}
+button:hover{background:#fff}button:active{transform:scale(.96)}
+button.main{background:#b9e23b;border-color:#9cc621}button.main:hover{background:#c6ec50}
+:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#err{position:fixed;inset:auto 20px 20px;max-width:460px;margin:auto;padding:16px 18px;border-radius:14px;background:#fff;font-size:15px;line-height:1.5}
+#err[hidden]{display:none}
+@media (max-height:700px) and (min-width:761px){.why{min-height:0}svg.sec{display:none}h1{font-size:84px}}
+@media (max-width:760px){
+ header{left:20px;top:max(16px,env(safe-area-inset-top));right:20px;max-width:none}
+ .series{margin-bottom:6px}h1{font-size:62px}h1 span{display:inline}h1 span+span{padding-left:.12em}
+ .desc{font-size:13.5px;line-height:1.5;margin-top:12px;max-width:330px}
+ .panel{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;border-radius:22px 22px 0 0;padding:0 18px max(14px,env(safe-area-inset-bottom));background:rgba(250,252,244,.78)}
+ .grab{display:block;width:100%;height:28px;border:0;background:none;padding:0;position:relative}
+ .grab:hover{background:none}.grab:active{transform:none}
+ .grab::after{content:"";position:absolute;left:50%;top:11px;width:42px;height:5px;margin-left:-21px;border-radius:5px;background:rgba(29,42,23,.28)}
+ .stage{font-size:16px;min-height:24px}.why{display:none}svg.sec{display:none}
+ .nums strong{font-size:22px;display:inline}.nums span{display:inline;margin-left:5px}.nums{margin:10px 0 6px}.nums div{padding:7px 0;white-space:nowrap}.nums div+div{padding-left:9px}
+ .sl{display:grid;grid-template-columns:1fr 1fr;gap:18px}input[type=range]{height:36px}
+ .btns{margin-top:4px}
+ .panel.shut .nums,.panel.shut .sl{display:none}.panel.shut .btns{margin-top:12px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Diorama of a canal lock, a boat and a windmill set in a block of jelly. Tap the block to make it wobble; drag empty space to orbit the camera."></canvas>
+<header>
+ <p class="series">Material Studies</p>
+ <h1><span>Jelly <i>/</i></span> <span>Lock.</span></h1>
+ <p class="desc">A working canal lock set in lime jelly. Wind turns the sails, the sails drive the pump, and the water lifts the boat. Tap the jelly to wobble it, or drag to tilt it.</p>
+</header>
+<section class="panel" id="panel" aria-label="Status and controls">
+ <button class="grab" id="grab" aria-label="Collapse or expand panel" aria-expanded="true"></button>
+ <p class="stage" id="stage">Setting the scene</p>
+ <div class="bar"><b id="prog"></b></div>
+ <p class="why" id="why"></p>
+ <span class="sr" role="status" id="live"></span>
+ <svg class="sec" viewBox="0 0 264 74" aria-hidden="true">
+  <g fill="#2a9db0"><rect id="wU" x="0" width="79"/><rect id="wC" x="79" width="106"/><rect id="wL" x="185" width="79"/></g>
+  <path d="M0 74V46H72V74ZM72 74V46H79V69H264V74Z" fill="#a9c94a"/>
+  <g fill="#1d2a17"><rect id="gT" x="77" width="4" height="34"/><rect id="gB" x="183" width="4" height="58"/></g>
+  <path id="bt" d="M-25 0H25L20 6H-22ZM-17 -7H9V-1H-17Z" fill="#b3372b"/>
+ </svg>
+ <div class="nums"><div><strong id="nT">0</strong><span>round trips</span></div><div><strong id="nL">0</strong><span>fills/drains</span></div><div><strong id="nR">0</strong><span>rpm</span></div></div>
+ <div class="sl">
+ <label>Wind<output id="oW"></output><input id="wind" type="range" min="0" max="1" step="0.01"></label>
+ <label>Speed<output id="oS"></output><input id="speed" type="range" min="0.5" max="8" step="0.5"></label>
+ </div>
+ <div class="btns"><button id="bP" aria-pressed="false">Pause</button><button id="bR">Reset</button><button id="bW" class="main">Wobble</button></div>
+</section>
+<div id="err" role="alert" hidden></div>
+<script>
+window.__jlFail=function(m){var e=document.getElementById('err');e.textContent=m;e.hidden=false;};
+setTimeout(function(){if(!window.benchProbe)__jlFail('Three.js could not be loaded. Check your connection to cdn.jsdelivr.net, then reload this page.');},15000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id), TAU=Math.PI*2;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ============================================================
+   1) The lock: physics and sequencing (independent of rendering)
+   ============================================================ */
+const GEO={upper:1.70,lower:1.08,topX:-1.2,botX:1.2,waitU:-2.25,waitL:2.25,mid:0,floorU:1.11,floorC:.5,boatL:1.15,draft:.13};
+const HEAD=GEO.upper-GEO.lower, TOL=HEAD*.02;
+const DEF={wind:.6,speed:1};
+const RPM_MAX=30, PUMP_PER_RPM=.005, DRAIN_K=.19;
+const ctl={wind:DEF.wind,speed:DEF.speed,paused:false};
+const SEQ=[
+ {id:'top-gate-opening',gate:'top',to:1},
+ {id:'boat-entering',move:GEO.mid,from:'upper'},
+ {id:'top-gate-closing',gate:'top',to:0},
+ {id:'emptying'},
+ {id:'bottom-gate-opening',gate:'bottom',to:1},
+ {id:'boat-leaving',move:GEO.waitL,from:'lower'},
+ {id:'boat-turning',turn:Math.PI,at:'lower'},
+ {id:'boat-entering',move:GEO.mid,from:'lower'},
+ {id:'bottom-gate-closing',gate:'bottom',to:0},
+ {id:'filling'},
+ {id:'top-gate-opening',gate:'top',to:1},
+ {id:'boat-leaving',move:GEO.waitU,from:'upper'},
+ {id:'boat-turning',turn:TAU,at:'upper'}
+];
+let S;
+function resetSim(){
+ S={i:0,t:0,chamber:GEO.upper,gates:{top:0,bottom:0},paddle:0,flow:0,
+  boat:{x:GEO.waitU,v:0,y:GEO.upper,vy:0,head:0,turnV:0},from:GEO.waitU,rpm:ctl.wind*RPM_MAX,ang:.35,trips:0,lockfuls:0,simTime:0};
+}
+resetSim();
+const pumpRate=()=>S.rpm*PUMP_PER_RPM;
+const levelAt=x=>x<GEO.topX?GEO.upper:x>GEO.botX?GEO.lower:S.chamber;
+function next(){S.i=S.i+1>=SEQ.length?1:S.i+1;S.t=0;S.from=S.boat.x;S.boat.v=0;}
+function gateMayOpen(g){ // Safety interlock: levels must match on both sides and the other gate must be fully shut
+ return g==='top'?Math.abs(GEO.upper-S.chamber)<=TOL&&S.gates.bottom===0:Math.abs(GEO.lower-S.chamber)<=TOL&&S.gates.top===0;
+}
+function pathClear(a,b){ // A hull straddling or crossing a gate line may only do so when that gate is fully open
+ const h=GEO.boatL/2,lo=Math.min(a,b)-h,hi=Math.max(a,b)+h;
+ return !(lo<GEO.topX&&hi>GEO.topX&&S.gates.top<1)&&!(lo<GEO.botX&&hi>GEO.botX&&S.gates.bottom<1);
+}
+function stepSim(dt){
+ S.simTime+=dt;S.t+=dt;
+ const goal=ctl.wind*RPM_MAX;
+ S.rpm+=(goal-S.rpm)*(1-Math.exp(-dt/1.1)); if(Math.abs(goal-S.rpm)<.02)S.rpm=goal;
+ S.ang=(S.ang+S.rpm/60*TAU*dt)%(TAU*1000);
+ const st=SEQ[S.i],b=S.boat; S.flow=0; b.turnV=0;
+ S.paddle=clamp(S.paddle+(st.id==='emptying'?1:-1)*dt*1.1,0,1);
+ if(st.gate){
+  const g=st.gate;
+  if(st.to<S.gates[g]||gateMayOpen(g))S.gates[g]=clamp(S.gates[g]+Math.sign(st.to-S.gates[g])*dt*.5,0,1);
+  if(S.gates[g]===st.to&&S.t>.4)next();
+ }else if(st.move!==undefined){
+  if(pathClear(S.from,st.move)){
+   const d=st.move-b.x,dir=Math.sign(d),ad=Math.abs(d);
+   const want=Math.min(.72,Math.sqrt(2*.34*ad)+.012);
+   b.v=dir*Math.min(want,Math.abs(b.v)+.42*dt);
+   if(ad<=Math.abs(b.v*dt)+.0015){b.x=st.move;b.v=0;next();}else b.x+=b.v*dt;
+  }
+ }else if(st.turn!==undefined){
+  const T=4.2,u=clamp(S.t/T,0,1),e=u*u*(3-2*u); b.head=st.turn-Math.PI*(1-e); b.turnV=6*u*(1-u)/T;
+  if(u>=1){b.head=st.turn%TAU;if(st.at==='upper')S.trips++;next();}
+ }else if(S.gates.top===0&&S.gates.bottom===0){
+  if(st.id==='emptying'){
+   const r=DRAIN_K*S.paddle*Math.sqrt(Math.max(S.chamber-GEO.lower,0)); S.flow=-r; S.chamber-=r*dt;
+   if(S.chamber-GEO.lower<=.0006){S.chamber=GEO.lower;S.lockfuls++;next();}
+  }else{
+   const r=pumpRate(); S.flow=r; S.chamber+=r*dt;
+   if(S.chamber>=GEO.upper){S.chamber=GEO.upper;S.lockfuls++;next();}
+  }
+ }
+ // Buoyancy: the boat is a mass on a spring attached to the water surface
+ const L=levelAt(b.x); b.vy+=((L-b.y)*90-b.vy*15)*dt; b.y+=b.vy*dt;
+}
+function advanceSim(dt){const n=Math.max(1,Math.ceil(dt*90));for(let k=0;k<n;k++)stepSim(dt/n);}
+function progress(){
+ const s=SEQ[S.i],b=S.boat;
+ if(s.gate)return s.to?S.gates[s.gate]:1-S.gates[s.gate];
+ if(s.move!==undefined)return clamp((b.x-S.from)/(s.move-S.from),0,1);
+ if(s.turn!==undefined)return clamp(S.t/4.2,0,1);
+ return s.id==='emptying'?(GEO.upper-S.chamber)/HEAD:(S.chamber-GEO.lower)/HEAD;
+}
+function describe(){
+ const s=SEQ[S.i],p=Math.floor(progress()*100+1e-6),diffT=GEO.upper-S.chamber,diffB=S.chamber-GEO.lower;
+ switch(s.id){
+ case'top-gate-opening':return[`Opening the top gate ${p}%`,'The chamber is level with the upper canal, so the top gate can open.'];
+ case'top-gate-closing':return[`Closing the top gate ${p}%`,'The boat is in. The top gate must seal before the chamber drains.'];
+ case'bottom-gate-opening':return[`Opening the bottom gate ${p}%`,'The chamber is level with the lower canal, so the bottom gate can open.'];
+ case'bottom-gate-closing':return[`Closing the bottom gate ${p}%`,'The bottom gate must seal before the chamber can fill.'];
+ case'boat-entering':return[`Boat entering the lock ${p}%`,s.from==='upper'?'Coming from the upper canal, on its way down.':'Coming from the lower canal, on its way up.'];
+ case'boat-leaving':return[`Boat leaving for the ${s.from==='upper'?'upper canal':'lower canal'} ${p}%`,'The gate is fully open, so the boat can pass.'];
+ case'boat-turning':return[`Boat turning in the ${s.at==='upper'?'upper canal':'lower canal'} ${p}%`,'Coming about for the trip back through the lock.'];
+ case'emptying':return[`Draining the lock ${p}%`,`Still ${diffB.toFixed(2)} units above the lower canal, so the bottom gate stays shut.`];
+ default:return S.rpm<.3?[`No wind. Pump stopped at ${p}%`,'Raise the Wind slider and the windmill will pump again.']
+  :[`Windmill filling the lock ${p}%`,`Still ${diffT.toFixed(2)} units below the upper canal, so the top gate stays shut.`];
+ }
+}
+
+/* ============================================================
+   2) Jelly: wobble modes as damped springs (real time)
+   ============================================================ */
+const mode=(hz,decay,weight)=>({x:0,v:0,goal:0,w:TAU*hz,g:decay,k:weight});
+const J={sx:mode(2.1,1.55,1),sz:mode(2.25,1.55,1),bx:mode(4.4,2.1,1),bz:mode(4.6,2.1,1),sq:mode(3.1,1.6,2),tw:mode(2.7,1.6,1.5),di:mode(3.7,2.2,1)};
+const pokeP=new THREE.Vector3(0,2,0), pokeN=new THREE.Vector3(0,1,0);
+let tilting=false,wobble=0;
+function measure(){let e=0;for(const m of Object.values(J))e+=m.k*m.k*(m.x*m.x+(m.v/m.w)**2);wobble=Math.sqrt(e);}
+function stepJelly(dt){
+ const n=Math.max(1,Math.ceil(dt*300)),h=dt/n;
+ for(const m of Object.values(J)){
+  const damp=tilting?9:m.g;
+  for(let k=0;k<n;k++){m.v+=(-(m.w*m.w)*(m.x-m.goal)-2*damp*m.v)*h;m.x+=m.v*h;}
+ }
+ measure();
+ if(!tilting&&wobble<.0035){for(const m of Object.values(J))m.x=m.v=0;wobble=0;}
+}
+function pokeAt(p,n){
+ pokeP.copy(p);pokeN.copy(n);
+ const add=(m,a,cap)=>{m.v=clamp(m.v+a*m.w,-cap*m.w,cap*m.w);};
+ const ox=clamp(p.x/3,-1,1),oz=clamp(p.z/3,-1,1),side=1-Math.abs(n.y);
+ add(J.sx,-n.x*.3*side+(ox||.4)*.13*n.y+.05*n.y,.4); add(J.sz,-n.z*.27*side+oz*.13*n.y-.05*n.y,.36);
+ add(J.bx,-n.x*.07-.045*(ox>=0?1:-1),.1); add(J.bz,-n.z*.07+.035,.1);
+ add(J.sq,-(.05+.075*Math.max(n.y,0)),.14); add(J.tw,(ox*n.z-oz*n.x)*.09+ox*.03,.12); add(J.di,.16,.24);measure();
+}
+const poke=()=>pokeAt(new THREE.Vector3(.9,2,-.4),new THREE.Vector3(0,1,0));
+
+/* ============================================================
+   3) Rendering
+   ============================================================ */
+const canvas=$('c'); let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
+catch(e){__jlFail('This browser cannot start WebGL, so the 3D scene cannot be shown.');throw e;}
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.transmissionResolutionScale=.7;
+let dpr=Math.min(devicePixelRatio||1,1.75);
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(27,1,1,160);
+
+{ // Studio environment, built in code
+ const e=new THREE.Scene();
+ e.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,
+  vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec3 p;void main(){vec3 c=mix(vec3(.62,.64,.55),vec3(.50,.54,.52),smoothstep(-.1,.9,p.y));gl_FragColor=vec4(c*.72,1.);}'})));
+ const box=(w,h,x,y,z,i,c=0xffffff)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m);};
+ box(.8,.62,-.1,3.95,-10.8,6);box(.8,.62,.82,3.95,-10.8,6);box(5,3,6.5,8,-9,5);  // two windows at the back that put highlights on the block
+ box(9,5,-11,7,6,4,0xfff4e2);box(3,9,12,4,3,3.2,0xeaf6ff);box(8,8,0,14,1,2.4);box(9,2,4,2,13,1.6);
+ const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(e,.015).texture;pm.dispose();
+}
+scene.environmentIntensity=.72;
+const LDIR=new THREE.Vector3(-5.2,9,4.4);
+const key=new THREE.DirectionalLight(0xfff3df,2.5);key.position.copy(LDIR);key.target.position.set(0,1.5,0);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=5;key.shadow.bias=-.0004;key.shadow.normalBias=.02;
+Object.assign(key.shadow.camera,{left:-5.5,right:5.5,top:5.5,bottom:-5.5,near:1,far:22});
+scene.add(key,key.target,new THREE.HemisphereLight(0xf5fbff,0xb8cf7a,.75));
+
+/* Every material shares the same vertex-shader deformation, so everything in the block moves with it */
+const U={uS:{value:new THREE.Vector4()},uQ:{value:new THREE.Vector4()},uP:{value:new THREE.Vector3()},uN:{value:new THREE.Vector3()},uT:{value:0}};
+const PROFILE=`float prof(float y){float h=clamp(y*.5,0.,1.);return .3*h+.7*h*h+1.7*max(y*.5-1.,0.);}`;
+const DEFORM=`uniform vec4 uS,uQ;uniform vec3 uP,uN;varying vec3 vJ;${PROFILE}
+vec3 jelly(vec3 p){
+ float h=clamp(p.y*.5,0.,1.),f=prof(p.y),g=sin(4.712*h)*(h<1.?1.:1.);
+ vec3 q=p;
+ float bulge=sin(3.1416*h)*.75+.32*h; q.xz*=1.-uQ.x*bulge;
+ q.y+=2.*h*uQ.x;
+ float a=uQ.y*h,c=cos(a),s=sin(a); q.xz=mat2(c,s,-s,c)*q.xz;
+ q.xz+=uS.xy*f+uS.zw*g;
+ q.y-=dot(uS.xy,p.xz)*.17*h;
+ vec3 d=p-uP; float r2=dot(d,d); q-=uN*uQ.z*(1.-r2*.55)*exp(-r2*.8)*smoothstep(0.,.35,p.y);
+ return q;}
+`;
+const PROJ=n=>`vec4 jw=vec4(transformed,1.);
+#ifdef USE_INSTANCING
+ jw=instanceMatrix*jw;
+#endif
+ jw=modelMatrix*jw; //PRE
+ vJ=jw.xyz; vec3 jd=jelly(jw.xyz);
+${n?`#ifndef FLAT_SHADED
+ vec3 wn=normalize(inverseTransformDirection(transformedNormal,viewMatrix));
+ vec3 jt=normalize(cross(wn,abs(wn.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),jb=cross(wn,jt);
+ vNormal=normalize((viewMatrix*vec4(cross(jelly(jw.xyz+jt*.02)-jd,jelly(jw.xyz+jb*.02)-jd),0.)).xyz);
+#endif`:''}
+ vec4 mvPosition=viewMatrix*vec4(jd,1.); gl_Position=projectionMatrix*mvPosition;`;
+function jellify(mat,o={}){
+ mat.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,U,o.uniforms||{});
+  let v=sh.vertexShader.replace('#include <common>','#include <common>\n'+DEFORM+(o.vHead||''))
+   .replace('#include <project_vertex>',PROJ(!o.noNormal).replace('//PRE',o.vPre||''))
+   .replace('#include <worldpos_vertex>','vec4 worldPosition=vec4(jd,1.);');
+  sh.vertexShader=v;
+  let f=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vJ;\n'+(o.fHead||''));
+  for(const[a,b]of o.frag||[])f=f.replace(a,b);
+  // The image refracted through the jelly must leave out anything above the block, or it shows up as a ghost (TONE_MAPPING is not defined in that pass)
+  if(!o.noNormal)f=f.replace('void main() {','void main() {\n#ifndef TONE_MAPPING\n if(vJ.y>2.)discard;\n#endif\n');
+  sh.fragmentShader=f;
+ };
+ mat.customProgramCacheKey=()=>'j'+(o.key||'')+(o.noNormal?'n':'');
+ return mat;
+}
+const depthMat=jellify(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),{noNormal:true,key:'depth'});
+const world=new THREE.Group();scene.add(world);
+function put(geo,mat,{parent=world,cast=true,recv=true,order=0}={}){
+ const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=recv;m.customDepthMaterial=depthMat;m.frustumCulled=false;m.renderOrder=order;parent.add(m);return m;
+}
+// Semi-transparent materials that stay in the opaque queue, so they remain visible through the jelly
+const blendInOpaque=m=>Object.assign(m,{transparent:false,blending:THREE.CustomBlending,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlpha});
+
+/* ---- Geometry merger with per-vertex colour ---- */
+class Kit{
+ constructor(){this.p=[];this.n=[];this.c=[];}
+ add(g,color,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
+  const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(sx,sy,sz));
+  const q=(g.index?g.toNonIndexed():g.clone()).applyMatrix4(m),c=new THREE.Color(color),P=q.attributes.position,N=q.attributes.normal;
+  for(let i=0;i<P.count;i++){this.p.push(P.getX(i),P.getY(i),P.getZ(i));this.n.push(N.getX(i),N.getY(i),N.getZ(i));this.c.push(c.r,c.g,c.b);}
+  return this;
+ }
+ box(color,w,h,d,x,y,z,rx=0,ry=0,rz=0){return this.add(new THREE.BoxGeometry(w,h,d),color,x,y,z,rx,ry,rz);}
+ cyl(color,r1,r2,h,x,y,z,seg=12,rx=0,ry=0,rz=0){return this.add(new THREE.CylinderGeometry(r1,r2,h,seg),color,x,y,z,rx,ry,rz);}
+ geo(){const g=new THREE.BufferGeometry();for(const[k,a]of[['position',this.p],['normal',this.n],['color',this.c]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,3));return g;}
+}
+const paint=jellify(new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.5,clearcoat:.35,clearcoatRoughness:.35}),{key:'paint'});
+const brass=jellify(new THREE.MeshStandardMaterial({color:0xd49a3a,metalness:.9,roughness:.28}),{key:'std'});
+
+/* ---- Jelly block ---- */
+const ZB=1.5,R=.34;
+function jellyGeometry(){
+ const pos=[],nor=[],idx=[];
+ const blocks=[[-3,3,0,2,-3,ZB,48,14,36],[-3,-1.3,0,1.05,ZB,3,14,8,10],[-1.3,1.3,0,.34,ZB,3,20,4,10],[1.3,3,0,.44,ZB,3,14,4,10]];
+ for(const[x0,x1,y0,y1,z0,z1,nx,ny,nz]of blocks){
+  const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0,nx,ny,nz);g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+  const P=g.attributes.position,N=g.attributes.normal,o=pos.length/3;
+  for(let i=0;i<P.count;i++){
+   let x=P.getX(i),y=P.getY(i),z=P.getZ(i),n=[N.getX(i),N.getY(i),N.getZ(i)];
+   const dx=Math.sign(x)*Math.max(Math.abs(x)-(3-R),0),dy=Math.max(y-(2-R),0),dz=Math.min(z+3-R,0),l=Math.hypot(dx,dy,dz);
+   if(l>1e-6){
+    const k=Math.max(Math.abs(dx),dy,-dz)/l;
+    if((n[0]&&Math.abs(Math.abs(x)-3)<1e-5)||(n[1]>0&&y>1.9999)||(n[2]<0&&z<-2.9999))n=[dx/l,dy/l,dz/l];
+    x+=dx*(k-1);y+=dy*(k-1);z+=dz*(k-1);
+   }
+   pos.push(x,y,z);nor.push(...n);
+  }
+  for(const v of g.index.array)idx.push(v+o);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setIndex(idx);return g;
+}
+const RK=.3; // shorten the refraction offset while keeping colour density true to the real thickness
+const jellyMat=jellify(new THREE.MeshPhysicalMaterial({color:0xffffff,transmission:1,thickness:2,ior:1.36,roughness:.13,
+ attenuationColor:new THREE.Color(.47,.79,.03),attenuationDistance:.95*RK,clearcoat:1,clearcoatRoughness:.05,specularIntensity:.8,envMapIntensity:.95}),{key:'jelly',
+ fHead:`float slab(vec3 o,vec3 d,vec3 a,vec3 b){vec3 i=1./(d+vec3(1e-5)),t0=(a-o)*i,t1=(b-o)*i,mn=min(t0,t1),mx=max(t0,t1);return max(min(min(mx.x,mx.y),mx.z)-max(max(max(mn.x,mn.y),mn.z),0.),0.);}
+ float jThick;`,
+ frag:[['#include <transmission_fragment>',THREE.ShaderChunk.transmission_fragment.replace('material.thickness = thickness;',`
+  vec3 jr=refract(normalize(vWorldPosition-cameraPosition),inverseTransformDirection(normal,viewMatrix),1./1.36);
+  float ft=vJ.x<-1.3?1.05:.4;
+  jThick=slab(vJ,jr,vec3(-3.,0.,-3.),vec3(3.,2.,1.5))+slab(vJ,jr,vec3(-3.,0.,1.5),vec3(3.,ft,3.))+.35;
+  material.thickness=jThick*${RK.toFixed(2)};`)],
+  ['#include <clearcoat_normal_fragment_begin>',`#include <clearcoat_normal_fragment_begin>
+  { // The jelly surface is not perfectly flat, so highlights flow in soft ripples
+   vec3 p=vJ*2.1;vec3 g=vec3(cos(p.x*1.3+p.z*.7+p.y)+.5*cos(p.x*2.9-p.z*1.7),cos(p.y*1.9+p.x),cos(p.z*1.5-p.x*.8+p.y)+.5*cos(p.z*3.1+p.x*1.3));
+   clearcoatNormal=normalize(clearcoatNormal+(viewMatrix*vec4(g*.009,0.)).xyz);}`],
+  ['#include <opaque_fragment>',`
+  // Subsurface scatter: thin edges glow, thick parts stay rich and dark
+  outgoingLight+=vec3(.40,.62,.035)*(.10+.34*exp(-jThick*.95));
+  #include <opaque_fragment>`]]});
+const jellyMesh=put(jellyGeometry(),jellyMat,{cast:false,recv:false});
+
+{ // Tiny air bubbles in the jelly
+ const N=70,m=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),jellify(new THREE.MeshStandardMaterial({color:0xf6ffd8,emissive:0xb9d860,emissiveIntensity:.5,roughness:.2}),{key:'std'}),N);
+ let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647,M=new THREE.Matrix4();
+ for(let i=0;i<N;i++){const k=.012+.03*r()*r();M.makeScale(k,k,k).setPosition(-2.75+5.5*r(),.15+1.6*r(),-2.75+4*r());m.setMatrixAt(i,M);}
+ m.frustumCulled=false;world.add(m);
+}
+
+/* ---- Brickwork and canal beds ---- */
+function brickTexture(){
+ const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');g.fillStyle='#d3bfa4';g.fillRect(0,0,1024,512);
+ const bw=128,bh=64;let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let y=0;y<8;y++)for(let x=-1;x<8;x++){
+  g.fillStyle=`hsl(${11+r()*9} ${46+r()*14}% ${40+r()*15}%)`;const X=x*bw+(y%2?64:0);
+  for(const o of[0,1024]){g.beginPath();g.roundRect(X+5+(X<0?o:0),y*bh+5,bw-10,bh-10,6);g.fill();}
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+const brick=jellify(new THREE.MeshStandardMaterial({map:brickTexture(),roughness:.8}),{key:'brick'});
+function brickBox(x0,x1,y0,y1,z0,z1){
+ const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0,8,8,4);g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+ const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;
+ for(let i=0;i<p.count;i++){const a=Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i),b=Math.abs(n.getY(i))>.5?p.getZ(i):p.getY(i);u.setXY(i,a/1.36,b/.52);}
+ put(g,brick);
+}
+brickBox(-1.32,1.32,.5,2.0,ZB,1.8);      // rear chamber wall
+brickBox(-1.32,1.32,.34,.5,ZB,3);        // chamber floor
+brickBox(-1.32,-1.15,.5,GEO.floorU,1.8,3); // top gate sill
+const stone='#e6dcc4',stone2='#d6c9ad';
+{
+ const k=new Kit();
+ // Stone lining for the upper and lower canals
+ k.add(new THREE.BoxGeometry(1.68,.06,1.5,10,1,8),stone2,-2.16,1.08,2.25).add(new THREE.BoxGeometry(1.68,.06,1.5,10,1,8),stone2,2.16,.47,2.25);
+ k.add(new THREE.BoxGeometry(1.36,.86,.06,8,6,1),stone,-2,1.54,1.53).add(new THREE.BoxGeometry(.33,.86,.06,3,6,1),stone,-1.5,1.54,1.53);
+ k.add(new THREE.BoxGeometry(1.36,1.47,.06,8,8,1),stone,2,1.235,1.53).add(new THREE.BoxGeometry(.33,1.47,.06,3,8,1),stone,1.5,1.235,1.53);
+ // Coping stones along the bank
+ for(let i=0;i<13;i++){const x=-2.46+i*.41;k.box(i%2?stone:'#efe7d3',.395,.07,x>-1.35&&x<1.35?.42:.24,x,2.02,x>-1.35&&x<1.35?1.62:1.5);}
+ // Water-level gauge on the chamber wall
+ k.box('#fbfaf2',.12,1.4,.02,.82,1.25,1.812);
+ for(let i=0;i<14;i++)k.box('#22301c',i%5?.045:.09,.014,.006,.82-(i%5?.03:.008),.6+i*.1,1.825);
+ // Mooring bollards
+ for(const x of[-2.45,-.95,.55,2.45]){k.cyl('#26331f',.028,.034,.11,x,2.1,1.52);k.cyl('#fbfaf2',.036,.036,.022,x,2.15,1.52);}
+ put(k.geo(),paint);
+}
+
+/* ---- The two lift gates ---- */
+function buildGate(x,bottom){
+ const k=new Kit(),W='#f7f5ea',D='#25382c';
+ for(const z of[1.77,2.985]){k.box(W,.1,3.2-bottom,.055,x,(3.2+bottom)/2,z);k.box(W,.15,.05,.09,x,3.22,z);}
+ k.box(W,.12,.1,1.32,x,3.12,2.378);
+ k.box(D,.07,.05,.26,x,3.2,2.378);
+ put(k.geo(),paint);
+ const gate=new THREE.Group();world.add(gate);
+ const H=1.86-bottom,g=new Kit(),n=Math.round(H/.13);
+ for(let i=0;i<n;i++)g.box(i%2?'#2f4a39':D,.075,H/n-.008,1.165,0,bottom+H*(i+.5)/n,2.385);
+ for(const z of[1.87,2.385,2.9])g.box('#1b2a20',.1,H,.05,0,bottom+H/2,z);
+ g.box(W,.105,.06,1.17,0,1.87,2.385);
+ put(g.geo(),paint,{parent:gate});
+ const chain=new Kit();for(const z of[2.0,2.76])chain.cyl('#5b5a50',.009,.009,1,0,.5,z,6);
+ const ch=put(chain.geo(),paint);ch.position.x=x;
+ const wheel=new Kit();wheel.add(new THREE.TorusGeometry(.13,.017,8,24),'#c23b2c');
+ for(let i=0;i<3;i++)wheel.box('#c23b2c',.25,.018,.018,0,0,0,0,0,i*Math.PI/3);
+ const wh=put(wheel.geo(),paint);wh.position.set(x,3.17,3.05);
+ gate.position.x=x;
+ let slide=null;
+ if(bottom<.8){ // sluice paddle on the bottom gate
+  const s=new Kit();s.box('#e3b23c',.03,.2,.26,.055,.82,2.62).box('#e3b23c',.02,.95,.03,.055,1.38,2.62);
+  const hole=new Kit();for(const o of[-1,1])hole.box('#071010',.006,.18,.23,o*.051,.82,2.62);
+  put(hole.geo(),paint,{parent:gate});slide=put(s.geo(),paint,{parent:gate});
+ }
+ return{set(o,p){gate.position.y=o*1.06;const y=1.9+o*1.06;ch.position.y=y;ch.scale.y=3.1-y;wh.rotation.z=o*9;if(slide)slide.position.y=p*.21;}};
+}
+const gateTop=buildGate(GEO.topX,GEO.floorU),gateBot=buildGate(GEO.botX,GEO.floorC);
+
+/* ---- Windmill, shaft and pump ---- */
+const MX=-.3,MZ=-.35,HUBY=3.92,sails=new THREE.Group(),shaft=new THREE.Group();
+{
+ const W='#fbfaf4',k=new Kit();
+ k.cyl(stone,.66,.7,.14,MX,2.06,MZ,8);
+ const body=new THREE.CylinderGeometry(.31,.57,1.55,8,1).toNonIndexed();body.computeVertexNormals();k.add(body,W,MX,2.88,MZ,0,Math.PI/8);
+ for(let i=0;i<8;i++){const t=i/8,r=lerp(.57,.31,t);k.cyl('#e4e2d6',r+.004,r+.007,.014,MX,2.12+1.55*t,MZ,8,0,Math.PI/8);}
+ k.cyl(W,.74,.74,.035,MX,2.72,MZ,16); // gallery
+ for(let i=0;i<16;i++){const a=i/16*TAU;k.cyl(W,.009,.009,.18,MX+Math.cos(a)*.71,2.82,MZ+Math.sin(a)*.71,6);}
+ k.add(new THREE.TorusGeometry(.71,.011,6,40),W,MX,2.91,MZ,Math.PI/2);
+ for(let i=0;i<8;i++){const a=i/8*TAU+.2;k.cyl(W,.013,.013,.42,MX+Math.cos(a)*.58,2.57,MZ+Math.sin(a)*.58,6,Math.sin(a)*.62,0,-Math.cos(a)*.62);}
+ k.cyl('#35463a',.36,.36,.05,MX,3.68,MZ,20);
+ k.add(new THREE.SphereGeometry(.35,20,10,0,TAU,0,Math.PI/2),'#425a4a',MX,3.7,MZ,0,0,0,1,1.18,1.12);
+ k.box('#b3372b',.24,.4,.05,MX,2.33,MZ+.52,-.17).box('#fbfaf4',.02,.38,.055,MX,2.33,MZ+.523,-.17);
+ for(const[y,z]of[[3.05,.425],[3.42,.363]]){k.box('#fff',.18,.2,.04,MX,y,MZ+z-.012,-.17);k.box('#2c4350',.135,.155,.045,MX,y,MZ+z-.01,-.17);k.box('#fff',.014,.16,.05,MX,y,MZ+z-.009,-.17);}
+ k.cyl('#6b5a43',.05,.05,.42,MX,HUBY,MZ+.42,12,Math.PI/2);
+ put(k.geo(),paint);
+ // Four lattice sails
+ const s=new Kit(),L=1.42;
+ for(let a=0;a<4;a++){
+  const t=new Kit();
+  t.box(W,.05,L,.045,0,L/2,0);
+  for(const x of[.12,.215,.31])t.box(W,.016,L-.3,.018,x,.29+(L-.3)/2,.012);
+  t.box(W,.016,L-.3,.018,-.075,.29+(L-.3)/2,.012);
+  for(let i=0;i<=12;i++)t.box(W,.4,.017,.018,.118,.295+i*(L-.31)/12,.02);
+  s.add(t.geo(),W,0,0,0,0,0,a*Math.PI/2);
+ }
+ s.cyl('#b3372b',.085,.1,.12,0,0,.03,16,Math.PI/2);s.add(new THREE.SphereGeometry(.05,12,8),'#e3b23c',0,0,.1);
+ // The sails must stay white after merging
+ put(s.geo(),paint,{parent:sails});sails.position.set(MX,HUBY,MZ+.66);sails.rotation.x=-.07;world.add(sails);
+ // Vertical shaft and screw pump, visible through the jelly
+ class Helix extends THREE.Curve{getPoint(t,o=new THREE.Vector3()){const a=t*TAU*4;return o.set(Math.cos(a)*.15,.35+t*1.3,Math.sin(a)*.15);}}
+ put(new THREE.CylinderGeometry(.035,.035,1.8,10,8).translate(0,1.1,0),brass,{parent:shaft});
+ put(new THREE.TubeGeometry(new Helix(),110,.034,7),brass,{parent:shaft});
+ shaft.position.set(MX,0,MZ);world.add(shaft);
+ const V=(x,y,z)=>new THREE.Vector3(x,y,z),pipe=(...p)=>put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p,false,'catmullrom',.18),90,.07,12),brass);
+ pipe(V(1.95,.78,1.6),V(1.95,.78,.9),V(1.7,.6,.1),V(.5,.42,MZ),V(MX,.34,MZ));      // intake from the lower canal
+ pipe(V(MX,1.62,MZ),V(MX,1.72,.1),V(MX,1.83,.8),V(MX,1.83,1.92));                 // outlet into the lock chamber
+ for(const[x,y,z]of[[1.95,.78,1.57],[MX,1.83,1.82]])put(new THREE.TorusGeometry(.082,.02,8,24),brass).position.set(x,y,z);
+}
+
+/* ---- Canalside details ---- */
+{
+ const k=new Kit(),ball=new THREE.IcosahedronGeometry(1,3);
+ // Lock-keeper's cottage
+ const hx=-2.0,hz=-.5;
+ k.box('#fbf7ea',.78,.46,.56,hx,2.23,hz).box('#d8ccb2',.82,.05,.6,hx,2.02,hz);
+ const gable=new THREE.Shape([new THREE.Vector2(-.28,0),new THREE.Vector2(.28,0),new THREE.Vector2(0,.27)]);
+ k.add(new THREE.ExtrudeGeometry(gable,{depth:.78,bevelEnabled:false}),'#fbf7ea',hx-.39,2.46,hz,0,Math.PI/2);
+ for(const s of[-1,1])k.box('#b9523a',.9,.045,.46,hx,2.595,hz+s*.165,s*.77);
+ k.box('#a4462f',.12,.3,.12,hx-.22,2.75,hz-.06).box('#2f5a45',.15,.3,.02,hx+.05,2.18,hz+.285);
+ for(const x of[-.24,.27])k.box('#fff',.17,.17,.02,hx+x,2.26,hz+.283).box('#2c4350',.13,.13,.025,hx+x,2.26,hz+.284);
+ // Rounded trees
+ for(const[x,z,s,c]of[[-2.45,-1.75,1.1,'#2f6b3c'],[-1.75,-2.2,.85,'#3f8048'],[1.65,-1.5,1.2,'#2f6b3c'],[2.3,-.75,.9,'#3f8048'],[2.35,-2.1,.8,'#4b8f50'],[1.05,-2.35,.7,'#3f8048']]){
+  k.cyl('#7a5a3c',.03*s,.045*s,.32*s,x,2+.15*s,z,8);
+  k.add(ball,c,x,2+.5*s,z,0,0,0,.27*s,.3*s,.27*s).add(ball,c,x+.14*s,2+.42*s,z+.08*s,0,0,0,.17*s,.16*s,.17*s).add(ball,c,x-.12*s,2+.66*s,z+.03*s,0,0,0,.17*s,.17*s,.17*s);
+ }
+ // Stepping-stone path
+ for(let i=0;i<9;i++){const t=i/8;k.cyl('#efe7d3',.085,.09,.03,lerp(-1.75,-.42,t),2.01,.12+Math.sin(t*3.1)*.42+t*.1,10,0,i,0);}
+ // Sheep
+ for(const[x,z,a]of[[1.5,.35,.4],[2.05,.6,2.6],[1.2,-.55,-.7]]){
+  const c=Math.cos(a),s=Math.sin(a);
+  k.add(ball,'#fffdf4',x,2.13,z,0,-a,0,.13,.095,.09).add(ball,'#2a2a28',x+c*.135,2.165,z+s*.135,0,-a,0,.05,.042,.036);
+  for(const[u,v]of[[.06,.04],[.06,-.04],[-.06,.04],[-.06,-.04]])k.cyl('#2a2a28',.012,.012,.09,x+c*u-s*v,2.045,z+s*u+c*v,6);
+ }
+ put(k.geo(),paint);
+}
+
+/* ---- The narrowboat ---- */
+const boat=new THREE.Group(),rudder=new THREE.Group();world.add(boat);
+{
+ const hl=GEO.boatL/2,b=.15,sh=new THREE.Shape();
+ sh.moveTo(-hl+.06,-b*.8);sh.quadraticCurveTo(-hl,-b*.5,-hl,0);sh.quadraticCurveTo(-hl,b*.5,-hl+.06,b*.8);sh.lineTo(-hl+.16,b);sh.lineTo(hl-.27,b);
+ sh.quadraticCurveTo(hl-.07,b*.85,hl,0);sh.quadraticCurveTo(hl-.07,-b*.85,hl-.27,-b);sh.lineTo(-hl+.16,-b);
+ const slab=(y,h,s=1)=>new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false,curveSegments:14}).rotateX(-Math.PI/2).scale(s,1,s).translate(0,y,0);
+ const k=new Kit(),RED='#b3372b',CR='#f3e2b0',GR='#1f4b3a';
+ k.add(slab(-GEO.draft,.075,.95),'#141c22').add(slab(-GEO.draft+.075,.125),'#1c2831').add(slab(.07,.018,1.025),CR).add(slab(.086,.006,.93),'#8d6a45');
+ k.box(GR,.68,.14,.235,-.07,.155,0).box(RED,.5,.1,.241,-.09,.155,0).box(CR,.52,.008,.244,-.09,.208,0).box(CR,.52,.008,.244,-.09,.102,0);
+ k.box('#26343c',.72,.018,.262,-.07,.234,0).box(CR,.72,.008,.27,-.07,.226,0);
+ for(const s of[-1,1])for(const x of[-.27,-.13,.01,.13]){k.cyl('#e3b23c',.031,.031,.01,x,.158,s*.12,18,Math.PI/2);k.cyl('#d7eef0',.022,.022,.013,x,.158,s*.12,18,Math.PI/2);}
+ k.cyl('#15191b',.022,.024,.1,-.3,.29,.05,12).cyl('#e3b23c',.025,.025,.012,-.3,.322,.05,12);
+ for(const[x,c]of[[.02,'#e8638a'],[.1,'#f2c230']]){k.box(RED,.05,.03,.05,x,.257,0);k.add(new THREE.IcosahedronGeometry(.028,1),'#3f8048',x,.28,0).add(new THREE.IcosahedronGeometry(.016,1),c,x+.008,.302,.006);}
+ k.box('#c9a36b',.4,.01,.016,.02,.249,-.09);k.cyl('#e3b23c',.016,.02,.05,.42,.115,0,10);
+ put(k.geo(),paint,{parent:boat});
+ const r=new Kit();r.box('#10171b',.09,.17,.018,-.045,-.045,0).cyl('#e3b23c',.009,.009,.2,0,.13,0,8).cyl('#e3b23c',.009,.009,.17,.08,.235,0,8,0,0,Math.PI/2-.12).cyl('#b3372b',.013,.013,.05,.17,.246,0,8,0,0,Math.PI/2-.12);
+ put(r.geo(),paint,{parent:rudder});rudder.position.x=-hl-.004;boat.add(rudder);
+}
+
+/* ---- Water ---- */
+const WAVE=`uniform float uT;uniform vec4 uBoat,uTurb;uniform float uAg;
+float wave(vec2 p){
+ float h=(sin(p.x*9.+uT*1.5)*.4+sin(p.x*5.-p.y*8.+uT*1.9)*.35+sin(p.y*13.+p.x*4.-uT*2.4)*.25)*(.0035+.03*uAg);
+ float r=length((p-uBoat.xy)*vec2(.8,1.3)); h+=sin(r*24.-uT*9.)*exp(-r*2.)*uBoat.z*.02;
+ float q=length(p-uTurb.xy); h+=sin(q*30.-uT*14.)*exp(-q*2.6)*uTurb.z*.022; return h;}
+`;
+function waterBody(x0,x1,y0,z0,side){
+ const P=[],N=[],I=[],quad=(nu,nv,f,n)=>{const o=P.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){P.push(...f(i/nu,j/nv));N.push(...n);}
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=o+j*(nu+1)+i,b=a+1,c=a+nu+1,d=c+1;I.push(a,b,d,a,d,c);}};
+ const z1=2.985,X=u=>lerp(x0,x1,u);
+ quad(56,20,(u,v)=>[X(u),1,lerp(z1,z0,v)],[0,1,0]);
+ quad(56,6,(u,v)=>[X(u),v,z1],[0,0,1]);
+ if(side<0)quad(20,6,(u,v)=>[x0+.004,v,lerp(z0,z1,u)],[-1,0,0]);
+ if(side>0)quad(20,6,(u,v)=>[x1-.004,v,lerp(z1,z0,u)],[1,0,0]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setIndex(I);
+ const u={uLevel:{value:1},uBoat:{value:new THREE.Vector4()},uTurb:{value:new THREE.Vector4()},uAg:{value:0}};
+ const mat=blendInOpaque(jellify(new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.07,ior:1.33,envMapIntensity:1.1}),{key:'water',uniforms:u,
+  vHead:WAVE+'varying float vUp;',vPre:'vUp=normal.y; jw.y+=position.y*wave(jw.xz);',
+  fHead:WAVE+'varying float vUp;uniform float uLevel;',
+  frag:[['#include <color_fragment>',`
+   float dd=max(uLevel-vJ.y+wave(vJ.xz),0.);
+   vec3 deep=vec3(.006,.17,.25),shal=vec3(.03,.43,.49);
+   if(vUp>.5){float foam=smoothstep(.55,1.,sin(vJ.x*31.+uT*3.)*sin(vJ.z*37.-uT*4.)*.5+.62)*uTurb.z*exp(-length(vJ.xz-uTurb.xy)*3.2);
+    diffuseColor=vec4(mix(vec3(.02,.33,.40),vec3(.9),clamp(foam*1.6,0.,.85)),clamp(.62+foam,0.,.95));}
+   else{float line=1.-smoothstep(.016,.028,dd);
+    diffuseColor=vec4(mix(mix(shal,deep,smoothstep(0.,.75,dd)),vec3(.72,.95,.95),line),mix(mix(.56,.78,smoothstep(0.,.8,dd)),.96,line));}`],
+  ['#include <normal_fragment_maps>',`if(vUp>.5){float e=.012,w0=wave(vJ.xz);vec2 g=vec2(wave(vJ.xz+vec2(e,0.))-w0,wave(vJ.xz+vec2(0.,e))-w0)/e;
+    normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*1.5);}`],
+  ['#include <opaque_fragment>',`#include <opaque_fragment>
+   if(vUp>.5){float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);gl_FragColor.a=mix(gl_FragColor.a,1.,fr*.8);}`]]}));
+ const m=put(g,mat,{cast:false,order:5});m.position.y=y0;
+ return{u,set(l){u.uLevel.value=l;m.scale.y=l-y0;}};
+}
+const wU=waterBody(-3,GEO.topX,GEO.floorU,1.56,-1),wC=waterBody(GEO.topX,GEO.botX,GEO.floorC,1.8,0),wL=waterBody(GEO.botX,3,GEO.floorC,1.56,1);
+
+/* ---- Pump jet, droplets and bubbles from the sluice ---- */
+const jetMat=blendInOpaque(jellify(new THREE.MeshPhysicalMaterial({color:0xd8f6f7,roughness:.1,side:THREE.DoubleSide}),{key:'jet',uniforms:{uJ:U.uT},
+ fHead:'uniform float uJ;',frag:[['#include <color_fragment>','diffuseColor.a=.55+.35*sin(vJ.x*70.+sin(vJ.y*14.+uJ*16.)*1.5);']]}));
+const jet=put(new THREE.CylinderGeometry(.045,.062,1,14,10,true).translate(0,-.5,0),jetMat,{cast:false,order:6});
+{const p=jet.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,p.getZ(i)+.13*Math.sqrt(-p.getY(i)));}
+jet.position.set(MX,1.83,1.9);
+const NP=120,drops=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),jellify(new THREE.MeshStandardMaterial({color:0xf2ffff,emissive:0x9fd9dd,emissiveIntensity:.35,roughness:.15}),{key:'std'}),NP);
+drops.frustumCulled=false;world.add(drops);
+const parts=Array.from({length:NP},()=>({life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,kind:0}));let emit=0,pi=0;const hideM=new THREE.Matrix4().makeScale(0,0,0),pm4=new THREE.Matrix4();
+function stepParts(dt){
+ const fill=S.flow>0?Math.min(S.flow/.15,1):0,drain=S.flow<0?Math.min(-S.flow/.15,1):0,rn=Math.random;
+ emit+=(fill*38+drain*62)*dt;emit=Math.min(emit,14);
+ while(emit>=1){emit--;const p=parts[pi=(pi+1)%NP];
+  if(drain)Object.assign(p,{kind:1,life:.7+rn()*.8,x:1.28,y:.76+rn()*.13,z:2.52+rn()*.2,vx:.5+drain*(1+rn()*.8),vy:(rn()-.4)*.3,vz:(rn()-.35)*.6,r:.009+rn()*.017});
+  else Object.assign(p,{kind:0,life:.5,x:MX+(rn()-.5)*.08,y:S.chamber+.01,z:2.02+rn()*.05,vx:(rn()-.5)*.9,vy:.45+rn()*.65,vz:(rn()-.2)*.6,r:.007+rn()*.011});
+ }
+ parts.forEach((p,i)=>{
+  if(p.life<=0){drops.setMatrixAt(i,hideM);return;}
+  p.life-=dt;
+  if(p.kind){const f=Math.exp(-2.2*dt);p.vx*=f;p.vz*=f;p.vy+=.55*dt;p.y=Math.min(p.y+p.vy*dt,GEO.lower);p.z=clamp(p.z+p.vz*dt,1.7,2.95);}
+  else{p.vy-=4*dt;p.y+=p.vy*dt;p.z=clamp(p.z+p.vz*dt,1.85,2.95);if(p.y<S.chamber-.02)p.life=0;}
+  p.x+=p.vx*dt;const r=p.r*clamp(p.life*5,0,1);pm4.makeScale(r,r,r).setPosition(p.x,p.y,p.z);drops.setMatrixAt(i,pm4);
+ });
+ drops.instanceMatrix.needsUpdate=true;
+}
+
+/* ---- Studio floor and green-tinted shadow ---- */
+{
+ const col=`vec3 studio(float r){return mix(vec3(.80,.815,.725),vec3(.47,.525,.43),smoothstep(3.,28.,r));}`;
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(60,64).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:{...U,uL:{value:new THREE.Vector2(-LDIR.x/LDIR.y,-LDIR.z/LDIR.y)}},
+  vertexShader:'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+  fragmentShader:`varying vec3 p;uniform vec4 uS,uQ;uniform vec2 uL;${PROFILE}${col}
+  float bx(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+  void main(){
+   vec3 c=studio(length(p.xz));float a=0.,cs=0.;
+   for(int i=0;i<10;i++){float y=(float(i)+.5)*.2;vec2 o=uL*y+uS.xy*prof(y);float b=.10+y*.42,d=bx(p.xz-o,vec2(3.*(1.-uQ.x*.6)),.4);
+    float s=1.-smoothstep(-b,b,d);a=max(a,s*(1.-y*.12));cs+=s*(1.-smoothstep(0.,1.3,-d))*.1;}
+   float d0=bx(p.xz,vec2(3.),.35);
+   c*=mix(vec3(1.),vec3(.50,.68,.15),a*.95);
+   c+=vec3(.26,.36,.02)*cs*.55*smoothstep(0.,.5,d0);
+   c*=1.-.42*exp(-max(d0,0.)*7.)*step(0.,d0);
+   c+=vec3(.5,.62,.12)*.35*(1.-smoothstep(-.5,.0,d0));
+   gl_FragColor=vec4(c,1.);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`}));
+ ground.renderOrder=-2;scene.add(ground);
+ const sky=new THREE.Mesh(new THREE.SphereGeometry(58,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`${col}void main(){gl_FragColor=vec4(studio(40.),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`}));sky.renderOrder=-3;scene.add(sky);
+ const sm=blendInOpaque(new THREE.ShadowMaterial({color:0x3c5210,opacity:.17}));sm.depthWrite=false;
+ const shp=new THREE.Mesh(new THREE.PlaneGeometry(30,30).rotateX(-Math.PI/2),sm);shp.position.y=.004;shp.receiveShadow=true;shp.renderOrder=-1;scene.add(shp);
+}
+
+/* ============================================================
+   4) Camera, tap and drag
+   ============================================================ */
+const CAM0={th:.17,ph:1.2,zoom:1};
+const cam={...CAM0,T:{...CAM0},fit:20};
+const target=new THREE.Vector3(0,2.05,.35);
+let vw=1,vh=1;
+function layout(){
+ vw=innerWidth;vh=innerHeight;renderer.setPixelRatio(dpr);renderer.setSize(vw,vh,false);
+ const mob=vw<=760,p=$('panel').getBoundingClientRect(),head=document.querySelector('header').getBoundingClientRect();
+ // Reserve room for the title and panel, then centre the block in what is left
+ const L=mob?0:Math.min(vw*.1,150),Rr=mob?0:vw-p.left,T=mob?head.bottom:0,B=mob?vh-p.top:0;
+ const aw=vw-L-Rr,ah=Math.max(vh-T-B,180),t=Math.tan(camera.fov*Math.PI/360);
+ cam.fit=Math.max((mob?4.35:4.5)/(t*aw/vh),(mob?3.3:3.75)/(t*ah/vh));
+ camera.aspect=vw/vh;camera.setViewOffset(vw,vh,(Rr-L)/2,(B-T)/2-(mob?0:vh*.005),vw,vh);camera.updateProjectionMatrix();
+}
+function updateCamera(dt){
+ const k=1-Math.exp(-dt*11);for(const n of['th','ph','zoom'])cam[n]+=(cam.T[n]-cam[n])*k;
+ const d=cam.fit*cam.zoom,s=Math.sin(cam.ph);
+ camera.position.set(target.x+Math.sin(cam.th)*s*d,Math.max(target.y+Math.cos(cam.ph)*d,.25),target.z+Math.cos(cam.th)*s*d);camera.lookAt(target);
+}
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+const proxies=[new THREE.Mesh(new THREE.BoxGeometry(6,2,6)),new THREE.Mesh(new THREE.CylinderGeometry(.4,.65,2.2,10))];
+proxies[0].position.y=1;proxies[1].position.set(MX,3.1,MZ);proxies.forEach(p=>p.updateMatrixWorld());
+function pick(e){ndc.set(e.clientX/vw*2-1,1-e.clientY/vh*2);ray.setFromCamera(ndc,camera);return ray.intersectObjects(proxies)[0]||null;}
+const ptr=new Map();let act=null,pinch=0;
+const zoomBy=f=>cam.T.zoom=clamp(cam.T.zoom*f,.42,1.7);
+function release(){tilting=false;J.sx.goal=J.sz.goal=J.sq.goal=0;canvas.classList.remove('drag');}
+canvas.addEventListener('pointerdown',e=>{
+ try{canvas.setPointerCapture(e.pointerId);}catch{}
+ ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptr.size===1){const hit=pick(e);act={type:hit?'jelly':'orbit',hit,x:e.clientX,y:e.clientY,moved:false};}
+ else{release();act={type:'pinch'};const[a,b]=[...ptr.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}
+});
+canvas.addEventListener('pointermove',e=>{
+ const p=ptr.get(e.pointerId);
+ if(!p){if(e.pointerType==='mouse')canvas.classList.toggle('on',!!pick(e));return;}
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(!act)return;
+ if(act.type==='pinch'){if(ptr.size>1){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(d>5&&pinch>5)zoomBy(pinch/d);pinch=d;}return;}
+ const tx=e.clientX-act.x,ty=e.clientY-act.y;
+ if(!act.moved&&Math.hypot(tx,ty)<6)return;
+ act.moved=true;canvas.classList.add('drag');
+ if(act.type==='orbit'){cam.T.th-=dx*.0062;cam.T.ph=clamp(cam.T.ph-dy*.005,.3,1.5);}
+ else{ // tilt the block in the drag direction, relative to the camera
+  tilting=true;const u=Math.tanh(tx/170)*.5,v=Math.tanh(ty/190)*.42,c=Math.cos(cam.th),s=Math.sin(cam.th);
+  J.sx.goal=u*c+v*s;J.sz.goal=-u*s+v*c;J.sq.goal=-Math.hypot(u,v)*.05;
+ }
+});
+function up(e){
+ if(!ptr.delete(e.pointerId))return;
+ if(act&&act.type==='jelly'&&!act.moved&&e.type==='pointerup')pokeAt(act.hit.point,act.hit.face.normal);
+ release();if(!ptr.size)act=null;
+}
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(clamp(e.deltaY*(e.deltaMode?30:1),-240,240)*.0011));},{passive:false});
+
+/* ============================================================
+   5) UI and test hooks (both use the same functions)
+   ============================================================ */
+const num=(v,d)=>Number.isFinite(+v)?+v:d;
+function setWind(v){ctl.wind=clamp(num(v,ctl.wind),0,1);const e=$('wind');e.value=ctl.wind;e.style.setProperty('--p',ctl.wind*100+'%');$('oW').textContent=ctl.wind.toFixed(2);}
+function setTimeScale(s){ctl.speed=clamp(num(s,ctl.speed),.5,8);const e=$('speed');e.value=ctl.speed;e.style.setProperty('--p',(ctl.speed-.5)/7.5*100+'%');$('oS').textContent=ctl.speed.toFixed(1)+'×';}
+function setPaused(p){ctl.paused=p;$('bP').textContent=p?'Play':'Pause';$('bP').setAttribute('aria-pressed',p);}
+function resetAll(){setWind(DEF.wind);setTimeScale(DEF.speed);setPaused(false);resetSim();for(const m of Object.values(J))m.x=m.v=m.goal=0;wobble=0;parts.forEach(p=>p.life=0);emit=0;cam.th%=TAU;Object.assign(cam.T,CAM0);}
+$('wind').oninput=e=>setWind(e.target.value);$('speed').oninput=e=>setTimeScale(e.target.value);
+$('bP').onclick=()=>setPaused(!ctl.paused);$('bR').onclick=resetAll;$('bW').onclick=poke;
+$('grab').onclick=()=>{const s=$('panel').classList.toggle('shut');$('grab').setAttribute('aria-expanded',!s);layout();};
+setWind(ctl.wind);setTimeScale(ctl.speed);
+const inWater=()=>{const L=levelAt(S.boat.x),floor=S.boat.x<GEO.topX?GEO.floorU:GEO.floorC,keel=S.boat.y-GEO.draft;return keel<L-.04&&keel>floor&&S.boat.y+.07>L;};
+window.benchProbe=()=>({
+ levels:{upper:GEO.upper,chamber:S.chamber,lower:GEO.lower},gates:{top:S.gates.top,bottom:S.gates.bottom},gateX:{top:GEO.topX,bottom:GEO.botX},
+ boat:{x:S.boat.x,inWater:inWater()},stage:SEQ[S.i].id,windmill:{sailRpm:S.rpm,pumpRate:pumpRate()},jelly:{wobble},trips:S.trips,lockfuls:S.lockfuls,simTime:S.simTime});
+window.benchControl={setWind,setTimeScale,poke};
+let lastStage='';
+const el={stage:$('stage'),why:$('why'),prog:$('prog'),live:$('live'),nT:$('nT'),nL:$('nL'),nR:$('nR'),wU:$('wU'),wC:$('wC'),wL:$('wL'),gT:$('gT'),gB:$('gB'),bt:$('bt')};
+const txt=(e,t)=>{if(e._t!==t){e.textContent=t;e._t=t;}};
+function updateUI(){
+ const[a,b]=describe();txt(el.stage,ctl.paused?'Paused:  '+a:a);txt(el.why,b);
+ el.prog.style.transform=`scaleX(${progress().toFixed(3)})`;
+ if(lastStage!==S.i){lastStage=S.i;txt(el.live,a.replace(/ \d+%$/,''));}
+ txt(el.nT,String(S.trips));txt(el.nL,String(S.lockfuls));txt(el.nR,S.rpm.toFixed(0));
+ const Y=l=>74-(l-.4)*46,w=(e,l)=>{e.setAttribute('y',Y(l));e.setAttribute('height',74-Y(l));};
+ w(el.wU,GEO.upper);w(el.wC,S.chamber);w(el.wL,GEO.lower);
+ el.gT.setAttribute('y',12-S.gates.top*31);el.gB.setAttribute('y',11-S.gates.bottom*42);
+ const c=Math.cos(S.boat.head);el.bt.setAttribute('transform',`translate(${132+S.boat.x*44} ${Y(S.boat.y)-2}) scale(${Math.abs(c)<.15?(c<0?-.15:.15):c} 1)`);
+}
+
+/* ============================================================
+   6) Render loop
+   ============================================================ */
+let last=performance.now(),slow=0,frames=0,coarse=false;
+function sync(){
+ U.uS.value.set(J.sx.x,J.sz.x,J.bx.x,J.bz.x);U.uQ.value.set(J.sq.x,J.tw.x,J.di.x,0);U.uP.value.copy(pokeP);U.uN.value.copy(pokeN);
+ gateTop.set(S.gates.top,0);gateBot.set(S.gates.bottom,S.paddle);
+ sails.rotation.z=-S.ang;shaft.rotation.y=S.ang*2;
+ const b=S.boat,t=U.uT.value,ag=Math.min(wobble,.4);
+ boat.position.set(b.x,b.y+Math.sin(t*1.6)*.003,2.3);
+ boat.rotation.set(Math.sin(t*1.3)*.012+Math.sin(t*7)*ag*.12,b.head,Math.sin(t*1.1)*.006-b.v*.012);
+ rudder.rotation.y=b.turnV*-1.3+Math.sin(t*.9)*.04;
+ wU.set(GEO.upper);wC.set(S.chamber);wL.set(GEO.lower);
+ const sp=Math.min(Math.abs(b.v)*1.3+b.turnV*.9,1),h=GEO.boatL/2;
+ for(const[w,a,c]of[[wU,-3,GEO.topX],[wC,GEO.topX,GEO.botX],[wL,GEO.botX,3]]){
+  w.u.uBoat.value.set(b.x,2.3,b.x+h>a&&b.x-h<c?sp:0,0);w.u.uAg.value=ag;w.u.uTurb.value.z=0;}
+ const f=Math.min(Math.abs(S.flow)/.13,1);
+ if(S.flow>0)wC.u.uTurb.value.set(MX,2.05,f,0);
+ if(S.flow<0){wL.u.uTurb.value.set(1.55,2.6,f,0);wC.u.uTurb.value.set(1.05,2.6,f*.35,0);}
+ jet.visible=S.flow>.002;if(jet.visible){const k=.45+.55*Math.min(S.flow/.12,1);jet.scale.set(k,Math.max(1.84-S.chamber,.02),1);}
+}
+function frame(now){
+ requestAnimationFrame(frame);
+ const raw=(now-last)/1000;last=now;const dt=clamp(raw,0,1);
+ if(!ctl.paused){advanceSim(dt*ctl.speed);U.uT.value+=dt*Math.min(ctl.speed,2.2);stepParts(Math.min(dt*Math.min(ctl.speed,3),.1));}
+ stepJelly(dt);updateCamera(dt);sync();updateUI();renderer.render(scene,camera);
+ // Lower the resolution automatically if the machine cannot keep up
+ if(raw<3&&++frames>6){
+  const heavy=raw>.09,min=heavy?.5:.75;slow=heavy?slow+12:raw>.0215?slow+1:Math.max(0,slow-2);
+  if(slow>40){slow=0;if(dpr>min){dpr=Math.max(min,dpr*(heavy?.6:.84));renderer.transmissionResolutionScale=.5;layout();}else if(heavy)coarse=true;}
+ }
+ if(coarse){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=frames%6===0;}
+}
+addEventListener('resize',layout);layout();updateCamera(9);
+requestAnimationFrame(n=>{last=n;frame(n);});
+</script>
+</body>
+</html>
