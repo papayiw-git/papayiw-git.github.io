@@ -17,7 +17,7 @@ MODEL = "Claude Opus 5.6"
 PLAT = "https://platprompt.github.io/"
 # papayiw.com is left out while its home page is compromised. Once it is clean, add:
 #   ("Website", "papayiw.com", "https://papayiw.com/")
-LINKS = [("Facebook", "papayiw.tech", "https://www.facebook.com/papayiw.tech"),
+LINKS = [("Facebook", "papayiwlab", "https://www.facebook.com/papayiwlab/"),
          ("Instagram", "@papayiw", "https://www.instagram.com/papayiw"),
          ("GitHub", ACCOUNT, f"https://github.com/{ACCOUNT}"),
          ("PlatPrompt", "platprompt", PLAT)]
